@@ -159,4 +159,5 @@ npm run build
   - `[x]` `C-01 project-bootstrap-and-schema` (Infraestructura base, Flyway, Neon y AppShell)
   - `[x]` `C-02 clientes-backend-api` (API REST `/api/v1/clientes` y reglas `RN-CL-01..04`)
   - `[x]` `C-03 modelos-backend-api` (API REST `/api/v1/modelos` y reglas `RN-MO-01`, `RN-MO-03`)
-  - `[ ]` `C-04 pedidos-y-productos-backend` (Propuesto — siguiente paso)
+  - `[x]` `C-04 pedidos-y-productos-backend` (API REST `/api/v1/pedidos` y reglas `RN-PE-01..05`, `RN-PE-07..08`)
+  - `[ ]` `C-05 pagos-pedido-backend` (Propuesto — siguiente paso)

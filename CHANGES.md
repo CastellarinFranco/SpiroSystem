@@ -158,7 +158,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 > `C-05` y `C-06` pueden ejecutarse en paralelo una vez archivado `C-04`.
 
 ### [C-04] `pedidos-y-productos-backend`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Gestión de pedidos multi-producto, consulta sin precio, fecha estimada automática y excepciones comerciales
   - Entidades `Pedido` y `PedidoProducto` + enums `EstadoPedido`, `EstadoProducto`, `MedioPago`
   - `PedidoService`: implementar `RN-PE-01..08` (soporte `SOLICITADO` sin precio, cálculo `fecha_estimada = fecha_base + 14 días` editable, advertencias HTTP 422 con confirmación explícita para `excepcion_sena`, `excepcion_plazo` y `excepcion_entrega`, avance independiente de productos, cancelación y baja lógica)
