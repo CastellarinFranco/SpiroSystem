@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react';
+import { fetchHealthStatus } from '../api/client';
+import './AppShell.css';
+
+export type ModuleId =
+  | 'pedidos'
+  | 'clientes'
+  | 'modelos'
+  | 'trabajos'
+  | 'reportes'
+  | 'migracion';
+
+interface ModuleConfig {
+  id: ModuleId;
+  label: string;
+  description: string;
+  nextChange: string;
+}
+
+const MODULES: readonly ModuleConfig[] = [
+  {
+    id: 'pedidos',
+    label: 'Pedidos',
+    description:
+      'Seguimiento de pedidos multi-producto, cálculo editable de entrega a +14 días, señas separadas del total y excepciones manuales.',
+    nextChange: 'C-04 / C-08',
+  },
+  {
+    id: 'clientes',
+    label: 'Clientes',
+    description:
+      'Registro liviano por nombre o apodo con WhatsApp e Instagram opcionales, sin DNI ni correo.',
+    nextChange: 'C-02 / C-07',
+  },
+  {
+    id: 'modelos',
+    label: 'Modelos',
+    description:
+      'Biblioteca de diseños 3D con enlaces a MakerWorld o Cults3D, carpeta de publicidad en Drive, ruta local y bitácora técnica.',
+    nextChange: 'C-03 / C-07',
+  },
+  {
+    id: 'trabajos',
+    label: 'Trabajos',
+    description:
+      'Cola de impresión por producto en estados Pendiente de impresión, Imprimiendo e Impreso con notas técnicas opcionales.',
+    nextChange: 'C-06 / C-08',
+  },
+  {
+    id: 'reportes',
+    label: 'Reportes',
+    description:
+      'Consultas de clientes frecuentes, modelos más vendidos, trabajos pendientes y saldos adeudados.',
+    nextChange: 'C-09',
+  },
+  {
+    id: 'migracion',
+    label: 'Migración',
+    description:
+      'Importación idempotente con vista previa de los ~70 pedidos históricos desde Google Sheets en CSV.',
+    nextChange: 'C-10',
+  },
+];
+
+type ConnectionState = 'checking' | 'up' | 'down';
+
+export function AppShell() {
+  const [activeModule, setActiveModule] = useState<ModuleId>('pedidos');
+  const [connectionState, setConnectionState] = useState<ConnectionState>('checking');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchHealthStatus(controller.signal)
+      .then((res) => {
+        setConnectionState(res.status === 'UP' ? 'up' : 'down');
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        setConnectionState('down');
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const currentModule =
+    MODULES.find((module) => module.id === activeModule) ?? MODULES[0];
+
+  const statusText =
+    connectionState === 'up'
+      ? 'API conectada'
+      : connectionState === 'down'
+        ? 'API sin conexión'
+        : 'Verificando API';
+
+  const dotModifier =
+    connectionState === 'up'
+      ? 'spiro-api-dot--up'
+      : connectionState === 'down'
+        ? 'spiro-api-dot--down'
+        : 'spiro-api-dot--checking';
+
+  return (
+    <div className="spiro-shell">
+      <header className="spiro-topbar">
+        <div className="spiro-topbar-inner">
+          <div className="spiro-brand">
+            <img
+              className="spiro-brand-logo"
+              src="/assets/logo-wordmark-dark.jpg"
+              alt="Logo de Spiro"
+            />
+            <div>
+              <strong className="spiro-brand-title">SpiroSystem</strong>
+              <span className="spiro-brand-subtitle">Taller de Impresión 3D</span>
+            </div>
+          </div>
+
+          <div className="spiro-api-status" role="status" aria-live="polite">
+            <span className={`spiro-api-dot ${dotModifier}`} aria-hidden="true" />
+            <span>{statusText}</span>
+          </div>
+        </div>
+      </header>
+
+      <nav className="spiro-nav" aria-label="Navegación principal">
+        <div className="spiro-nav-inner" role="tablist">
+          {MODULES.map((module) => {
+            const isSelected = module.id === activeModule;
+            return (
+              <button
+                key={module.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`spiro-nav-tab ${isSelected ? 'spiro-nav-tab--active' : ''}`}
+                onClick={() => setActiveModule(module.id)}
+              >
+                {module.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <main className="spiro-main">
+        <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
+          <div className="spiro-panel-header">
+            <div>
+              <h1 className="spiro-panel-title">{currentModule.label}</h1>
+              <p className="spiro-panel-desc">{currentModule.description}</p>
+            </div>
+            <div className="spiro-badge-row">
+              <span className="spiro-badge spiro-badge--warn">Solicitado</span>
+              <span className="spiro-badge spiro-badge--info">Pendiente de impresión</span>
+            </div>
+          </div>
+
+          <div className="spiro-module-grid">
+            <article className="spiro-module-card">
+              <h2>Base técnica lista</h2>
+              <p>
+                Backend Spring Boot, esquema Flyway de 6 tablas con baja lógica y tokens visuales
+                oficiales de Spiro inicializados en este repositorio.
+              </p>
+            </article>
+            <article className="spiro-module-card">
+              <h2>Próxima implementación</h2>
+              <p>
+                Las pantallas y endpoints operativos de {currentModule.label} se habilitan en{' '}
+                <strong>{currentModule.nextChange}</strong> según el roadmap.
+              </p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

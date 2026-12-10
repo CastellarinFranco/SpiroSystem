@@ -1,0 +1,31 @@
+# Material de referencia local (no versionar)
+PF - Proyecto Final de Bases de Datos.pdf
+active-stack/
+sistemamodelo/
+.atl/
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Java / Gradle
+.gradle/
+build/
+bin/
+out/
+*.class
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+*.war
+
+# Node / Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+*.log
+.neon

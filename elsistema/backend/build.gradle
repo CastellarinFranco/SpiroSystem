@@ -1,0 +1,135 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.spirosystem'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+springBoot {
+    mainClass = 'com.spirosystem.SpiroSystemApplication'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Spring Boot Starters
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // Migraciones Flyway (Spring Boot 4 modularizado + soporte PostgreSQL)
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+
+    // Driver PostgreSQL (Neon)
+    runtimeOnly 'org.postgresql:postgresql:42.7.3'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+
+    // Testing (JUnit 5 + Spring Boot Test + WebMvcTest + H2 offline)
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testCompileOnly 'org.projectlombok:lombok:1.18.48'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.48'
+    // Driver H2 para tests y perfil local sin Neon
+    runtimeOnly 'com.h2database:h2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+tasks.named('bootRun') {
+    def envFiles = [
+        file('../../.env'),
+        file('../../.env.local'),
+        file('.env'),
+        file('.env.local')
+    ]
+    Map<String, String> fileEnv = [:]
+    envFiles.each { envFile ->
+        if (envFile.exists()) {
+            envFile.readLines('UTF-8').each { rawLine ->
+                def line = rawLine.trim()
+                if (!line || line.startsWith('#')) {
+                    return
+                }
+                if (line.startsWith('export ')) {
+                    line = line.substring(7).trim()
+                }
+                def eqIndex = line.indexOf('=')
+                if (eqIndex <= 0) {
+                    return
+                }
+                def key = line.substring(0, eqIndex).trim()
+                def value = line.substring(eqIndex + 1).trim()
+                if ((value.startsWith('"') && value.endsWith('"') && value.length() >= 2) ||
+                    (value.startsWith("'") && value.endsWith("'") && value.length() >= 2)) {
+                    value = value.substring(1, value.length() - 1)
+                }
+                fileEnv[key] = value
+            }
+        }
+    }
+
+    fileEnv.each { key, value ->
+        if (System.getenv(key) == null) {
+            environment(key, value)
+        }
+    }
+
+    if (System.getenv('DB_URL') == null && !fileEnv.containsKey('DB_URL')) {
+        def rawDbUrl = System.getenv('DATABASE_URL_UNPOOLED') ?: fileEnv['DATABASE_URL_UNPOOLED']
+            ?: System.getenv('DATABASE_URL') ?: fileEnv['DATABASE_URL']
+        if (rawDbUrl) {
+            def normalized = rawDbUrl.startsWith('postgres://')
+                ? 'postgresql://' + rawDbUrl.substring('postgres://'.length())
+                : rawDbUrl
+            def uri = new java.net.URI(normalized)
+            def hostPart = uri.host ?: ''
+            def portPart = uri.port > 0 ? ":${uri.port}" : ''
+            def pathPart = uri.rawPath ?: ''
+            def query = uri.rawQuery ?: ''
+            if (query) {
+                query = query.replace('channel_binding=', 'channelBinding=')
+                if (!query.contains('sslmode=')) {
+                    query = "${query}&sslmode=require"
+                }
+            } else {
+                query = 'sslmode=require'
+            }
+            def jdbcUrl = "jdbc:postgresql://${hostPart}${portPart}${pathPart}?${query}"
+            environment('DB_URL', jdbcUrl)
+
+            if (uri.rawUserInfo) {
+                def colonIndex = uri.rawUserInfo.indexOf(':')
+                def rawUser = colonIndex >= 0 ? uri.rawUserInfo.substring(0, colonIndex) : uri.rawUserInfo
+                def rawPass = colonIndex >= 0 ? uri.rawUserInfo.substring(colonIndex + 1) : ''
+                def decodedUser = java.net.URLDecoder.decode(rawUser, 'UTF-8')
+                def decodedPass = java.net.URLDecoder.decode(rawPass, 'UTF-8')
+                if (System.getenv('DB_USERNAME') == null && !fileEnv.containsKey('DB_USERNAME')) {
+                    environment('DB_USERNAME', decodedUser)
+                }
+                if (System.getenv('DB_PASSWORD') == null && !fileEnv.containsKey('DB_PASSWORD')) {
+                    environment('DB_PASSWORD', decodedPass)
+                }
+            }
+        }
+    }
+}

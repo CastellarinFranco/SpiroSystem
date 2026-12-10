@@ -1,0 +1,209 @@
+{
+  "version": 5,
+  "step": "done",
+  "owner": "active-orchestrator",
+  "discovery": {
+    "created_by": "discovery-research",
+    "sources": [
+      "PF - Proyecto Final de Bases de Datos.pdf",
+      "Google Sheets real de Spiro (adjunto en sesión)"
+    ],
+    "competitors": [
+      { "name": "Google Sheets + Miro (actual)" },
+      { "name": "3DPBOSS" },
+      { "name": "Layers" },
+      { "name": "Odoo" }
+    ],
+    "problema": "Centralizar la gestión operativa interna de Spiro (emprendimiento de impresión 3D), hoy fragmentada entre Google Sheets, Miro y carpetas locales, evitando inconsistencias de pagos y pérdida de trazabilidad entre clientes, pedidos, modelos y bitácora de impresiones.",
+    "usuarios": [
+      "Operador / Administrador (Franco): único rol en v1, sistema 100% interno sin login ni acceso público"
+    ],
+    "casos_de_uso": [
+      "Registrar y buscar clientes con nombre o apodo y contacto opcional separado (whatsapp en texto e instagram), sin DNI ni correo.",
+      "Cargar pedidos con múltiples productos (incluso en consulta sin precio inicial), calcular fecha estimada editable (fecha_seña + 14 días) y registrar señas, saldos y medio de pago (Efectivo/Transferencia).",
+      "Mantener biblioteca de modelos 3D con links clicables (MakerWorld/Cults3D y Google Drive de publicidad), ruta local y bitácora opcional de impresiones buenas/malas.",
+      "Gestionar trabajos de impresión ligados a productos de pedidos (manteniéndolos pendientes si fallan con nota opcional en bitácora).",
+      "Consultar reportes de clientes frecuentes, modelos más vendidos, trabajos pendientes y saldos pendientes, tras migrar los ~70 pedidos históricos."
+    ],
+    "funcionalidades_necesarias": [
+      "Gestión de clientes livianos (ID autogenerado, nombre/apodo, whatsapp texto e instagram separados, opcionales y únicos cuando existen)",
+      "Gestión de pedidos y productos con avance independiente, consulta inicial sin precio, fecha estimada estática editable (+14 días), medio de pago y estado Cancelado",
+      "Biblioteca de modelos + bitácora de impresiones con todos los campos complementarios opcionales (URL clicable MakerWorld/Cults3D, link Drive publicidad, ruta local, notas técnicas y registro de aciertos/fallos)",
+      "Trabajos de impresión solo ligados a pedidos (permanecen pendientes si fallan)",
+      "Migración inicial de los ~70 pedidos históricos desde Google Sheets",
+      "Reportes de clientes frecuentes, modelos más vendidos, pendientes de impresión y saldos pendientes"
+    ],
+    "funcionalidades_opcionales": [
+      "Tablas auxiliares de Google Sheets en v2: gastos/insumos, efectivo en mano, postproceso (lijado/pintado) y lista manual de prioridad",
+      "Control físico de stock de bobinas de filamento y cálculo automático de costos/precios",
+      "Cálculo dinámico de fecha estimada por horas pendientes en cola"
+    ],
+    "reglas_de_negocio": [
+      "Seña >= 50%, ventana de entrega 7-30 días (default fecha_seña + 14 días) y entrega con saldo completo como guías por defecto con excepción manual permitida",
+      "Unicidad de whatsapp e instagram entre clientes distintos cuando estén cargados",
+      "Prohibido el borrado físico de clientes con pedidos o modelos referenciados por productos",
+      "Un trabajo de impresión fallido mantiene el ítem pendiente para reimpresión y permite anotar la observación en la bitácora",
+      "Precios definidos manualmente por producto y opcionales mientras el pedido está en consulta"
+    ],
+    "integraciones": [
+      "Links clicables externos sin API hacia MakerWorld/Cults3D y Google Drive de publicidad",
+      "WhatsApp solo como texto plano (sin API ni wa.me)",
+      "Pagos externos al sistema",
+      "PostgreSQL alojado en Neon (free tier)"
+    ],
+    "restricciones": [
+      "Presupuesto $0 en licencias y hosting",
+      "Stack alineado a sistemamodelo/: Java 21, Gradle, Spring Boot 3.2.5, JPA/Hibernate, Lombok, PostgreSQL + frontend con npm/TypeScript/Vite bajo OpenSpec",
+      "Sin almacenamiento de archivos binarios (.stl, .gcode ni imágenes); solo URLs o rutas locales",
+      "Excluido explícitamente del proyecto: gestión de impresoras / múltiples impresoras y autenticación / roles multiusuario"
+    ],
+    "riesgos": [
+      "Límites o auto-suspensión de Neon free tier (mitigable con auto-wake y backups pg_dump)",
+      "Rutas locales en Windows frágiles si se mueven carpetas",
+      "Exposición accidental de credenciales de Neon si no se protegen con .env en .gitignore",
+      "Inconsistencias en los ~70 pedidos históricos de Sheets al migrarlos",
+      "Rigidez excesiva si se replicaran los CHECK estrictos del PDF sin soportar excepciones ni consulta sin precio"
+    ],
+    "preguntas_abiertas": [
+      "Elegir variante frontend en Fase 2 (kb): TypeScript + Vite vanilla (TP6) vs React + TypeScript + Vite",
+      "Elegir estrategia de migraciones en Neon (Flyway vs hibernate.ddl-auto=update) y formato de importación del histórico de Sheets"
+    ]
+  },
+  "kb": {
+    "created_by": "kb-creator",
+    "source": "interactive",
+    "discovery": {
+      "problem": "Centralizar la gestión operativa interna de Spiro (emprendimiento de impresión 3D), hoy fragmentada entre Google Sheets, Miro y carpetas locales, evitando inconsistencias de pagos y pérdida de trazabilidad entre clientes, pedidos, modelos y bitácora de impresiones.",
+      "system_type": "web_app",
+      "domain": "3d_printing_operations",
+      "scale": "single_user",
+      "stack": "Java 21 + Spring Boot 3.2.5 + Gradle + Hibernate/JPA + Lombok + Flyway + PostgreSQL (Neon) + React + TypeScript + Vite",
+      "needs_infra": true
+    },
+    "files": [
+      "knowledge-base/README.md",
+      "knowledge-base/01_vision_y_objetivos.md",
+      "knowledge-base/02_descripcion_general.md",
+      "knowledge-base/03_actores_y_roles.md",
+      "knowledge-base/04_modelo_de_datos.md",
+      "knowledge-base/05_reglas_de_negocio.md",
+      "knowledge-base/06_funcionalidades.md",
+      "knowledge-base/07_flujos_principales.md",
+      "knowledge-base/08_arquitectura_propuesta.md",
+      "knowledge-base/09_decisiones_y_supuestos.md",
+      "knowledge-base/10_preguntas_abiertas.md"
+    ]
+  },
+  "visual_design": {
+    "created_by": "design-system",
+    "mode": "system-and-mockups",
+    "status": "approved",
+    "revision": 1,
+    "path": "design-system/README.md"
+  },
+  "roadmap": {
+    "created_by": "roadmap-generator",
+    "source": "CHANGES.md",
+    "changes_file": "CHANGES.md",
+    "changes": ["C-01", "C-02", "C-03", "C-04", "C-05", "C-06", "C-07", "C-08", "C-09", "C-10"]
+  },
+  "skills": {
+    "recommended": [
+      {"name": "java-springboot", "source": "github/awesome-copilot@java-springboot", "installs": "22.9K"},
+      {"name": "springboot-patterns", "source": "affaan-m/ecc@springboot-patterns", "installs": "16.6K"},
+      {"name": "jpa-patterns", "source": "affaan-m/ecc@jpa-patterns", "installs": "14K"},
+      {"name": "vercel-react-best-practices", "source": "vercel-labs/agent-skills@vercel-react-best-practices", "installs": "974.8K"},
+      {"name": "react-testing", "source": "affaan-m/ecc@react-testing", "installs": "9.6K"},
+      {"name": "postgresql-table-design", "source": "wshobson/agents@postgresql-table-design", "installs": "30.2K"},
+      {"name": "postgres-patterns", "source": "affaan-m/ecc@postgres-patterns", "installs": "16.3K"}
+    ],
+    "installed": []
+  },
+  "registry": {
+    "created_by": "skill-registry",
+    "path": ".atl/skill-registry.md",
+    "skills_count": 18
+  },
+  "agents": {
+    "created_by": "agent-instruction",
+    "files": ["AGENTS.md"],
+    "reglas_applied": [
+      "Java 21 + Spring Boot 3.2.5: DTOs con @Valid, @RestControllerAdvice e inyección por constructor (@RequiredArgsConstructor); nunca exponer entidades JPA",
+      "Flyway + Neon PostgreSQL: ddl-auto=validate obligatorio, migraciones V{N}__*.sql, sin .env ni credenciales en Git",
+      "Baja lógica universal: prohibido DELETE físico; filtro activo = TRUE en consultas (botón Eliminar y estado Cancelado en rojo en UI)",
+      "Reglas comerciales flexibles y sin FALLIDO: seña >= 50%, ventana 7-30 días y entrega saldada con advertencia + excepcion_* en PedidoService; trabajos solo PENDIENTE/IMPRIMIENDO/IMPRESO",
+      "Frontend React + TypeScript + Vite: estricto sin any ni emojis, tokens design-system/tokens.css (#4C182E / #F0BB31 y estados aprobados) y gate system-and-mockups",
+      "Flujo Git y OpenSpec: sin git commit ni git push sin autorización explícita, Conventional Commits y ciclo OpenSpec por change de CHANGES.md"
+    ]
+  },
+  "foundation": {
+    "version": 1,
+    "approved_on": "2026-12-09",
+    "order": [
+      "discovery",
+      "kb",
+      "visual-design",
+      "roadmap",
+      "task-management",
+      "find-skill",
+      "registry",
+      "agents"
+    ],
+    "phases": {
+      "discovery": {
+        "variant": "interview",
+        "status": "done",
+        "requires": [],
+        "outputs": ["discovery/discovery.md"]
+      },
+      "kb": {
+        "variant": "interview",
+        "status": "done",
+        "requires": ["discovery"],
+        "outputs": ["knowledge-base/"]
+      },
+      "visual-design": {
+        "variant": "system-and-mockups",
+        "status": "done",
+        "requires": ["kb"],
+        "outputs": ["design-system/README.md", "design-system/"]
+      },
+      "roadmap": {
+        "variant": "local-markdown",
+        "status": "done",
+        "requires": ["kb"],
+        "outputs": ["CHANGES.md"]
+      },
+      "task-management": {
+        "variant": "local",
+        "status": "done",
+        "requires": ["roadmap"],
+        "outputs": [".active-stack/roadmap.json"]
+      },
+      "team-mode": {
+        "variant": "new",
+        "status": "skipped",
+        "requires": ["task-management"],
+        "outputs": []
+      },
+      "find-skill": {
+        "variant": "recommend",
+        "status": "done",
+        "requires": ["kb"],
+        "outputs": []
+      },
+      "registry": {
+        "variant": "index",
+        "status": "done",
+        "requires": ["find-skill"],
+        "outputs": [".atl/skill-registry.md"]
+      },
+      "agents": {
+        "variant": "generate",
+        "status": "done",
+        "requires": ["kb", "roadmap", "task-management", "registry"],
+        "outputs": ["AGENTS.md"]
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+.spiro-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+}
+
+.spiro-topbar {
+  background-color: var(--brand-wine);
+  color: var(--text-on-wine);
+  border-bottom: 4px solid var(--brand-gold);
+  box-shadow: var(--shadow-md);
+}
+
+.spiro-topbar-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.spiro-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.spiro-brand-logo {
+  height: 44px;
+  width: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+.spiro-brand-title {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.spiro-brand-subtitle {
+  display: block;
+  font-size: var(--text-xs);
+  color: rgba(255, 253, 251, 0.82);
+}
+
+.spiro-api-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 253, 251, 0.14);
+  border: 1px solid rgba(255, 253, 251, 0.25);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.spiro-api-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.spiro-api-dot--up {
+  background-color: #4ADE80;
+}
+
+.spiro-api-dot--down {
+  background-color: #F87171;
+}
+
+.spiro-api-dot--checking {
+  background-color: var(--brand-gold);
+}
+
+.spiro-nav {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.spiro-nav-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.spiro-nav-tab {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out);
+}
+
+.spiro-nav-tab:hover {
+  background-color: var(--brand-wine-soft);
+  color: var(--brand-wine);
+}
+
+.spiro-nav-tab:active {
+  transform: scale(0.98);
+}
+
+.spiro-nav-tab--active {
+  background-color: var(--brand-wine);
+  color: var(--text-on-wine);
+  box-shadow: var(--shadow-sm);
+}
+
+.spiro-nav-tab--active:hover {
+  background-color: var(--brand-wine-hover);
+  color: var(--text-on-wine);
+}
+
+.spiro-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+}
+
+.spiro-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.spiro-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.spiro-panel-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--brand-wine);
+}
+
+.spiro-panel-desc {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.spiro-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.spiro-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.spiro-badge--warn {
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-color: var(--status-warn-border);
+}
+
+.spiro-badge--info {
+  background-color: var(--status-info-bg);
+  color: var(--status-info-fg);
+  border-color: var(--status-info-border);
+}
+
+.spiro-module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.spiro-module-card {
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-module-card h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  color: var(--text-primary);
+}
+
+.spiro-module-card p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}

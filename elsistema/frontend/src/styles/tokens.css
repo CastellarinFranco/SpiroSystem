@@ -1,0 +1,113 @@
+/* ==========================================================================
+   SpiroSystem Design Tokens — Revision 1
+   Identidad oficial Spiro: Bordó #4C182E + Dorado #F0BB31 sobre neutros cálidos
+   ========================================================================== */
+
+:root {
+  /* Marca oficial Spiro (muestreada de activos oficiales) */
+  --brand-wine: #4C182E;
+  --brand-wine-hover: #3B1223;
+  --brand-wine-active: #2E0D1B;
+  --brand-wine-soft: #F6ECEF;
+  --brand-wine-border: #D9BAC6;
+
+  --brand-gold: #F0BB31;
+  --brand-gold-hover: #E0AA20;
+  --brand-gold-text: #8F6808;
+  --brand-gold-soft: #FEF6E1;
+  --brand-gold-border: #EBD284;
+
+  /* Superficies cálidas neutras */
+  --bg-canvas: #FAF8F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3EFF1;
+  --bg-elevated: #FFFDFB;
+
+  /* Bordes */
+  --border-subtle: #E6DEE1;
+  --border-strong: #D1C4C9;
+
+  /* Texto (carbón con matiz vino, nunca #000000 puro) */
+  --text-primary: #22161B;
+  --text-secondary: #5B4B52;
+  --text-muted: #7F6E75;
+  --text-on-wine: #FFFDFB;
+
+  /* Estados semánticos */
+  --status-ok-bg: #EAF4ED;
+  --status-ok-fg: #1D613B;
+  --status-ok-border: #B6DAC2;
+
+  --status-info-bg: rgba(124, 58, 173, 0.12);
+  --status-info-fg: #642B91;
+  --status-info-border: rgba(124, 58, 173, 0.32);
+
+  --status-warn-bg: rgba(240, 187, 49, 0.22);
+  --status-warn-fg: #7D5B04;
+  --status-warn-border: rgba(240, 187, 49, 0.58);
+
+  --status-danger-bg: #FDECEC;
+  --status-danger-fg: #B4232C;
+  --status-danger-border: #F1B8BC;
+
+  /* Tipografía local / sistema (humana y legible) */
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Escala tipográfica */
+  --text-xs: 0.75rem;    /* 12px */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.375rem;   /* 22px */
+  --text-2xl: 1.625rem;  /* 26px */
+
+  /* Espaciado (múltiplos de 4px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radios */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  /* Sombras cálidas teñidas con bordó */
+  --shadow-sm: 0 1px 2px rgba(76, 24, 46, 0.06), 0 1px 1px rgba(76, 24, 46, 0.04);
+  --shadow-md: 0 8px 20px rgba(76, 24, 46, 0.09), 0 2px 6px rgba(76, 24, 46, 0.05);
+  --shadow-btn-wine: 0 2px 0 #2E0D1B, 0 4px 10px rgba(76, 24, 46, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --shadow-btn-gold: 0 2px 0 #C49312, 0 4px 10px rgba(240, 187, 49, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --shadow-btn-neutral: 0 2px 0 #D8CDD2, 0 2px 5px rgba(76, 24, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-btn-danger: 0 2px 0 #E5A4A9, 0 2px 6px rgba(180, 35, 44, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+
+  /* Foco accesible */
+  --focus-ring: 0 0 0 3px rgba(240, 187, 49, 0.42);
+
+  /* Motion sobrio (propiedades explícitas, nunca transition: all) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
