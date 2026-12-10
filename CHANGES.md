@@ -100,7 +100,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 ## FASE 1 — Infraestructura Base y Esquema
 
 ### [C-01] `project-bootstrap-and-schema`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Scaffolding del monorepo, configuración Flyway/Neon y shell inicial de React
   - `backend/`: proyecto Gradle con Java 21, Spring Boot 3.2.5 (`web`, `data-jpa`, `validation`, `test`), Lombok 1.18.38, PostgreSQL driver 42.7.3, `flyway-core` y `flyway-database-postgresql`
   - Paquetes base `com.spirosystem.*` (`config`, `controllers`, `dto`, `entities`, `enums`, `exceptions`, `repository`, `services`, `util`), `CorsConfig`, `GlobalExceptionHandler` y `GET /api/v1/health`
@@ -124,7 +124,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 > `C-02` y `C-03` no dependen entre sí y pueden ejecutarse en paralelo tras archivar `C-01`.
 
 ### [C-02] `clientes-backend-api`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: CRUD y baja lógica de clientes livianos sin DNI ni correo
   - Entidad `Cliente` + `ClienteRepository` con búsqueda por nombre/apodo/WhatsApp/Instagram y consultas filtradas por `activo = TRUE`
   - `ClienteService`: validar `RN-CL-01..04` (al menos `nombre_completo` o `apodo`, `whatsapp` texto plano e `instagram` separados/opcionales con unicidad en activos, protección frente a pedidos activos al dar de baja)

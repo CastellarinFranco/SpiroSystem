@@ -33,7 +33,7 @@
   height: 44px;
   width: auto;
   display: block;
-  border-radius: 6px;
+  clip-path: inset(1px);
 }
 
 .spiro-brand-title {
