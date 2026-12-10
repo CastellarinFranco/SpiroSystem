@@ -138,7 +138,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
   - `knowledge-base/06_funcionalidades.md` §Épica 2
 
 ### [C-03] `modelos-backend-api`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: CRUD y baja lógica de biblioteca de modelos 3D con campos complementarios opcionales
   - Entidad `Modelo` + `ModeloRepository` con filtro por nombre y categoría
   - `ModeloService`: validar `RN-MO-01`, `RN-MO-03` (solo `nombre` obligatorio; `url_origen`, `ruta_archivo_local`, `url_publicidad_drive` y `notas_tecnicas` opcionales; baja lógica segura)

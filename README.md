@@ -158,4 +158,5 @@ npm run build
 - Roadmap de implementación (`C-01` a `C-10`): [CHANGES.md](CHANGES.md)
   - `[x]` `C-01 project-bootstrap-and-schema` (Infraestructura base, Flyway, Neon y AppShell)
   - `[x]` `C-02 clientes-backend-api` (API REST `/api/v1/clientes` y reglas `RN-CL-01..04`)
-  - `[ ]` `C-03 modelos-backend-api` (Siguiente paso)
+  - `[x]` `C-03 modelos-backend-api` (API REST `/api/v1/modelos` y reglas `RN-MO-01`, `RN-MO-03`)
+  - `[ ]` `C-04 pedidos-y-productos-backend` (Propuesto — siguiente paso)
