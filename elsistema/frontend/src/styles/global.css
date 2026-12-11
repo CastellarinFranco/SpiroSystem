@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import '../shared/styles/ui-primitives.css';
 
 *,
 *::before,

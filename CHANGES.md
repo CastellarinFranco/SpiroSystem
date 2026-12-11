@@ -206,7 +206,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 > Gate visual obligatorio (`design-mockups` / `system-and-mockups`) antes de implementar `C-07` y `C-08`. Ambos pueden desarrollarse en paralelo tras cerrarse la Fase 3.
 
 ### [C-07] `clientes-y-modelos-frontend`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Módulos React de Clientes y Biblioteca de Modelos con bitácora técnica
   - `features/clientes/`: listado buscable, alta/edición liviana (nombre o apodo + WhatsApp texto + Instagram), validación inline de duplicados, detalle con historial de pedidos y botón `Eliminar`
   - `features/modelos/`: catálogo con filtro por categoría/nombre, links clicables a MakerWorld/Cults3D y Google Drive de publicidad, copiar `ruta_archivo_local`, ficha con bitácora cronológica de notas (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`)

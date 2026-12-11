@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpiroSystem — Pedidos y Trabajos (C-08)</title>
+  <link rel="stylesheet" href="../../../../design-system/tokens.css">
+  <script src="../../../../design-system/brand.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+    }
+
+    html:has(dialog[open]),
+    body:has(dialog[open]) {
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    /* Topbar oficial Spiro */
+    .topbar {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-bottom: 4px solid var(--brand-gold);
+      box-shadow: var(--shadow-md);
+    }
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-3) var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+    .brand-slot {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .brand-slot img {
+      height: 44px;
+      width: auto;
+      display: block;
+      clip-path: inset(1px);
+    }
+    .brand-slot-text strong {
+      display: block;
+      font-size: var(--text-lg);
+      line-height: 1.2;
+    }
+    .brand-slot-text span {
+      display: block;
+      font-size: var(--text-xs);
+      color: rgba(255, 253, 251, 0.82);
+    }
+    .api-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      background-color: rgba(255, 253, 251, 0.14);
+      border: 1px solid rgba(255, 253, 251, 0.25);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+    .api-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background-color: var(--status-ok-border);
+    }
+
+    /* Navegacion */
+    .nav-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .nav-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-2) var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .nav-tab {
+      min-height: 38px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out);
+    }
+    .nav-tab:hover:not(:disabled) {
+      background-color: var(--brand-wine-soft);
+      color: var(--brand-wine);
+    }
+    .nav-tab:active:not(:disabled) { transform: scale(0.97); }
+    .nav-tab:disabled { opacity: 0.45; cursor: not-allowed; }
+    .nav-tab--active {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-tab--active:hover:not(:disabled) {
+      background-color: var(--brand-wine-hover);
+      color: var(--text-on-wine);
+    }
+
+    /* Layout principal */
+    .main {
+      flex: 1;
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5);
+    }
+    .view[hidden] { display: none; }
+    .view-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+    .view-title {
+      margin: 0;
+      font-size: var(--text-2xl);
+      color: var(--brand-wine);
+      line-height: 1.2;
+    }
+
+    /* Botones */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform var(--duration-fast) var(--ease-out),
+                  background-color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out),
+                  box-shadow var(--duration-fast) var(--ease-out);
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .btn--wine {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      box-shadow: var(--shadow-btn-wine);
+    }
+    .btn--wine:hover { background-color: var(--brand-wine-hover); }
+    .btn--gold {
+      background-color: var(--brand-gold);
+      color: var(--brand-wine-active);
+      box-shadow: var(--shadow-btn-gold);
+    }
+    .btn--gold:hover { background-color: var(--brand-gold-hover); }
+    .btn--neutral {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-btn-neutral);
+    }
+    .btn--neutral:hover { background-color: var(--bg-subtle); }
+    .btn--danger {
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+      border-color: var(--status-danger-border);
+      box-shadow: var(--shadow-btn-danger);
+    }
+    .btn--danger:hover { background-color: #FADDDD; }
+    .btn--ghost {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .btn--ghost:hover { background-color: var(--bg-subtle); color: var(--brand-wine); }
+    .btn--sm {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: var(--text-xs);
+      border-radius: var(--radius-sm);
+    }
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out);
+    }
+    .btn-icon:hover {
+      background-color: var(--brand-wine-soft);
+      color: var(--brand-wine);
+      border-color: var(--brand-wine-border);
+    }
+    .btn-icon:active { transform: scale(0.95); }
+
+    /* Pills de vistas rapidas */
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: var(--space-4);
+    }
+    .quick-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out);
+    }
+    .quick-pill:hover { border-color: var(--brand-wine); color: var(--brand-wine); }
+    .quick-pill--active {
+      background-color: var(--brand-wine);
+      border-color: var(--brand-wine);
+      color: var(--text-on-wine);
+    }
+    .quick-pill--active:hover { color: var(--text-on-wine); }
+    .pill-count {
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background-color: rgba(34, 22, 27, 0.08);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+    .quick-pill--active .pill-count { background-color: rgba(255, 253, 251, 0.2); }
+
+    /* Cards y filtros */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .card-title {
+      margin: 0;
+      font-size: var(--text-lg);
+      color: var(--brand-wine);
+    }
+    .card-body { padding: var(--space-5); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      transition: border-color var(--duration-fast) var(--ease-out);
+    }
+    .textarea { min-height: 70px; resize: vertical; }
+
+    .filters-card { margin-bottom: var(--space-5); }
+    .filters-body { padding: var(--space-4) var(--space-5); }
+    .filters-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: var(--space-3);
+      align-items: end;
+    }
+    .filters-grid--2 {
+      grid-template-columns: 1.5fr 1fr;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field--full { grid-column: 1 / -1; }
+    .field label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .filters-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .results-count {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Master-detail simetrico */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+      gap: 0;
+      align-items: start;
+      transition: grid-template-columns 220ms var(--ease-out),
+                  gap 220ms var(--ease-out);
+    }
+    .workspace-grid--split {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+    .detail-slot { min-width: 0; overflow: hidden; }
+    .detail-panel {
+      opacity: 0;
+      transform: translateX(14px);
+      pointer-events: none;
+      transition: opacity 160ms var(--ease-out),
+                  transform 220ms var(--ease-out);
+    }
+    .workspace-grid--split .detail-panel {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+    .workspace-grid--split .hide-on-split { display: none; }
+    .detail-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    /* Tablas */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    th {
+      text-align: left;
+      padding: var(--space-3) var(--space-4);
+      font-size: var(--text-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+    td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    th.actions-col, td.actions-col { text-align: right; white-space: nowrap; }
+    tr.row-selectable {
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out);
+    }
+    tr.row-selectable:hover { background-color: var(--bg-elevated); }
+    tr.row-selected {
+      background-color: var(--brand-wine-soft);
+      box-shadow: inset 3px 0 0 var(--brand-wine);
+    }
+    .primary-name { font-weight: 600; color: var(--text-primary); }
+    .secondary-meta { display: block; font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
+    .overdue-text { color: var(--status-danger-fg); font-weight: 700; }
+
+    /* Badges oficiales */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge--warn { background-color: var(--status-warn-bg); color: var(--status-warn-fg); border-color: var(--status-warn-border); }
+    .badge--info { background-color: var(--status-info-bg); color: var(--status-info-fg); border-color: var(--status-info-border); }
+    .badge--ok { background-color: var(--status-ok-bg); color: var(--status-ok-fg); border-color: var(--status-ok-border); }
+    .badge--danger { background-color: var(--status-danger-bg); color: var(--status-danger-fg); border-color: var(--status-danger-border); }
+    .badge--neutral { background-color: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border-strong); }
+
+    /* KPIs en detalle */
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+    .kpi-box {
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+    .kpi-label { display: block; font-size: var(--text-xs); color: var(--text-muted); margin-bottom: 2px; }
+    .kpi-value { font-size: var(--text-base); font-weight: 700; color: var(--brand-wine); font-variant-numeric: tabular-nums; }
+
+    .section-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin: var(--space-4) 0 var(--space-2);
+    }
+    .section-subtitle {
+      margin: 0;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--brand-wine);
+    }
+    .detail-box {
+      padding: var(--space-3);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-elevated);
+      margin-bottom: var(--space-3);
+      font-size: var(--text-sm);
+    }
+
+    /* Selector cliente dentro del pedido */
+    .client-picker-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-elevated);
+    }
+    .client-picker-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .item-editor-row {
+      display: grid;
+      grid-template-columns: 1.6fr 76px 115px auto;
+      gap: var(--space-2);
+      align-items: center;
+      padding: var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-elevated);
+      margin-bottom: var(--space-2);
+    }
+
+    /* Dialogs modales */
+    dialog.spiro-modal {
+      width: min(640px, calc(100vw - 32px));
+      max-height: min(90dvh, 760px);
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    dialog.spiro-modal--sm { width: min(460px, calc(100vw - 32px)); }
+    dialog.spiro-modal[open] {
+      display: flex;
+      flex-direction: column;
+      animation: modalIn var(--duration-base) var(--ease-out);
+    }
+    dialog.spiro-modal.is-closing { animation: modalOut 160ms var(--ease-out) forwards; }
+    dialog.spiro-modal::backdrop { background-color: rgba(34, 22, 27, 0.45); backdrop-filter: blur(2px); }
+    dialog.spiro-modal[open]::backdrop { animation: backdropIn 180ms var(--ease-out); }
+    dialog.spiro-modal.is-closing::backdrop { animation: backdropOut 160ms var(--ease-out) forwards; }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes modalOut { from { opacity: 1; transform: scale(1) translateY(0); } to { opacity: 0; transform: scale(0.96) translateY(6px); } }
+    @keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes backdropOut { from { opacity: 1; } to { opacity: 0; } }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+    }
+    .modal-head h2 { margin: 0; font-size: var(--text-lg); color: var(--brand-wine); }
+    .modal-body { padding: var(--space-5); overflow-y: auto; }
+    .modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      padding: var(--space-4) var(--space-5);
+      border-top: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+    }
+    .alert {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--status-danger-border);
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+      font-size: var(--text-sm);
+      margin-bottom: var(--space-4);
+    }
+    .alert--warn {
+      border-color: var(--status-warn-border);
+      background-color: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+    }
+    .alert[hidden] { display: none; }
+
+    .toast {
+      position: fixed;
+      right: var(--space-5);
+      bottom: var(--space-5);
+      z-index: 60;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-left: 4px solid var(--brand-gold);
+      box-shadow: var(--shadow-md);
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+    .toast[hidden] { display: none; }
+
+    @media (max-width: 1020px) {
+      .filters-grid, .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workspace-grid, .workspace-grid--split { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+      .detail-slot { display: none; }
+      .workspace-grid--split .detail-slot { display: block; }
+      .workspace-grid--split .hide-on-split { display: table-cell; }
+    }
+    @media (max-width: 720px) {
+      .filters-grid, .filters-grid--2, .modal-grid, .item-editor-row { grid-template-columns: 1fr; }
+      .main { padding: var(--space-4) var(--space-3); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-slot">
+        <img src="../../../../design-system/assets/logo-wordmark-dark.jpg" alt="Logo de Spiro">
+        <div class="brand-slot-text">
+          <strong data-brand-app-name>SpiroSystem</strong>
+          <span data-brand-tagline>Taller de Impresión 3D</span>
+        </div>
+      </div>
+      <div class="api-pill"><span class="api-dot" aria-hidden="true"></span><span>API conectada</span></div>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Navegación principal">
+    <div class="nav-inner" role="tablist">
+      <button type="button" class="nav-tab nav-tab--active" role="tab" aria-selected="true" data-view-target="pedidos">Pedidos</button>
+      <button type="button" class="nav-tab" disabled title="Implementado en C-07">Clientes</button>
+      <button type="button" class="nav-tab" disabled title="Implementado en C-07">Modelos</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view-target="trabajos">Trabajos</button>
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Reportes</button>
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Migración</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- VISTA PEDIDOS -->
+    <section class="view" id="view-pedidos" aria-label="Pedidos">
+      <div class="view-header">
+        <h1 class="view-title">Pedidos</h1>
+        <button type="button" class="btn btn--wine" id="btn-nuevo-pedido">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo pedido
+        </button>
+      </div>
+
+      <div class="quick-pills" role="group" aria-label="Vistas rápidas de pedidos" id="pedidos-quick-pills"></div>
+
+      <section class="card filters-card" aria-label="Filtros de pedidos">
+        <div class="filters-body">
+          <div class="filters-grid">
+            <div class="field">
+              <label for="f-p-q">Buscar</label>
+              <input id="f-p-q" class="input" type="search" placeholder="N° de pedido, cliente o producto...">
+            </div>
+            <div class="field">
+              <label for="f-p-estado">Estado</label>
+              <select id="f-p-estado" class="select">
+                <option value="">Todos</option>
+                <option value="SOLICITADO">Solicitado</option>
+                <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
+                <option value="REALIZADO">Realizado</option>
+                <option value="ENTREGADO">Entregado</option>
+                <option value="CANCELADO">Cancelado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-p-saldo">Saldo</label>
+              <select id="f-p-saldo" class="select">
+                <option value="">Todos</option>
+                <option value="con_saldo">Con saldo pendiente</option>
+                <option value="saldado">Saldado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-p-medio">Medio de pago</label>
+              <select id="f-p-medio" class="select">
+                <option value="">Todos</option>
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="TRANSFERENCIA">Transferencia</option>
+                <option value="MIXTO">Mixto</option>
+              </select>
+            </div>
+          </div>
+          <div class="filters-footer">
+            <span class="results-count" id="pedidos-count">Mostrando 0 pedidos</span>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-limpiar-pedidos">Limpiar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace-grid" id="pedidos-workspace">
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Cliente</th>
+                  <th>Entrega est.</th>
+                  <th class="num hide-on-split">Seña</th>
+                  <th class="num">Total</th>
+                  <th class="num hide-on-split">Saldo</th>
+                  <th>Estado</th>
+                  <th class="actions-col hide-on-split">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="pedidos-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="detail-slot" id="pedido-detail-slot" aria-hidden="true" inert>
+          <aside class="card detail-panel" aria-label="Detalle del pedido">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="pd-title">Pedido #—</h2>
+                <span class="secondary-meta" id="pd-subtitle">—</span>
+              </div>
+              <div class="detail-header-actions">
+                <button type="button" class="btn btn--neutral btn--sm" id="pd-btn-editar">Editar</button>
+                <button type="button" class="btn btn--gold btn--sm" id="pd-btn-entregar">Entregar</button>
+                <button type="button" class="btn btn--danger btn--sm" id="pd-btn-cancelar">Cancelar pedido</button>
+                <button type="button" class="btn btn--danger btn--sm" id="pd-btn-eliminar">Eliminar</button>
+                <button type="button" class="btn-icon" id="pd-btn-cerrar" aria-label="Cerrar detalle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="kpi-grid-4">
+                <div class="kpi-box"><span class="kpi-label">Total</span><span class="kpi-value" id="pd-total">—</span></div>
+                <div class="kpi-box"><span class="kpi-label">Seña</span><span class="kpi-value" id="pd-sena">—</span></div>
+                <div class="kpi-box"><span class="kpi-label">Pagado</span><span class="kpi-value" id="pd-pagado">—</span></div>
+                <div class="kpi-box"><span class="kpi-label">Saldo</span><span class="kpi-value" id="pd-saldo">—</span></div>
+              </div>
+
+              <div id="pd-excepcion-box" class="alert alert--warn" hidden></div>
+
+              <div class="section-head-row">
+                <h3 class="section-subtitle">Productos</h3>
+                <span class="secondary-meta" id="pd-medio-meta">—</span>
+              </div>
+              <div id="pd-productos"></div>
+
+              <div class="section-head-row">
+                <h3 class="section-subtitle">Pagos y señas</h3>
+                <button type="button" class="btn btn--wine btn--sm" id="pd-btn-pago">+ Registrar pago</button>
+              </div>
+              <div id="pd-pagos"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA TRABAJOS -->
+    <section class="view" id="view-trabajos" aria-label="Trabajos de impresión" hidden>
+      <div class="view-header">
+        <h1 class="view-title">Trabajos de impresión</h1>
+      </div>
+
+      <section class="card filters-card" aria-label="Filtros de trabajos">
+        <div class="filters-body">
+          <div class="filters-grid filters-grid--2">
+            <div class="field">
+              <label for="f-t-q">Buscar</label>
+              <input id="f-t-q" class="input" type="search" placeholder="Pedido #, cliente, producto o modelo...">
+            </div>
+            <div class="field">
+              <label for="f-t-estado">Estado</label>
+              <select id="f-t-estado" class="select">
+                <option value="">Todos</option>
+                <option value="PENDIENTE">Pendiente</option>
+                <option value="IMPRIMIENDO">Imprimiendo</option>
+                <option value="IMPRESO">Impreso</option>
+              </select>
+            </div>
+          </div>
+          <div class="filters-footer">
+            <span class="results-count" id="trabajos-count">Mostrando 0 trabajos</span>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-limpiar-trabajos">Limpiar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace-grid" id="trabajos-workspace">
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pedido</th>
+                  <th>Producto / Modelo</th>
+                  <th>Cliente</th>
+                  <th>Entrega est.</th>
+                  <th>Estado</th>
+                  <th class="actions-col hide-on-split">Acción rápida</th>
+                </tr>
+              </thead>
+              <tbody id="trabajos-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="detail-slot" id="trabajo-detail-slot" aria-hidden="true" inert>
+          <aside class="card detail-panel" aria-label="Detalle del trabajo">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="td-title">—</h2>
+                <span class="secondary-meta" id="td-subtitle">—</span>
+              </div>
+              <div class="detail-header-actions">
+                <button type="button" class="btn btn--neutral btn--sm" id="td-btn-tech">Editar registro</button>
+                <button type="button" class="btn-icon" id="td-btn-cerrar" aria-label="Cerrar detalle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="detail-header-actions" style="margin-bottom: var(--space-4);" id="td-state-actions"></div>
+              <div class="detail-box" id="td-specs"></div>
+              <h3 class="section-subtitle" style="margin-bottom: var(--space-2);">Bitácora del modelo</h3>
+              <div id="td-bitacora"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL NUEVO / EDITAR PEDIDO -->
+  <dialog id="dlg-pedido" class="spiro-modal" aria-labelledby="dlg-pedido-title">
+    <form id="form-pedido" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-pedido-title">Nuevo pedido</h2>
+        <button type="button" class="btn-icon" data-close-dlg="dlg-pedido" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert" id="dlg-pedido-error" role="alert" hidden></div>
+
+        <div class="field" style="margin-bottom: var(--space-3);">
+          <label>Cliente *</label>
+          <div class="client-picker-box">
+            <div>
+              <strong id="p-cliente-selected" style="font-size: var(--text-sm);">Ningún cliente seleccionado</strong>
+              <span class="secondary-meta" id="p-cliente-sub">Elegí uno existente o creá uno nuevo acá mismo.</span>
+            </div>
+            <div class="client-picker-actions">
+              <button type="button" class="btn btn--neutral btn--sm" id="btn-abrir-buscar-cliente">Buscar cliente</button>
+              <button type="button" class="btn btn--wine btn--sm" id="btn-pedido-nuevo-cliente">+ Nuevo cliente</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head-row">
+          <label style="font-size: var(--text-xs); font-weight: 600; color: var(--text-secondary);">Productos *</label>
+          <button type="button" class="btn btn--neutral btn--sm" id="btn-add-producto">+ Agregar producto</button>
+        </div>
+        <div id="p-productos-editor"></div>
+
+        <div class="modal-grid" style="margin-top: var(--space-3);">
+          <div class="field">
+            <label for="p-estado">Estado inicial</label>
+            <select id="p-estado" class="select">
+              <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
+              <option value="SOLICITADO">Solicitado (A cotizar)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-fecha-est">Entrega estimada (+14 días)</label>
+            <input id="p-fecha-est" class="input" type="date">
+          </div>
+          <div class="field">
+            <label for="p-sena">Seña inicial ($)</label>
+            <input id="p-sena" class="input" type="number" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="p-medio">Medio de pago</label>
+            <select id="p-medio" class="select">
+              <option value="TRANSFERENCIA">Transferencia</option>
+              <option value="EFECTIVO">Efectivo</option>
+            </select>
+          </div>
+          <div class="field field--full">
+            <label for="p-notas">Notas del pedido</label>
+            <textarea id="p-notas" class="textarea" placeholder="Color de filamento, detalles de entrega..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <span class="results-count" id="p-total-preview" style="margin-right: auto;">Total estimado: $ 0,00</span>
+        <button type="button" class="btn btn--neutral" data-close-dlg="dlg-pedido">Cancelar</button>
+        <button type="submit" class="btn btn--wine" id="dlg-pedido-submit">Guardar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL BUSCADOR DE CLIENTES -->
+  <dialog id="dlg-buscar-cliente" class="spiro-modal" aria-labelledby="dlg-buscar-cliente-title">
+    <div class="modal-head">
+      <h2 id="dlg-buscar-cliente-title">Buscar cliente</h2>
+      <button type="button" class="btn-icon" data-close-dlg="dlg-buscar-cliente" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="display: flex; gap: var(--space-2); margin-bottom: var(--space-3);">
+        <input id="picker-cliente-q" class="input" type="search" placeholder="Buscar por nombre, apodo, WhatsApp o Instagram...">
+        <button type="button" class="btn btn--wine btn--sm" id="btn-picker-nuevo-cliente" style="white-space: nowrap;">+ Nuevo cliente</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Cliente</th><th>WhatsApp</th><th>Instagram</th><th class="actions-col"></th></tr></thead>
+          <tbody id="picker-cliente-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL NUEVO CLIENTE REUTILIZADO DESDE C-07 -->
+  <dialog id="dlg-nuevo-cliente" class="spiro-modal" aria-labelledby="dlg-nuevo-cliente-title">
+    <form id="form-nuevo-cliente" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-nuevo-cliente-title">Nuevo cliente</h2>
+        <button type="button" class="btn-icon" data-close-dlg="dlg-nuevo-cliente" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert" id="nc-error" role="alert" hidden></div>
+        <div class="modal-grid">
+          <div class="field"><label for="nc-nombre">Nombre completo</label><input id="nc-nombre" class="input" type="text" placeholder="Ej: Sofía Méndez"></div>
+          <div class="field"><label for="nc-apodo">Apodo</label><input id="nc-apodo" class="input" type="text" placeholder="Ej: Sofi"></div>
+          <div class="field"><label for="nc-wa">WhatsApp</label><input id="nc-wa" class="input" type="text" placeholder="Ej: +54 9 351 555-1234"></div>
+          <div class="field"><label for="nc-ig">Instagram</label><input id="nc-ig" class="input" type="text" placeholder="Ej: @sofi.3d"></div>
+          <div class="field field--full"><label for="nc-notas">Notas</label><textarea id="nc-notas" class="textarea"></textarea></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--neutral" data-close-dlg="dlg-nuevo-cliente">Cancelar</button>
+        <button type="submit" class="btn btn--wine">Guardar y vincular</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL REGISTRAR PAGO -->
+  <dialog id="dlg-pago" class="spiro-modal spiro-modal--sm" aria-labelledby="dlg-pago-title">
+    <form id="form-pago" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-pago-title">Registrar pago</h2>
+        <button type="button" class="btn-icon" data-close-dlg="dlg-pago" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert" id="pago-error" role="alert" hidden></div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="pago-tipo">Tipo</label>
+            <select id="pago-tipo" class="select">
+              <option value="SENA">Seña</option>
+              <option value="PARCIAL">Parcial</option>
+              <option value="SALDO">Saldo</option>
+              <option value="TOTAL">Total</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pago-medio">Medio de pago</label>
+            <select id="pago-medio" class="select">
+              <option value="TRANSFERENCIA">Transferencia</option>
+              <option value="EFECTIVO">Efectivo</option>
+            </select>
+          </div>
+          <div class="field field--full">
+            <label for="pago-monto">Monto ($) *</label>
+            <input id="pago-monto" class="input" type="number" min="0.01" step="0.01" placeholder="Ej: 10000">
+          </div>
+          <div class="field field--full">
+            <label for="pago-obs">Observación</label>
+            <input id="pago-obs" class="input" type="text" placeholder="Opcional...">
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--neutral" data-close-dlg="dlg-pago">Cancelar</button>
+        <button type="submit" class="btn btn--wine">Guardar pago</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL EXCEPCION COMERCIAL -->
+  <dialog id="dlg-excepcion" class="spiro-modal spiro-modal--sm" aria-labelledby="dlg-exc-title">
+    <div class="modal-head">
+      <h2 id="dlg-exc-title">Confirmar excepción</h2>
+      <button type="button" class="btn-icon" data-close-dlg="dlg-excepcion" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--warn" id="exc-msg"></div>
+      <div class="field">
+        <label for="exc-notas">Motivo (opcional)</label>
+        <input id="exc-notas" class="input" type="text" placeholder="Ej: Conocido / Retira hoy y transfiere después">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--neutral" data-close-dlg="dlg-excepcion">Volver</button>
+      <button type="button" class="btn btn--gold" id="btn-confirmar-excepcion">Confirmar excepción</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL REGISTRO TECNICO DE TRABAJO -->
+  <dialog id="dlg-tech" class="spiro-modal" aria-labelledby="dlg-tech-title">
+    <form id="form-tech" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-tech-title">Registro técnico de impresión</h2>
+        <button type="button" class="btn-icon" data-close-dlg="dlg-tech" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-grid">
+          <div class="field"><label for="t-filamento">Filamento</label><input id="t-filamento" class="input" type="text" placeholder="Ej: PLA Silk Dorado"></div>
+          <div class="field">
+            <label for="t-resultado">Resultado</label>
+            <select id="t-resultado" class="select">
+              <option value="BIEN">Bien</option>
+              <option value="CON_DETALLES">Con detalles</option>
+              <option value="PROBLEMA_DETECTADO">Problema detectado</option>
+            </select>
+          </div>
+          <div class="field"><label for="t-gramos">Gramos (g)</label><input id="t-gramos" class="input" type="number" min="0" step="0.01"></div>
+          <div class="field"><label for="t-horas">Horas (h)</label><input id="t-horas" class="input" type="number" min="0" step="0.01"></div>
+          <div class="field field--full"><label for="t-notas">Notas técnicas</label><textarea id="t-notas" class="textarea" placeholder="Qué funcionó o qué ajustar si se reimprime..."></textarea></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--neutral" data-close-dlg="dlg-tech">Cancelar</button>
+        <button type="submit" class="btn btn--wine">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    let clientes = [
+      { id: 1, nombreCompleto: 'Ana Gómez', apodo: 'Anita', whatsapp: '+54 9 351 444-5555', instagram: '@anita.3d' },
+      { id: 2, nombreCompleto: '', apodo: 'Frida', whatsapp: '', instagram: '@frida.prints' },
+      { id: 3, nombreCompleto: 'Valentina Torres', apodo: 'Valen mates', whatsapp: '+54 9 351 511-2233', instagram: '@valen.cba' }
+    ];
+
+    let pedidos = [
+      {
+        id: 74, numeroPedido: 74, clienteId: 1, clienteDisplay: 'Ana Gómez',
+        fechaEstimada: '2026-12-24', estado: 'PENDIENTE_IMPRESION',
+        montoTotal: 20000, montoSena: 10000, montoPagado: 10000, saldoPendiente: 10000,
+        medioPago: 'TRANSFERENCIA', tieneExcepcion: false, notasExcepcion: '',
+        productos: [
+          { id: 101, descripcion: 'Dragón Articulado 25cm', modelo: 'Dragón Articulado 25cm', cantidad: 1, precio: 20000, estado: 'PENDIENTE_IMPRESION' }
+        ],
+        pagos: [{ id: 1, tipo: 'SENA', monto: 10000, medioPago: 'TRANSFERENCIA', fecha: '10/12/2026' }]
+      },
+      {
+        id: 73, numeroPedido: 73, clienteId: 3, clienteDisplay: 'Valentina Torres',
+        fechaEstimada: '2026-12-10', estado: 'REALIZADO',
+        montoTotal: 18000, montoSena: 5000, montoPagado: 18000, saldoPendiente: 0,
+        medioPago: 'MIXTO', tieneExcepcion: true, notasExcepcion: 'Cliente habitual, completó al retirar.',
+        productos: [
+          { id: 102, descripcion: 'Mate Imperial Spiro x2', modelo: 'Mate Imperial Spiro', cantidad: 2, precio: 9000, estado: 'REALIZADO' }
+        ],
+        pagos: [
+          { id: 2, tipo: 'SENA', monto: 5000, medioPago: 'EFECTIVO', fecha: '01/12/2026' },
+          { id: 3, tipo: 'SALDO', monto: 13000, medioPago: 'TRANSFERENCIA', fecha: '09/12/2026' }
+        ]
+      },
+      {
+        id: 71, numeroPedido: 71, clienteId: 1, clienteDisplay: 'Ana Gómez',
+        fechaEstimada: '', estado: 'SOLICITADO',
+        montoTotal: null, montoSena: 0, montoPagado: 0, saldoPendiente: null,
+        medioPago: '', tieneExcepcion: false, notasExcepcion: '',
+        productos: [
+          { id: 103, descripcion: 'Maceta Groot personalizada', modelo: 'Maceta Groot', cantidad: 1, precio: null, estado: 'SOLICITADO' }
+        ],
+        pagos: []
+      },
+      {
+        id: 59, numeroPedido: 59, clienteId: 2, clienteDisplay: 'Frida',
+        fechaEstimada: '2026-11-10', estado: 'CANCELADO',
+        montoTotal: 9000, montoSena: 0, montoPagado: 0, saldoPendiente: 9000,
+        medioPago: '', tieneExcepcion: false, notasExcepcion: '',
+        productos: [{ id: 104, descripcion: 'Llavero Casco F1', modelo: 'Llavero Casco F1', cantidad: 3, precio: 3000, estado: 'CANCELADO' }],
+        pagos: []
+      }
+    ];
+
+    let trabajos = [
+      {
+        id: 10, pedidoNumero: 74, clienteDisplay: 'Ana Gómez',
+        producto: 'Dragón Articulado 25cm', modeloNombre: 'Dragón Articulado 25cm',
+        fechaEstimada: '2026-12-24', estado: 'IMPRIMIENDO',
+        filamento: 'PLA Silk Dorado', gramos: 110, horas: 5.5,
+        resultado: 'BIEN', notas: 'Brim 6 mm activado.',
+        bitacora: [
+          { pedido: 68, cliente: 'Frida', fecha: '04/12/2026', resultado: 'PROBLEMA_DETECTADO', nota: 'Se despegó la cola a las 2 h; subir cama a 65 °C.' }
+        ]
+      },
+      {
+        id: 11, pedidoNumero: 73, clienteDisplay: 'Valentina Torres',
+        producto: 'Mate Imperial Spiro x2', modeloNombre: 'Mate Imperial Spiro',
+        fechaEstimada: '2026-12-10', estado: 'IMPRESO',
+        filamento: 'PLA Negro', gramos: 185, horas: 7.2,
+        resultado: 'BIEN', notas: 'Sellado ok.',
+        bitacora: []
+      }
+    ];
+
+    let quickFilter = 'ALL';
+    let selectedPedidoId = null;
+    let selectedTrabajoId = null;
+    let draftClienteId = null;
+    let draftItems = [];
+    let pendingExceptionAction = null;
+    let editingPedidoId = null;
+    let toastTimer = null;
+
+    const BADGES = {
+      SOLICITADO: ['Solicitado', 'badge--warn'],
+      PENDIENTE_IMPRESION: ['Pendiente de impresión', 'badge--info'],
+      PENDIENTE: ['Pendiente', 'badge--info'],
+      IMPRIMIENDO: ['Imprimiendo', 'badge--info'],
+      IMPRESO: ['Impreso', 'badge--ok'],
+      REALIZADO: ['Realizado', 'badge--ok'],
+      ENTREGADO: ['Entregado', 'badge--ok'],
+      CANCELADO: ['Cancelado', 'badge--danger'],
+      BIEN: ['Bien', 'badge--ok'],
+      CON_DETALLES: ['Con detalles', 'badge--warn'],
+      PROBLEMA_DETECTADO: ['Problema detectado', 'badge--danger']
+    };
+
+    function badgeHtml(key) {
+      const [label, cls] = BADGES[key] || [key, 'badge--neutral'];
+      return `<span class="badge ${cls}">${label}</span>`;
+    }
+
+    function fmtMoney(v) {
+      if (v === null || v === undefined) return 'A cotizar';
+      return '$ ' + Number(v).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtDate(d) {
+      if (!d) return '—';
+      const [y, m, day] = d.split('-');
+      return day ? `${day}/${m}/${y}` : d;
+    }
+
+    function plus14Days() {
+      const d = new Date('2026-12-11T12:00:00');
+      d.setDate(d.getDate() + 14);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+
+    function closeDialogAnimated(dlg) {
+      if (!dlg || !dlg.open || dlg.classList.contains('is-closing')) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dlg.close(); return; }
+      dlg.classList.add('is-closing');
+      let done = false;
+      const finish = () => { if (!done) { done = true; dlg.classList.remove('is-closing'); if (dlg.open) dlg.close(); } };
+      dlg.addEventListener('animationend', (e) => { if (e.target === dlg) finish(); }, { once: true });
+      setTimeout(finish, 200);
+    }
+
+    document.querySelectorAll('dialog.spiro-modal').forEach((dlg) => {
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDialogAnimated(dlg); });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialogAnimated(dlg); });
+    });
+    document.querySelectorAll('[data-close-dlg]').forEach((btn) => {
+      btn.addEventListener('click', () => closeDialogAnimated(document.getElementById(btn.dataset.closeDlg)));
+    });
+
+    // Tabs
+    document.querySelectorAll('[data-view-target]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.viewTarget;
+        document.querySelectorAll('[data-view-target]').forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle('nav-tab--active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('view-pedidos').hidden = target !== 'pedidos';
+        document.getElementById('view-trabajos').hidden = target !== 'trabajos';
+      });
+    });
+
+    function matchQuick(p, qf) {
+      if (qf === 'EN_CONSULTA') return p.estado === 'SOLICITADO';
+      if (qf === 'POR_IMPRIMIR') return p.estado === 'PENDIENTE_IMPRESION';
+      if (qf === 'SALDO_PENDIENTE') return p.estado !== 'CANCELADO' && (p.montoTotal === null || p.montoPagado < p.montoTotal);
+      if (qf === 'ENTREGAS_SEMANA') return p.estado !== 'ENTREGADO' && p.estado !== 'CANCELADO' && p.fechaEstimada >= '2026-12-11' && p.fechaEstimada <= '2026-12-18';
+      if (qf === 'ATRASADOS') return p.estado !== 'ENTREGADO' && p.estado !== 'CANCELADO' && p.fechaEstimada && p.fechaEstimada < '2026-12-11';
+      return true;
+    }
+
+    function renderPedidos() {
+      const quickDefs = [
+        ['ALL', 'Todos'],
+        ['EN_CONSULTA', 'Solicitados'],
+        ['POR_IMPRIMIR', 'Por imprimir'],
+        ['SALDO_PENDIENTE', 'Con saldo pendiente'],
+        ['ENTREGAS_SEMANA', 'Entregas de la semana'],
+        ['ATRASADOS', 'Atrasados']
+      ];
+      document.getElementById('pedidos-quick-pills').innerHTML = quickDefs.map(([key, label]) => {
+        const count = pedidos.filter((p) => matchQuick(p, key)).length;
+        return `<button type="button" class="quick-pill ${quickFilter === key ? 'quick-pill--active' : ''}" data-qf="${key}">${label} <span class="pill-count">${count}</span></button>`;
+      }).join('');
+
+      const q = document.getElementById('f-p-q').value.trim().toLowerCase();
+      const est = document.getElementById('f-p-estado').value;
+      const sal = document.getElementById('f-p-saldo').value;
+      const med = document.getElementById('f-p-medio').value;
+
+      const list = pedidos.filter((p) => {
+        if (!matchQuick(p, quickFilter)) return false;
+        if (q && !(String(p.numeroPedido) + ' ' + p.clienteDisplay + ' ' + p.productos.map((x) => x.descripcion).join(' ')).toLowerCase().includes(q)) return false;
+        if (est && p.estado !== est) return false;
+        if (sal === 'con_saldo' && !(p.montoTotal === null || p.montoPagado < p.montoTotal)) return false;
+        if (sal === 'saldado' && !(p.montoTotal !== null && p.montoPagado >= p.montoTotal)) return false;
+        if (med && p.medioPago !== med) return false;
+        return true;
+      });
+
+      document.getElementById('pedidos-count').textContent = `Mostrando ${list.length} de ${pedidos.length} pedidos`;
+      document.getElementById('pedidos-tbody').innerHTML = list.map((p) => {
+        const atrasado = p.estado !== 'ENTREGADO' && p.estado !== 'CANCELADO' && p.fechaEstimada && p.fechaEstimada < '2026-12-11';
+        return `
+          <tr class="row-selectable ${p.id === selectedPedidoId ? 'row-selected' : ''}" data-pid="${p.id}">
+            <td class="num"><strong>#${p.numeroPedido}</strong></td>
+            <td><span class="primary-name">${p.clienteDisplay}</span><span class="secondary-meta">${p.productos.length} ítem(s)</span></td>
+            <td class="num ${atrasado ? 'overdue-text' : ''}">${fmtDate(p.fechaEstimada)}</td>
+            <td class="num hide-on-split">${fmtMoney(p.montoSena)}</td>
+            <td class="num">${fmtMoney(p.montoTotal)}</td>
+            <td class="num hide-on-split">${fmtMoney(p.saldoPendiente)}</td>
+            <td>${badgeHtml(p.estado)}</td>
+            <td class="actions-col hide-on-split">
+              <button type="button" class="btn btn--neutral btn--sm" data-p-act="view" data-id="${p.id}">Ver</button>
+              <button type="button" class="btn btn--neutral btn--sm" data-p-act="edit" data-id="${p.id}">Editar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const ws = document.getElementById('pedidos-workspace');
+      const slot = document.getElementById('pedido-detail-slot');
+      const sel = pedidos.find((p) => p.id === selectedPedidoId) || null;
+      if (sel) {
+        renderPedidoDetail(sel);
+        ws.classList.add('workspace-grid--split');
+        slot.setAttribute('aria-hidden', 'false');
+        slot.inert = false;
+      } else {
+        ws.classList.remove('workspace-grid--split');
+        slot.setAttribute('aria-hidden', 'true');
+        slot.inert = true;
+      }
+    }
+
+    function renderPedidoDetail(p) {
+      document.getElementById('pd-title').textContent = `Pedido #${p.numeroPedido}`;
+      document.getElementById('pd-subtitle').textContent = `${p.clienteDisplay} · Entrega est.: ${fmtDate(p.fechaEstimada)}`;
+      document.getElementById('pd-total').textContent = fmtMoney(p.montoTotal);
+      document.getElementById('pd-sena').textContent = fmtMoney(p.montoSena);
+      document.getElementById('pd-pagado').textContent = fmtMoney(p.montoPagado);
+      document.getElementById('pd-saldo').textContent = fmtMoney(p.saldoPendiente);
+      document.getElementById('pd-medio-meta').textContent = p.medioPago ? `Medio: ${p.medioPago}` : 'Sin pagos';
+
+      const excBox = document.getElementById('pd-excepcion-box');
+      if (p.tieneExcepcion) {
+        excBox.innerHTML = `<span class="badge badge--warn" style="margin-right: 8px;">Excepción aplicada</span> ${p.notasExcepcion || 'Confirmada manualmente.'}`;
+        excBox.hidden = false;
+      } else {
+        excBox.hidden = true;
+      }
+
+      document.getElementById('pd-productos').innerHTML = p.productos.map((item) => `
+        <div class="detail-box" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div><strong>${item.descripcion}</strong><span class="secondary-meta">Cant.: ${item.cantidad} · Unit.: ${fmtMoney(item.precio)}</span></div>
+          ${badgeHtml(item.estado)}
+        </div>
+      `).join('');
+
+      document.getElementById('pd-pagos').innerHTML = p.pagos.length === 0
+        ? '<p class="secondary-meta">Sin pagos registrados.</p>'
+        : p.pagos.map((pg) => `
+            <div class="detail-box" style="display:flex; justify-content:space-between; align-items:center;">
+              <div><strong>${pg.tipo} · ${fmtMoney(pg.monto)}</strong><span class="secondary-meta">${pg.medioPago} · ${pg.fecha}</span></div>
+              <button type="button" class="btn btn--danger btn--sm" data-void-pago="${pg.id}">Anular</button>
+            </div>
+          `).join('');
+    }
+
+    document.getElementById('pedidos-quick-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qf]');
+      if (!btn) return;
+      quickFilter = btn.dataset.qf;
+      renderPedidos();
+    });
+    ['f-p-q', 'f-p-estado', 'f-p-saldo', 'f-p-medio'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderPedidos);
+      document.getElementById(id).addEventListener('change', renderPedidos);
+    });
+    document.getElementById('btn-limpiar-pedidos').addEventListener('click', () => {
+      quickFilter = 'ALL';
+      document.getElementById('f-p-q').value = '';
+      document.getElementById('f-p-estado').value = '';
+      document.getElementById('f-p-saldo').value = '';
+      document.getElementById('f-p-medio').value = '';
+      renderPedidos();
+    });
+
+    document.getElementById('pedidos-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-p-act]');
+      if (btn) {
+        e.stopPropagation();
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.pAct === 'edit') openPedidoModal(id);
+        else { selectedPedidoId = id; renderPedidos(); }
+        return;
+      }
+      const tr = e.target.closest('tr[data-pid]');
+      if (!tr) return;
+      const id = Number(tr.dataset.pid);
+      selectedPedidoId = selectedPedidoId === id ? null : id;
+      renderPedidos();
+    });
+
+    document.getElementById('pd-btn-cerrar').addEventListener('click', () => { selectedPedidoId = null; renderPedidos(); });
+    document.getElementById('pd-btn-editar').addEventListener('click', () => { if (selectedPedidoId) openPedidoModal(selectedPedidoId); });
+    document.getElementById('pd-btn-cancelar').addEventListener('click', () => {
+      const p = pedidos.find((x) => x.id === selectedPedidoId);
+      if (!p) return;
+      p.estado = 'CANCELADO';
+      renderPedidos();
+      showToast(`Pedido #${p.numeroPedido} cancelado.`);
+    });
+    document.getElementById('pd-btn-eliminar').addEventListener('click', () => {
+      pedidos = pedidos.filter((x) => x.id !== selectedPedidoId);
+      selectedPedidoId = null;
+      renderPedidos();
+      showToast('Pedido eliminado.');
+    });
+    document.getElementById('pd-btn-entregar').addEventListener('click', () => {
+      const p = pedidos.find((x) => x.id === selectedPedidoId);
+      if (!p) return;
+      if (p.saldoPendiente === null || p.saldoPendiente > 0) {
+        pendingExceptionAction = (nota) => {
+          p.estado = 'ENTREGADO';
+          p.tieneExcepcion = true;
+          p.notasExcepcion = nota || 'Entregado con saldo pendiente confirmado.';
+          renderPedidos();
+          showToast('Pedido entregado con excepción.');
+        };
+        document.getElementById('exc-msg').textContent = `El pedido #${p.numeroPedido} todavía tiene saldo pendiente (${fmtMoney(p.saldoPendiente)}). ¿Confirmás la entrega igual?`;
+        document.getElementById('exc-notas').value = '';
+        document.getElementById('dlg-excepcion').showModal();
+        return;
+      }
+      p.estado = 'ENTREGADO';
+      renderPedidos();
+      showToast('Pedido marcado como entregado.');
+    });
+
+    // Modal Pedido + Vinculacion de Cliente
+    function updateSelectedClienteUI() {
+      const c = clientes.find((x) => x.id === draftClienteId);
+      const titleEl = document.getElementById('p-cliente-selected');
+      const subEl = document.getElementById('p-cliente-sub');
+      if (c) {
+        titleEl.textContent = c.nombreCompleto || c.apodo;
+        subEl.textContent = [c.apodo && c.nombreCompleto ? `Apodo: ${c.apodo}` : '', c.whatsapp, c.instagram].filter(Boolean).join(' · ') || 'Sin datos de contacto';
+      } else {
+        titleEl.textContent = 'Ningún cliente seleccionado';
+        subEl.textContent = 'Elegí uno existente o creá uno nuevo acá mismo.';
+      }
+    }
+
+    function renderDraftItems() {
+      const wrap = document.getElementById('p-productos-editor');
+      wrap.innerHTML = draftItems.map((it, idx) => `
+        <div class="item-editor-row" data-idx="${idx}">
+          <input class="input" type="text" data-item-field="descripcion" value="${it.descripcion}" placeholder="Descripción del producto...">
+          <input class="input" type="number" min="1" data-item-field="cantidad" value="${it.cantidad}">
+          <input class="input" type="number" min="0" step="0.01" data-item-field="precio" value="${it.precio ?? ''}" placeholder="A cotizar">
+          <button type="button" class="btn btn--danger btn--sm" data-remove-item="${idx}">Quitar</button>
+        </div>
+      `).join('');
+      const total = draftItems.reduce((acc, it) => acc + (it.precio ? Number(it.precio) * Number(it.cantidad || 1) : 0), 0);
+      document.getElementById('p-total-preview').textContent = `Total estimado: ${fmtMoney(total)}`;
+    }
+
+    function openPedidoModal(editId = null) {
+      editingPedidoId = editId;
+      document.getElementById('dlg-pedido-error').hidden = true;
+      if (editId) {
+        const p = pedidos.find((x) => x.id === editId);
+        if (!p) return;
+        document.getElementById('dlg-pedido-title').textContent = `Editar pedido #${p.numeroPedido}`;
+        document.getElementById('dlg-pedido-submit').textContent = 'Guardar cambios';
+        draftClienteId = p.clienteId;
+        draftItems = p.productos.map((x) => ({ ...x }));
+        document.getElementById('p-estado').value = p.estado === 'SOLICITADO' ? 'SOLICITADO' : 'PENDIENTE_IMPRESION';
+        document.getElementById('p-fecha-est').value = p.fechaEstimada || plus14Days();
+        document.getElementById('p-sena').value = p.montoSena || '';
+        document.getElementById('p-notas').value = '';
+      } else {
+        document.getElementById('dlg-pedido-title').textContent = 'Nuevo pedido';
+        document.getElementById('dlg-pedido-submit').textContent = 'Guardar pedido';
+        draftClienteId = null;
+        draftItems = [{ descripcion: '', cantidad: 1, precio: null, estado: 'PENDIENTE_IMPRESION' }];
+        document.getElementById('p-estado').value = 'PENDIENTE_IMPRESION';
+        document.getElementById('p-fecha-est').value = plus14Days();
+        document.getElementById('p-sena').value = '';
+        document.getElementById('p-notas').value = '';
+      }
+      updateSelectedClienteUI();
+      renderDraftItems();
+      document.getElementById('dlg-pedido').showModal();
+    }
+
+    document.getElementById('btn-nuevo-pedido').addEventListener('click', () => openPedidoModal(null));
+    document.getElementById('btn-add-producto').addEventListener('click', () => {
+      draftItems.push({ descripcion: '', cantidad: 1, precio: null, estado: 'PENDIENTE_IMPRESION' });
+      renderDraftItems();
+    });
+    document.getElementById('p-productos-editor').addEventListener('input', (e) => {
+      const row = e.target.closest('[data-idx]');
+      if (!row) return;
+      const item = draftItems[Number(row.dataset.idx)];
+      const field = e.target.dataset.itemField;
+      if (field === 'descripcion') item.descripcion = e.target.value;
+      if (field === 'cantidad') item.cantidad = Math.max(1, Number(e.target.value) || 1);
+      if (field === 'precio') item.precio = e.target.value === '' ? null : Number(e.target.value);
+      const total = draftItems.reduce((acc, it) => acc + (it.precio ? Number(it.precio) * Number(it.cantidad || 1) : 0), 0);
+      document.getElementById('p-total-preview').textContent = `Total estimado: ${fmtMoney(total)}`;
+    });
+    document.getElementById('p-productos-editor').addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-remove-item]');
+      if (!rm || draftItems.length <= 1) return;
+      draftItems.splice(Number(rm.dataset.removeItem), 1);
+      renderDraftItems();
+    });
+
+    // Picker + Nuevo cliente inline dentro de Pedidos
+    function renderClientePicker() {
+      const q = document.getElementById('picker-cliente-q').value.trim().toLowerCase();
+      const filtered = clientes.filter((c) => !q || (c.nombreCompleto + ' ' + c.apodo + ' ' + c.whatsapp + ' ' + c.instagram).toLowerCase().includes(q));
+      document.getElementById('picker-cliente-tbody').innerHTML = filtered.map((c) => `
+        <tr class="row-selectable" data-pick-cid="${c.id}">
+          <td><strong>${c.nombreCompleto || c.apodo}</strong>${c.apodo && c.nombreCompleto ? `<span class="secondary-meta">Apodo: ${c.apodo}</span>` : ''}</td>
+          <td class="num">${c.whatsapp || '—'}</td>
+          <td>${c.instagram || '—'}</td>
+          <td class="actions-col"><button type="button" class="btn btn--neutral btn--sm">Elegir</button></td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('btn-abrir-buscar-cliente').addEventListener('click', () => {
+      document.getElementById('picker-cliente-q').value = '';
+      renderClientePicker();
+      document.getElementById('dlg-buscar-cliente').showModal();
+    });
+    document.getElementById('picker-cliente-q').addEventListener('input', renderClientePicker);
+    document.getElementById('picker-cliente-tbody').addEventListener('click', (e) => {
+      const tr = e.target.closest('[data-pick-cid]');
+      if (!tr) return;
+      draftClienteId = Number(tr.dataset.pickCid);
+      updateSelectedClienteUI();
+      closeDialogAnimated(document.getElementById('dlg-buscar-cliente'));
+      showToast('Cliente vinculado al pedido.');
+    });
+
+    function openNuevoClienteDesdePedido() {
+      document.getElementById('nc-error').hidden = true;
+      document.getElementById('form-nuevo-cliente').reset();
+      document.getElementById('dlg-nuevo-cliente').showModal();
+    }
+    document.getElementById('btn-pedido-nuevo-cliente').addEventListener('click', openNuevoClienteDesdePedido);
+    document.getElementById('btn-picker-nuevo-cliente').addEventListener('click', openNuevoClienteDesdePedido);
+    document.getElementById('form-nuevo-cliente').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nombre = document.getElementById('nc-nombre').value.trim();
+      const apodo = document.getElementById('nc-apodo').value.trim();
+      if (!nombre && !apodo) {
+        const err = document.getElementById('nc-error');
+        err.textContent = 'Ingresá al menos un nombre completo o un apodo.';
+        err.hidden = false;
+        return;
+      }
+      const nuevo = {
+        id: clientes.length + 10,
+        nombreCompleto: nombre,
+        apodo,
+        whatsapp: document.getElementById('nc-wa').value.trim(),
+        instagram: document.getElementById('nc-ig').value.trim()
+      };
+      clientes.unshift(nuevo);
+      draftClienteId = nuevo.id;
+      updateSelectedClienteUI();
+      closeDialogAnimated(document.getElementById('dlg-nuevo-cliente'));
+      if (document.getElementById('dlg-buscar-cliente').open) {
+        closeDialogAnimated(document.getElementById('dlg-buscar-cliente'));
+      }
+      showToast(`Cliente "${nuevo.nombreCompleto || nuevo.apodo}" creado y vinculado.`);
+    });
+
+    document.getElementById('form-pedido').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('dlg-pedido-error');
+      if (!draftClienteId) {
+        errBox.textContent = 'Seleccioná o creá un cliente para el pedido.';
+        errBox.hidden = false;
+        return;
+      }
+      if (draftItems.some((it) => !it.descripcion.trim())) {
+        errBox.textContent = 'Completá la descripción de cada producto.';
+        errBox.hidden = false;
+        return;
+      }
+      const estado = document.getElementById('p-estado').value;
+      const total = draftItems.some((it) => it.precio === null)
+        ? null
+        : draftItems.reduce((acc, it) => acc + Number(it.precio) * Number(it.cantidad), 0);
+      const sena = Number(document.getElementById('p-sena').value || 0);
+
+      const commitSave = (tieneExcepcion = false, notasExcepcion = '') => {
+        const cli = clientes.find((c) => c.id === draftClienteId);
+        const numero = editingPedidoId ? editingPedidoId : Math.max(...pedidos.map((x) => x.numeroPedido)) + 1;
+        const nuevo = {
+          id: numero,
+          numeroPedido: numero,
+          clienteId: draftClienteId,
+          clienteDisplay: cli ? (cli.nombreCompleto || cli.apodo) : 'Cliente',
+          fechaEstimada: document.getElementById('p-fecha-est').value,
+          estado,
+          montoTotal: total,
+          montoSena: sena,
+          montoPagado: sena,
+          saldoPendiente: total === null ? null : Math.max(0, total - sena),
+          medioPago: sena > 0 ? document.getElementById('p-medio').value : '',
+          tieneExcepcion,
+          notasExcepcion,
+          productos: draftItems.map((it, i) => ({ id: Date.now() + i, ...it, estado })),
+          pagos: sena > 0 ? [{ id: Date.now(), tipo: 'SENA', monto: sena, medioPago: document.getElementById('p-medio').value, fecha: '11/12/2026' }] : []
+        };
+        if (editingPedidoId) {
+          pedidos = pedidos.map((x) => (x.id === editingPedidoId ? nuevo : x));
+        } else {
+          pedidos.unshift(nuevo);
+        }
+        selectedPedidoId = nuevo.id;
+        closeDialogAnimated(document.getElementById('dlg-pedido'));
+        renderPedidos();
+        showToast(editingPedidoId ? 'Cambios guardados en el pedido.' : `Pedido #${numero} guardado.`);
+      };
+
+      if (estado !== 'SOLICITADO' && total !== null && sena < total * 0.5) {
+        pendingExceptionAction = (nota) => commitSave(true, nota || 'Seña menor al 50% confirmada.');
+        document.getElementById('exc-msg').textContent = `La seña ingresada (${fmtMoney(sena)}) es menor al 50% del total (${fmtMoney(total)}). ¿Querés guardarlo como excepción?`;
+        document.getElementById('exc-notas').value = '';
+        document.getElementById('dlg-excepcion').showModal();
+        return;
+      }
+      commitSave(false, '');
+    });
+
+    document.getElementById('btn-confirmar-excepcion').addEventListener('click', () => {
+      const fn = pendingExceptionAction;
+      const nota = document.getElementById('exc-notas').value.trim();
+      pendingExceptionAction = null;
+      closeDialogAnimated(document.getElementById('dlg-excepcion'));
+      if (fn) fn(nota);
+    });
+
+    // Pagos
+    document.getElementById('pd-btn-pago').addEventListener('click', () => {
+      document.getElementById('pago-error').hidden = true;
+      document.getElementById('form-pago').reset();
+      document.getElementById('dlg-pago').showModal();
+    });
+    document.getElementById('form-pago').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const monto = Number(document.getElementById('pago-monto').value);
+      if (!monto || monto <= 0) {
+        const err = document.getElementById('pago-error');
+        err.textContent = 'Ingresá un monto mayor a cero.';
+        err.hidden = false;
+        return;
+      }
+      const p = pedidos.find((x) => x.id === selectedPedidoId);
+      if (!p) return;
+      const medio = document.getElementById('pago-medio').value;
+      p.pagos.push({ id: Date.now(), tipo: document.getElementById('pago-tipo').value, monto, medioPago: medio, fecha: '11/12/2026' });
+      p.montoPagado += monto;
+      p.saldoPendiente = p.montoTotal === null ? null : Math.max(0, p.montoTotal - p.montoPagado);
+      const medios = new Set(p.pagos.map((x) => x.medioPago));
+      p.medioPago = medios.size > 1 ? 'MIXTO' : medio;
+      closeDialogAnimated(document.getElementById('dlg-pago'));
+      renderPedidos();
+      showToast('Pago registrado.');
+    });
+
+    // Trabajos
+    function renderTrabajos() {
+      const q = document.getElementById('f-t-q').value.trim().toLowerCase();
+      const est = document.getElementById('f-t-estado').value;
+      const list = trabajos.filter((t) => {
+        if (q && !(String(t.pedidoNumero) + ' ' + t.clienteDisplay + ' ' + t.producto + ' ' + t.modeloNombre).toLowerCase().includes(q)) return false;
+        if (est && t.estado !== est) return false;
+        return true;
+      });
+      document.getElementById('trabajos-count').textContent = `Mostrando ${list.length} de ${trabajos.length} trabajos`;
+      document.getElementById('trabajos-tbody').innerHTML = list.map((t) => `
+        <tr class="row-selectable ${t.id === selectedTrabajoId ? 'row-selected' : ''}" data-tid="${t.id}">
+          <td class="num"><strong>#${t.pedidoNumero}</strong></td>
+          <td><span class="primary-name">${t.producto}</span><span class="secondary-meta">${t.modeloNombre}</span></td>
+          <td>${t.clienteDisplay}</td>
+          <td class="num">${fmtDate(t.fechaEstimada)}</td>
+          <td>${badgeHtml(t.estado)}</td>
+          <td class="actions-col hide-on-split">
+            <button type="button" class="btn btn--neutral btn--sm" data-t-next="${t.id}">${t.estado === 'PENDIENTE' ? 'Iniciar' : t.estado === 'IMPRIMIENDO' ? 'Marcar impreso' : 'Ver'}</button>
+          </td>
+        </tr>
+      `).join('');
+
+      const ws = document.getElementById('trabajos-workspace');
+      const slot = document.getElementById('trabajo-detail-slot');
+      const sel = trabajos.find((t) => t.id === selectedTrabajoId) || null;
+      if (sel) {
+        renderTrabajoDetail(sel);
+        ws.classList.add('workspace-grid--split');
+        slot.setAttribute('aria-hidden', 'false');
+        slot.inert = false;
+      } else {
+        ws.classList.remove('workspace-grid--split');
+        slot.setAttribute('aria-hidden', 'true');
+        slot.inert = true;
+      }
+    }
+
+    function renderTrabajoDetail(t) {
+      document.getElementById('td-title').textContent = `${t.producto} (#${t.pedidoNumero})`;
+      document.getElementById('td-subtitle').textContent = `${t.clienteDisplay} · Modelo: ${t.modeloNombre}`;
+      document.getElementById('td-state-actions').innerHTML = `
+        <button type="button" class="btn btn--neutral btn--sm" data-t-set="PENDIENTE">Pendiente</button>
+        <button type="button" class="btn btn--wine btn--sm" data-t-set="IMPRIMIENDO">Iniciar impresión</button>
+        <button type="button" class="btn btn--gold btn--sm" data-t-set="IMPRESO">Marcar impreso</button>
+      `;
+      document.getElementById('td-specs').innerHTML = `
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+          <strong>Estado actual</strong> ${badgeHtml(t.estado)}
+        </div>
+        <div class="secondary-meta">Filamento: ${t.filamento || '—'} · ${t.gramos || '—'} g · ${t.horas || '—'} h</div>
+        <div style="margin-top:6px;">${badgeHtml(t.resultado)} <span style="margin-left:6px;">${t.notas || 'Sin observaciones.'}</span></div>
+      `;
+      document.getElementById('td-bitacora').innerHTML = t.bitacora.length === 0
+        ? '<p class="secondary-meta">Sin impresiones anteriores registradas para este modelo.</p>'
+        : t.bitacora.map((b) => `
+            <div class="detail-box">
+              <div style="display:flex; justify-content:space-between;"><span>Pedido #${b.pedido} · ${b.cliente} · ${b.fecha}</span>${badgeHtml(b.resultado)}</div>
+              <p style="margin:6px 0 0;">${b.nota}</p>
+            </div>
+          `).join('');
+    }
+
+    ['f-t-q', 'f-t-estado'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderTrabajos);
+      document.getElementById(id).addEventListener('change', renderTrabajos);
+    });
+    document.getElementById('btn-limpiar-trabajos').addEventListener('click', () => {
+      document.getElementById('f-t-q').value = '';
+      document.getElementById('f-t-estado').value = '';
+      renderTrabajos();
+    });
+    document.getElementById('trabajos-tbody').addEventListener('click', (e) => {
+      const quick = e.target.closest('[data-t-next]');
+      if (quick) {
+        e.stopPropagation();
+        const t = trabajos.find((x) => x.id === Number(quick.dataset.tNext));
+        if (!t) return;
+        if (t.estado === 'PENDIENTE') t.estado = 'IMPRIMIENDO';
+        else if (t.estado === 'IMPRIMIENDO') t.estado = 'IMPRESO';
+        else selectedTrabajoId = t.id;
+        renderTrabajos();
+        return;
+      }
+      const tr = e.target.closest('[data-tid]');
+      if (!tr) return;
+      const id = Number(tr.dataset.tid);
+      selectedTrabajoId = selectedTrabajoId === id ? null : id;
+      renderTrabajos();
+    });
+    document.getElementById('td-btn-cerrar').addEventListener('click', () => { selectedTrabajoId = null; renderTrabajos(); });
+    document.getElementById('td-state-actions').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-t-set]');
+      const t = trabajos.find((x) => x.id === selectedTrabajoId);
+      if (!btn || !t) return;
+      t.estado = btn.dataset.tSet;
+      renderTrabajos();
+      showToast('Estado del trabajo actualizado.');
+    });
+    document.getElementById('td-btn-tech').addEventListener('click', () => {
+      const t = trabajos.find((x) => x.id === selectedTrabajoId);
+      if (!t) return;
+      document.getElementById('t-filamento').value = t.filamento;
+      document.getElementById('t-resultado').value = t.resultado;
+      document.getElementById('t-gramos').value = t.gramos;
+      document.getElementById('t-horas').value = t.horas;
+      document.getElementById('t-notas').value = t.notas;
+      document.getElementById('dlg-tech').showModal();
+    });
+    document.getElementById('form-tech').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = trabajos.find((x) => x.id === selectedTrabajoId);
+      if (!t) return;
+      t.filamento = document.getElementById('t-filamento').value.trim();
+      t.resultado = document.getElementById('t-resultado').value;
+      t.gramos = document.getElementById('t-gramos').value;
+      t.horas = document.getElementById('t-horas').value;
+      t.notas = document.getElementById('t-notas').value.trim();
+      closeDialogAnimated(document.getElementById('dlg-tech'));
+      renderTrabajos();
+      showToast('Registro técnico guardado.');
+    });
+
+    renderPedidos();
+    renderTrabajos();
+  </script>
+</body>
+</html>

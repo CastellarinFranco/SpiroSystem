@@ -1,0 +1,121 @@
+.spiro-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: rgba(34, 22, 27, 0.45);
+  backdrop-filter: blur(2px);
+  animation: spiroBackdropIn 180ms var(--ease-out);
+}
+
+.spiro-modal-backdrop--closing {
+  animation: spiroBackdropOut 160ms var(--ease-out) forwards;
+}
+
+.spiro-modal-panel {
+  width: min(560px, 100%);
+  max-height: min(90dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  animation: spiroModalIn var(--duration-base) var(--ease-out);
+}
+
+.spiro-modal-panel--sm {
+  width: min(440px, 100%);
+}
+
+.spiro-modal-panel--closing {
+  animation: spiroModalOut 160ms var(--ease-out) forwards;
+}
+
+.spiro-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-modal-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--brand-wine);
+}
+
+.spiro-modal-body {
+  padding: var(--space-5);
+  overflow-y: auto;
+}
+
+.spiro-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.spiro-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+}
+
+@keyframes spiroModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes spiroModalOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+
+@keyframes spiroBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spiroBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .spiro-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,80 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { ModalDialog } from './ModalDialog';
+import { StatusBadge } from './StatusBadge';
+
+describe('Shared UI components', () => {
+  it('renders nothing when ModalDialog is closed and closes via button, Escape, and backdrop', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <ModalDialog open={false} title="Editar cliente" onClose={onClose}>
+        <p>Contenido</p>
+      </ModalDialog>,
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(
+      <ModalDialog open title="Editar cliente" onClose={onClose}>
+        <p>Contenido</p>
+      </ModalDialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Editar cliente' });
+    expect(dialog).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    const backdrop = dialog.parentElement as HTMLElement;
+    await user.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('renders ConfirmDeleteModal actions and inline conflict error cleanly', async () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmDeleteModal
+        open
+        title="¿Eliminar a Ana Gómez?"
+        description="Dejará de aparecer en el listado de clientes."
+        error="No se puede eliminar porque tiene pedidos en curso."
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No se puede eliminar porque tiene pedidos en curso.');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps order, job, and bitacora statuses to readable Spanish labels', () => {
+    render(
+      <div>
+        <StatusBadge status="SOLICITADO" />
+        <StatusBadge status="PENDIENTE_IMPRESION" />
+        <StatusBadge status="ENTREGADO" />
+        <StatusBadge status="CANCELADO" />
+        <StatusBadge status="PROBLEMA_DETECTADO" />
+      </div>,
+    );
+
+    expect(screen.getByText('Solicitado')).toBeInTheDocument();
+    expect(screen.getByText('Pendiente de impresión')).toBeInTheDocument();
+    expect(screen.getByText('Entregado')).toBeInTheDocument();
+    expect(screen.getByText('Cancelado')).toBeInTheDocument();
+    expect(screen.getByText('Problema detectado')).toBeInTheDocument();
+  });
+});

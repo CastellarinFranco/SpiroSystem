@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpiroSystem — Clientes y Modelos</title>
+  <link rel="stylesheet" href="../../../../design-system/tokens.css">
+  <script src="../../../../design-system/brand.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+    }
+
+    html:has(dialog[open]),
+    body:has(dialog[open]) {
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    /* Topbar oficial Spiro */
+    .topbar {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-bottom: 4px solid var(--brand-gold);
+      box-shadow: var(--shadow-md);
+    }
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-3) var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+    .brand-slot {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .brand-slot img {
+      height: 44px;
+      width: auto;
+      display: block;
+      clip-path: inset(1px);
+    }
+    .brand-slot-text strong {
+      display: block;
+      font-size: var(--text-lg);
+      line-height: 1.2;
+    }
+    .brand-slot-text span {
+      display: block;
+      font-size: var(--text-xs);
+      color: rgba(255, 253, 251, 0.82);
+    }
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .api-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      background-color: rgba(255, 253, 251, 0.14);
+      border: 1px solid rgba(255, 253, 251, 0.25);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+    .api-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background-color: var(--status-ok-border);
+    }
+
+    /* Navegacion principal */
+    .nav-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .nav-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-2) var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .nav-tab {
+      min-height: 38px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out);
+    }
+    .nav-tab:hover:not(:disabled) {
+      background-color: var(--brand-wine-soft);
+      color: var(--brand-wine);
+    }
+    .nav-tab:active:not(:disabled) { transform: scale(0.97); }
+    .nav-tab:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .nav-tab--active {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-tab--active:hover:not(:disabled) {
+      background-color: var(--brand-wine-hover);
+      color: var(--text-on-wine);
+    }
+
+    /* Layout principal */
+    .main {
+      flex: 1;
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5);
+    }
+    .view[hidden] { display: none; }
+
+    .view-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-5);
+    }
+    .view-title {
+      margin: 0;
+      font-size: var(--text-2xl);
+      color: var(--brand-wine);
+      line-height: 1.2;
+    }
+
+    /* Botones tactiles */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform var(--duration-fast) var(--ease-out),
+                  background-color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out),
+                  box-shadow var(--duration-fast) var(--ease-out);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .btn--wine {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      box-shadow: var(--shadow-btn-wine);
+    }
+    .btn--wine:hover { background-color: var(--brand-wine-hover); }
+    .btn--neutral {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-btn-neutral);
+    }
+    .btn--neutral:hover { background-color: var(--bg-subtle); }
+    .btn--danger {
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+      border-color: var(--status-danger-border);
+      box-shadow: var(--shadow-btn-danger);
+    }
+    .btn--danger:hover { background-color: #FADDDD; }
+    .btn--ghost {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .btn--ghost:hover {
+      background-color: var(--bg-subtle);
+      color: var(--brand-wine);
+    }
+    .btn--sm {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: var(--text-xs);
+      border-radius: var(--radius-sm);
+    }
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out);
+    }
+    .btn-icon:hover {
+      background-color: var(--brand-wine-soft);
+      color: var(--brand-wine);
+      border-color: var(--brand-wine-border);
+    }
+    .btn-icon:active { transform: scale(0.95); }
+
+    /* Cards & Controles */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .card-title {
+      margin: 0;
+      font-size: var(--text-lg);
+      color: var(--brand-wine);
+      line-height: 1.3;
+    }
+    .card-body { padding: var(--space-5); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      transition: border-color var(--duration-fast) var(--ease-out);
+    }
+    .input:hover, .select:hover, .textarea:hover { border-color: var(--text-muted); }
+    .textarea { min-height: 76px; resize: vertical; }
+
+    /* Panel de filtros estilo sistemamodelo */
+    .filters-toggle {
+      display: none;
+      margin-bottom: var(--space-3);
+    }
+    .filters-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      font-size: var(--text-xs);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .filters-badge[hidden] { display: none; }
+
+    .filters-card {
+      margin-bottom: var(--space-5);
+    }
+    .filters-body {
+      padding: var(--space-4) var(--space-5);
+    }
+    .filters-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-3);
+      align-items: end;
+    }
+    .filters-grid--modelos {
+      grid-template-columns: 1.5fr 1fr 1fr;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field--full { grid-column: 1 / -1; }
+    .field label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .input-icon-wrap {
+      position: relative;
+    }
+    .input-icon-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .input-icon-wrap .input { padding-left: 34px; }
+
+    .filters-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .filters-footer-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .inline-sort {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .inline-sort label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .select--compact {
+      width: auto;
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: var(--text-xs);
+    }
+    .results-count {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Master-detail interactivo: 100% ancho hasta seleccionar, transicion simetrica al abrir y cerrar */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+      gap: 0;
+      align-items: start;
+      transition: grid-template-columns 220ms var(--ease-out),
+                  gap 220ms var(--ease-out);
+    }
+    .workspace-grid--split {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+    .detail-slot {
+      min-width: 0;
+      overflow: hidden;
+    }
+    .detail-panel {
+      opacity: 0;
+      transform: translateX(14px);
+      pointer-events: none;
+      transition: opacity 160ms var(--ease-out),
+                  transform 220ms var(--ease-out);
+    }
+    .workspace-grid--split .detail-panel {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+    .detail-header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-shrink: 0;
+    }
+
+    /* Tabla de clientes */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    th {
+      text-align: left;
+      padding: var(--space-3) var(--space-4);
+      font-size: var(--text-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+    td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    th.actions-col, td.actions-col { text-align: right; white-space: nowrap; }
+
+    /* Ocultar columnas secundarias cuando el panel detalle esta abierto */
+    .workspace-grid--split .hide-on-split { display: none; }
+
+    tr.row-selectable {
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out);
+    }
+    tr.row-selectable:hover { background-color: var(--bg-elevated); }
+    tr.row-selected {
+      background-color: var(--brand-wine-soft);
+      box-shadow: inset 3px 0 0 var(--brand-wine);
+    }
+    tr.row-selected:hover { background-color: var(--brand-wine-soft); }
+
+    .row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .primary-name { font-weight: 600; color: var(--text-primary); }
+    .secondary-meta { display: block; font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
+    .muted-dash { color: var(--text-muted); }
+
+    /* Empty state */
+    .empty-state {
+      padding: var(--space-10) var(--space-5);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .empty-state svg { color: var(--text-muted); }
+    .empty-state strong { font-size: var(--text-base); color: var(--text-primary); }
+    .empty-state span { font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--space-2); }
+    .empty-state[hidden] { display: none; }
+
+    /* Badges semanticos aprobados */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge--warn { background-color: var(--status-warn-bg); color: var(--status-warn-fg); border-color: var(--status-warn-border); }
+    .badge--info { background-color: var(--status-info-bg); color: var(--status-info-fg); border-color: var(--status-info-border); }
+    .badge--ok { background-color: var(--status-ok-bg); color: var(--status-ok-fg); border-color: var(--status-ok-border); }
+    .badge--danger { background-color: var(--status-danger-bg); color: var(--status-danger-fg); border-color: var(--status-danger-border); }
+    .badge--neutral { background-color: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border-strong); }
+
+    /* KPIs en detalle */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+    .kpi-box {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+    .kpi-label {
+      display: block;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-size: var(--text-xl);
+      font-weight: 700;
+      color: var(--brand-wine);
+      font-variant-numeric: tabular-nums;
+    }
+    .detail-notes {
+      margin: 0 0 var(--space-4);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+    .section-subtitle {
+      margin: 0 0 var(--space-2);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--brand-wine);
+    }
+
+    /* Alertas inline en modales */
+    .alert {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--status-danger-border);
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+      font-size: var(--text-sm);
+      margin-bottom: var(--space-4);
+    }
+    .alert[hidden] { display: none; }
+
+    /* Modelos y Bitacora */
+    .model-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .model-item {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out);
+    }
+    .model-item:last-child { border-bottom: none; }
+    .model-item:hover { background-color: var(--bg-elevated); }
+    .model-item--selected {
+      background-color: var(--brand-wine-soft);
+      box-shadow: inset 3px 0 0 var(--brand-wine);
+    }
+    .model-item--selected:hover { background-color: var(--brand-wine-soft); }
+    .model-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .model-item-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .links-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+    }
+    .ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--brand-wine-border);
+      background-color: var(--bg-surface);
+      color: var(--brand-wine);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color var(--duration-fast) var(--ease-out);
+    }
+    .ext-link:hover { background-color: var(--brand-wine-soft); }
+    .path-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: var(--space-3);
+    }
+    .filter-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out);
+    }
+    .filter-pill:hover { border-color: var(--brand-wine); color: var(--brand-wine); }
+    .filter-pill--active {
+      background-color: var(--brand-wine);
+      border-color: var(--brand-wine);
+      color: var(--text-on-wine);
+    }
+    .log-entry {
+      padding: var(--space-3);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-elevated);
+      margin-bottom: var(--space-3);
+    }
+    .log-entry:last-child { margin-bottom: 0; }
+    .log-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: 6px;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .log-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 6px;
+    }
+
+    /* Dialogs modales nativos */
+    dialog.spiro-modal {
+      width: min(560px, calc(100vw - 32px));
+      max-height: min(90dvh, 720px);
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    dialog.spiro-modal--sm {
+      width: min(440px, calc(100vw - 32px));
+    }
+    dialog.spiro-modal[open] {
+      display: flex;
+      flex-direction: column;
+      animation: modalIn var(--duration-base) var(--ease-out);
+    }
+    dialog.spiro-modal.is-closing {
+      animation: modalOut 160ms var(--ease-out) forwards;
+    }
+    dialog.spiro-modal::backdrop {
+      background-color: rgba(34, 22, 27, 0.45);
+      backdrop-filter: blur(2px);
+    }
+    dialog.spiro-modal[open]::backdrop {
+      animation: backdropIn 180ms var(--ease-out);
+    }
+    dialog.spiro-modal.is-closing::backdrop {
+      animation: backdropOut 160ms var(--ease-out) forwards;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes modalOut {
+      from { opacity: 1; transform: scale(1) translateY(0); }
+      to { opacity: 0; transform: scale(0.96) translateY(6px); }
+    }
+    @keyframes backdropIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes backdropOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+    }
+    .modal-head h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+      color: var(--brand-wine);
+    }
+    .modal-body {
+      padding: var(--space-5);
+      overflow-y: auto;
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      padding: var(--space-4) var(--space-5);
+      border-top: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+    }
+
+    /* Toast discreto */
+    .toast {
+      position: fixed;
+      right: var(--space-5);
+      bottom: var(--space-5);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-left: 4px solid var(--brand-gold);
+      box-shadow: var(--shadow-md);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      animation: modalIn var(--duration-fast) var(--ease-out);
+    }
+    .toast[hidden] { display: none; }
+
+    @media (max-width: 1020px) {
+      .filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filters-grid--modelos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workspace-grid, .workspace-grid--split {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+      }
+      .detail-slot { display: none; }
+      .workspace-grid--split .detail-slot { display: block; }
+      .workspace-grid--split .hide-on-split { display: table-cell; }
+    }
+    @media (max-width: 720px) {
+      .filters-toggle { display: inline-flex; }
+      .filters-card.is-collapsed { display: none; }
+      .filters-grid, .filters-grid--modelos, .modal-grid { grid-template-columns: 1fr; }
+      .main { padding: var(--space-4) var(--space-3); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-slot">
+        <img src="../../../../design-system/assets/logo-wordmark-dark.jpg" alt="Logo de Spiro">
+        <div class="brand-slot-text">
+          <strong data-brand-app-name>SpiroSystem</strong>
+          <span data-brand-tagline>Taller de Impresión 3D</span>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="api-pill"><span class="api-dot" aria-hidden="true"></span><span>API conectada</span></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Navegación principal">
+    <div class="nav-inner" role="tablist">
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Pedidos</button>
+      <button type="button" class="nav-tab nav-tab--active" role="tab" aria-selected="true" data-view-target="clientes">Clientes</button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view-target="modelos">Modelos</button>
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Trabajos</button>
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Reportes</button>
+      <button type="button" class="nav-tab" disabled title="Próxima etapa">Migración</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- VISTA CLIENTES -->
+    <section class="view" id="view-clientes" aria-label="Clientes">
+      <div class="view-header">
+        <h1 class="view-title">Clientes</h1>
+        <button type="button" class="btn btn--wine" id="btn-nuevo-cliente">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo cliente
+        </button>
+      </div>
+
+      <button type="button" class="btn btn--neutral filters-toggle" id="btn-toggle-filtros-clientes" aria-expanded="false" aria-controls="clientes-filters-card">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+        Filtros <span id="clientes-filtros-badge" class="filters-badge" hidden>0</span>
+      </button>
+
+      <section class="card filters-card" id="clientes-filters-card" aria-label="Filtros de clientes">
+        <div class="filters-body">
+          <div class="filters-grid">
+            <div class="field">
+              <label for="f-cliente-nombre">Nombre o apodo</label>
+              <div class="input-icon-wrap">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="f-cliente-nombre" class="input" type="search" placeholder="Ej: Ana, Anita...">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-cliente-wa">WhatsApp</label>
+              <input id="f-cliente-wa" class="input" type="search" placeholder="Ej: 351 444...">
+            </div>
+            <div class="field">
+              <label for="f-cliente-ig">Instagram</label>
+              <input id="f-cliente-ig" class="input" type="search" placeholder="Ej: @anita.3d">
+            </div>
+            <div class="field">
+              <label for="f-cliente-canal">Canal de contacto</label>
+              <select id="f-cliente-canal" class="select">
+                <option value="">Todos</option>
+                <option value="whatsapp">Con WhatsApp</option>
+                <option value="instagram">Con Instagram</option>
+                <option value="ambos">Con WhatsApp e Instagram</option>
+                <option value="sin_contacto">Sin contacto cargado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filters-footer">
+            <div class="filters-footer-left">
+              <div class="inline-sort">
+                <label for="f-cliente-orden">Ordenar por</label>
+                <select id="f-cliente-orden" class="select select--compact">
+                  <option value="recientes">Más recientes</option>
+                  <option value="az">Nombre (A–Z)</option>
+                  <option value="za">Nombre (Z–A)</option>
+                </select>
+              </div>
+              <span class="results-count" id="clientes-count">Mostrando 5 de 5 clientes</span>
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-limpiar-filtros-clientes">Limpiar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace-grid" id="clientes-workspace">
+        <div class="card">
+          <div class="table-wrap" id="clientes-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>WhatsApp</th>
+                  <th>Instagram</th>
+                  <th class="num hide-on-split">Pedidos</th>
+                  <th class="actions-col hide-on-split">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="clientes-tbody"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="clientes-empty" hidden>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <strong>No encontramos clientes</strong>
+            <span>Probá ajustando los filtros de búsqueda.</span>
+            <button type="button" class="btn btn--neutral btn--sm" id="btn-empty-limpiar-clientes">Limpiar filtros</button>
+          </div>
+        </div>
+
+        <div class="detail-slot" id="cliente-detail-slot" aria-hidden="true" inert>
+          <aside class="card detail-panel" id="cliente-detail" aria-label="Detalle del cliente seleccionado">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="cd-nombre">—</h2>
+                <span class="secondary-meta" id="cd-meta">—</span>
+              </div>
+              <div class="detail-header-actions">
+                <button type="button" class="btn btn--neutral btn--sm" id="cd-btn-editar">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  Editar
+                </button>
+                <button type="button" class="btn btn--danger btn--sm" id="cd-btn-eliminar">Eliminar</button>
+                <button type="button" class="btn-icon" id="cd-btn-cerrar" aria-label="Cerrar detalle" title="Cerrar detalle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="kpi-row">
+                <div class="kpi-box">
+                  <span class="kpi-label">Pedidos realizados</span>
+                  <span class="kpi-value" id="cd-pedidos-count">0</span>
+                </div>
+                <div class="kpi-box">
+                  <span class="kpi-label">Total histórico</span>
+                  <span class="kpi-value" id="cd-total">$ 0,00</span>
+                </div>
+              </div>
+
+              <p class="detail-notes" id="cd-notas" hidden></p>
+
+              <h3 class="section-subtitle">Historial de pedidos</h3>
+              <div class="table-wrap" id="cd-pedidos-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Entrega est.</th>
+                      <th>Estado</th>
+                      <th class="num">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cd-pedidos-tbody"></tbody>
+                </table>
+              </div>
+              <p class="secondary-meta" id="cd-pedidos-empty" hidden style="margin-top: var(--space-2);">Este cliente todavía no tiene pedidos registrados.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA MODELOS -->
+    <section class="view" id="view-modelos" aria-label="Modelos 3D" hidden>
+      <div class="view-header">
+        <h1 class="view-title">Modelos 3D</h1>
+        <button type="button" class="btn btn--wine" id="btn-nuevo-modelo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo modelo
+        </button>
+      </div>
+
+      <section class="card filters-card" aria-label="Filtros de modelos">
+        <div class="filters-body">
+          <div class="filters-grid filters-grid--modelos">
+            <div class="field">
+              <label for="f-modelo-q">Nombre o notas</label>
+              <div class="input-icon-wrap">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="f-modelo-q" class="input" type="search" placeholder="Ej: Dragón, brim, PLA...">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-modelo-cat">Categoría</label>
+              <select id="f-modelo-cat" class="select">
+                <option value="">Todas las categorías</option>
+                <option value="Decoración">Decoración</option>
+                <option value="Mates">Mates</option>
+                <option value="Llaveros">Llaveros</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-modelo-recurso">Recursos</label>
+              <select id="f-modelo-recurso" class="select">
+                <option value="">Todos</option>
+                <option value="origen">Con enlace de origen</option>
+                <option value="drive">Con carpeta de Drive</option>
+                <option value="ruta">Con archivo local</option>
+              </select>
+            </div>
+          </div>
+          <div class="filters-footer">
+            <span class="results-count" id="modelos-count">Mostrando 4 de 4 modelos</span>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-limpiar-filtros-modelos">Limpiar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace-grid" id="modelos-workspace">
+        <div class="card">
+          <div class="model-list" id="modelos-list"></div>
+          <div class="empty-state" id="modelos-empty" hidden>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <strong>No encontramos modelos</strong>
+            <span>Probá cambiando la categoría o los filtros de búsqueda.</span>
+            <button type="button" class="btn btn--neutral btn--sm" id="btn-empty-limpiar-modelos">Limpiar filtros</button>
+          </div>
+        </div>
+
+        <div class="detail-slot" id="modelo-detail-slot" aria-hidden="true" inert>
+          <aside class="card detail-panel" id="modelo-detail" aria-label="Detalle del modelo">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="md-nombre">—</h2>
+                <span class="secondary-meta" id="md-categoria">—</span>
+              </div>
+              <div class="detail-header-actions">
+                <button type="button" class="btn btn--neutral btn--sm" id="md-btn-editar">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  Editar
+                </button>
+                <button type="button" class="btn btn--danger btn--sm" id="md-btn-eliminar">Eliminar</button>
+                <button type="button" class="btn-icon" id="md-btn-cerrar" aria-label="Cerrar detalle" title="Cerrar detalle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="md-recursos" style="margin-bottom: var(--space-4);"></div>
+              <p class="detail-notes" id="md-notas" hidden></p>
+
+              <h3 class="section-subtitle">Bitácora de impresiones</h3>
+              <div class="filter-pills" role="group" aria-label="Filtrar bitácora por resultado">
+                <button type="button" class="filter-pill filter-pill--active" data-log-filter="ALL">Todos</button>
+                <button type="button" class="filter-pill" data-log-filter="BIEN">Bien</button>
+                <button type="button" class="filter-pill" data-log-filter="CON_DETALLES">Con detalles</button>
+                <button type="button" class="filter-pill" data-log-filter="PROBLEMA_DETECTADO">Problema detectado</button>
+              </div>
+              <div id="md-bitacora-list"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CLIENTE (Nuevo / Editar) -->
+  <dialog id="dlg-cliente" class="spiro-modal" aria-labelledby="dlg-cliente-title">
+    <form id="form-cliente" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-cliente-title">Editar cliente</h2>
+        <button type="button" class="btn-icon" id="dlg-cliente-close" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert" id="dlg-cliente-error" role="alert" hidden></div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="m-c-nombre">Nombre completo</label>
+            <input id="m-c-nombre" class="input" type="text" placeholder="Ej: Ana Gómez">
+          </div>
+          <div class="field">
+            <label for="m-c-apodo">Apodo</label>
+            <input id="m-c-apodo" class="input" type="text" placeholder="Ej: Anita">
+          </div>
+          <div class="field">
+            <label for="m-c-wa">WhatsApp</label>
+            <input id="m-c-wa" class="input" type="text" placeholder="Ej: +54 9 351 444-5555">
+          </div>
+          <div class="field">
+            <label for="m-c-ig">Instagram</label>
+            <input id="m-c-ig" class="input" type="text" placeholder="Ej: @anita.3d">
+          </div>
+          <div class="field field--full">
+            <label for="m-c-notas">Notas</label>
+            <textarea id="m-c-notas" class="textarea" placeholder="Preferencias de retiro, horarios o aclaraciones..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--neutral" id="dlg-cliente-cancel">Cancelar</button>
+        <button type="submit" class="btn btn--wine" id="dlg-cliente-submit">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL MODELO (Nuevo / Editar) -->
+  <dialog id="dlg-modelo" class="spiro-modal" aria-labelledby="dlg-modelo-title">
+    <form id="form-modelo" novalidate>
+      <div class="modal-head">
+        <h2 id="dlg-modelo-title">Editar modelo</h2>
+        <button type="button" class="btn-icon" id="dlg-modelo-close" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert" id="dlg-modelo-error" role="alert" hidden></div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="m-m-nombre">Nombre del modelo *</label>
+            <input id="m-m-nombre" class="input" type="text" placeholder="Ej: Dragón Articulado 25cm">
+          </div>
+          <div class="field">
+            <label for="m-m-cat">Categoría</label>
+            <input id="m-m-cat" class="input" type="text" placeholder="Ej: Decoración, Mates, Llaveros">
+          </div>
+          <div class="field field--full">
+            <label for="m-m-origen">Enlace de origen (MakerWorld / Cults3D)</label>
+            <input id="m-m-origen" class="input" type="url" placeholder="https://makerworld.com/...">
+          </div>
+          <div class="field field--full">
+            <label for="m-m-drive">Carpeta de Google Drive</label>
+            <input id="m-m-drive" class="input" type="url" placeholder="https://drive.google.com/...">
+          </div>
+          <div class="field field--full">
+            <label for="m-m-ruta">Ruta de archivo local</label>
+            <input id="m-m-ruta" class="input" type="text" placeholder="D:\Spiro\STL\...">
+          </div>
+          <div class="field field--full">
+            <label for="m-m-notas">Notas técnicas</label>
+            <textarea id="m-m-notas" class="textarea" placeholder="Temperatura, soportes, brim, escala recomendada..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--neutral" id="dlg-modelo-cancel">Cancelar</button>
+        <button type="submit" class="btn btn--wine" id="dlg-modelo-submit">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL CONFIRMAR ELIMINACION -->
+  <dialog id="dlg-eliminar" class="spiro-modal spiro-modal--sm" aria-labelledby="dlg-eliminar-title">
+    <div class="modal-head">
+      <h2 id="dlg-eliminar-title">¿Eliminar?</h2>
+      <button type="button" class="btn-icon" id="dlg-eliminar-close" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="alert" id="dlg-eliminar-error" role="alert" hidden></div>
+      <p id="dlg-eliminar-desc" style="margin: 0; font-size: var(--text-sm); color: var(--text-secondary);">Dejará de aparecer en el listado.</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--neutral" id="dlg-eliminar-cancel">Cancelar</button>
+      <button type="button" class="btn btn--danger" id="dlg-eliminar-confirm">Eliminar</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    // Datos de ejemplo realistas para probar filtros, detalle expandible y edicion en modal
+    let clientes = [
+      {
+        id: 1,
+        nombreCompleto: 'Ana Gómez',
+        apodo: 'Anita',
+        whatsapp: '+54 9 351 444-5555',
+        instagram: '@anita.3d',
+        notas: 'Retira en persona por zona norte.',
+        createdAt: 5,
+        cantidadPedidos: 4,
+        totalGastado: 57500,
+        tieneEnCurso: true,
+        pedidos: [
+          { id: 74, fechaEstimada: '24/12/2026', estado: 'PENDIENTE_IMPRESION', total: 20000 },
+          { id: 71, fechaEstimada: '—', estado: 'SOLICITADO', total: null },
+          { id: 64, fechaEstimada: '28/11/2026', estado: 'ENTREGADO', total: 28500 },
+          { id: 59, fechaEstimada: '10/11/2026', estado: 'CANCELADO', total: 9000 }
+        ]
+      },
+      {
+        id: 2,
+        nombreCompleto: '',
+        apodo: 'Frida',
+        whatsapp: '',
+        instagram: '@frida.prints',
+        notas: 'Responde siempre por DM a la tarde.',
+        createdAt: 4,
+        cantidadPedidos: 2,
+        totalGastado: 19200,
+        tieneEnCurso: false,
+        pedidos: [
+          { id: 68, fechaEstimada: '06/12/2026', estado: 'ENTREGADO', total: 19200 }
+        ]
+      },
+      {
+        id: 3,
+        nombreCompleto: 'Mateo Ruiz',
+        apodo: '',
+        whatsapp: '351 612-9080',
+        instagram: '',
+        notas: '',
+        createdAt: 3,
+        cantidadPedidos: 1,
+        totalGastado: 12400,
+        tieneEnCurso: false,
+        pedidos: [
+          { id: 61, fechaEstimada: '21/11/2026', estado: 'ENTREGADO', total: 12400 }
+        ]
+      },
+      {
+        id: 4,
+        nombreCompleto: 'Valentina Torres',
+        apodo: 'Valen mates',
+        whatsapp: '+54 9 351 511-2233',
+        instagram: '@valen.cba',
+        notas: 'Suele pedir mates por mayor con logo.',
+        createdAt: 2,
+        cantidadPedidos: 3,
+        totalGastado: 42000,
+        tieneEnCurso: true,
+        pedidos: [
+          { id: 73, fechaEstimada: '20/12/2026', estado: 'REALIZADO', total: 18000 },
+          { id: 55, fechaEstimada: '03/11/2026', estado: 'ENTREGADO', total: 24000 }
+        ]
+      },
+      {
+        id: 5,
+        nombreCompleto: 'Lucas Pereyra',
+        apodo: 'Tattoo Córdoba',
+        whatsapp: '',
+        instagram: '',
+        notas: 'Contacto directo por local.',
+        createdAt: 1,
+        cantidadPedidos: 0,
+        totalGastado: 0,
+        tieneEnCurso: false,
+        pedidos: []
+      }
+    ];
+
+    let modelos = [
+      {
+        id: 1,
+        nombre: 'Dragón Articulado 25cm',
+        categoria: 'Decoración',
+        urlOrigen: 'https://makerworld.com',
+        urlDrive: 'https://drive.google.com',
+        rutaLocal: 'D:\\Spiro\\STL\\Dragones\\dragon_articulado_v3.stl',
+        notas: 'Usar brim de 6 mm en la primera capa; PLA Silk a 205 °C.',
+        bitacora: [
+          { pedidoId: 74, cliente: 'Ana Gómez', fecha: '11/12/2026', resultado: 'BIEN', filamento: 'PLA Silk Dorado', gramos: '110,00', horas: '5,50', nota: 'Salió impecable con brim de 6 mm.' },
+          { pedidoId: 68, cliente: 'Frida', fecha: '04/12/2026', resultado: 'PROBLEMA_DETECTADO', filamento: '—', gramos: '—', horas: '—', nota: 'Se despegó la cola a las 2 h; subir cama a 65 °C antes de reimprimir.' }
+        ]
+      },
+      {
+        id: 2,
+        nombre: 'Maceta Groot',
+        categoria: 'Decoración',
+        urlOrigen: 'https://cults3d.com',
+        urlDrive: '',
+        rutaLocal: 'D:\\Spiro\\STL\\Macetas\\groot_clasico.stl',
+        notas: 'Relleno 15% gyroid; sin soportes en la cabeza.',
+        bitacora: [
+          { pedidoId: 64, cliente: 'Ana Gómez', fecha: '26/11/2026', resultado: 'CON_DETALLES', filamento: 'PLA Madera', gramos: '95,00', horas: '4,20', nota: 'Leve stringing en los dedos, fácil de limpiar con lija fina.' }
+        ]
+      },
+      {
+        id: 3,
+        nombre: 'Mate Imperial Spiro',
+        categoria: 'Mates',
+        urlOrigen: '',
+        urlDrive: 'https://drive.google.com',
+        rutaLocal: 'D:\\Spiro\\STL\\Mates\\imperial_spiro_v2.3mf',
+        notas: '4 perímetros exteriores para asegurar sellado con el polímero.',
+        bitacora: []
+      },
+      {
+        id: 4,
+        nombre: 'Llavero Casco F1',
+        categoria: 'Llaveros',
+        urlOrigen: 'https://makerworld.com',
+        urlDrive: '',
+        rutaLocal: '',
+        notas: 'Boquilla 0.2 mm si lleva texto fino en el lateral.',
+        bitacora: []
+      }
+    ];
+
+    let nextClienteId = 6;
+    let nextModeloId = 5;
+    let selectedClienteId = null;
+    let selectedModeloId = null;
+    let currentLogFilter = 'ALL';
+    let modalClienteMode = { type: 'create', id: null };
+    let modalModeloMode = { type: 'create', id: null };
+    let pendingDelete = null;
+    let toastTimer = null;
+
+    const ESTADO_BADGES = {
+      SOLICITADO: { label: 'Solicitado', cls: 'badge--warn' },
+      PENDIENTE_IMPRESION: { label: 'Pendiente de impresión', cls: 'badge--info' },
+      REALIZADO: { label: 'Realizado', cls: 'badge--ok' },
+      ENTREGADO: { label: 'Entregado', cls: 'badge--ok' },
+      CANCELADO: { label: 'Cancelado', cls: 'badge--danger' }
+    };
+
+    const LOG_BADGES = {
+      BIEN: { label: 'Bien', cls: 'badge--ok' },
+      CON_DETALLES: { label: 'Con detalles', cls: 'badge--warn' },
+      PROBLEMA_DETECTADO: { label: 'Problema detectado', cls: 'badge--danger' }
+    };
+
+    function formatMoney(val) {
+      if (val === null || val === undefined) return 'A cotizar';
+      return '$ ' + Number(val).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function displayClienteName(c) {
+      return c.nombreCompleto || c.apodo || 'Sin nombre';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+    }
+
+    // Tabs de navegacion
+    const tabs = document.querySelectorAll('[data-view-target]');
+    const views = {
+      clientes: document.getElementById('view-clientes'),
+      modelos: document.getElementById('view-modelos')
+    };
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.viewTarget;
+        tabs.forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle('nav-tab--active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        Object.entries(views).forEach(([key, el]) => {
+          el.hidden = key !== target;
+        });
+      });
+    });
+
+    // Filtros colapsables en mobile (Clientes)
+    const btnToggleFiltros = document.getElementById('btn-toggle-filtros-clientes');
+    const clientesFiltersCard = document.getElementById('clientes-filters-card');
+    if (window.matchMedia('(max-width: 720px)').matches) {
+      clientesFiltersCard.classList.add('is-collapsed');
+    }
+    btnToggleFiltros.addEventListener('click', () => {
+      const collapsed = clientesFiltersCard.classList.toggle('is-collapsed');
+      btnToggleFiltros.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    // Filtros Clientes
+    const fNombre = document.getElementById('f-cliente-nombre');
+    const fWa = document.getElementById('f-cliente-wa');
+    const fIg = document.getElementById('f-cliente-ig');
+    const fCanal = document.getElementById('f-cliente-canal');
+    const fOrden = document.getElementById('f-cliente-orden');
+
+    function getFilteredClientes() {
+      const qNombre = fNombre.value.trim().toLowerCase();
+      const qWa = fWa.value.trim().toLowerCase();
+      const qIg = fIg.value.trim().toLowerCase();
+      const canal = fCanal.value;
+      const orden = fOrden.value;
+
+      let activeFilters = 0;
+      if (qNombre) activeFilters++;
+      if (qWa) activeFilters++;
+      if (qIg) activeFilters++;
+      if (canal) activeFilters++;
+
+      const badge = document.getElementById('clientes-filtros-badge');
+      badge.textContent = String(activeFilters);
+      badge.hidden = activeFilters === 0;
+
+      const list = clientes.filter((c) => {
+        if (qNombre) {
+          const hay = (c.nombreCompleto + ' ' + c.apodo).toLowerCase().includes(qNombre);
+          if (!hay) return false;
+        }
+        if (qWa && !(c.whatsapp || '').toLowerCase().includes(qWa)) return false;
+        if (qIg && !(c.instagram || '').toLowerCase().includes(qIg)) return false;
+        if (canal === 'whatsapp' && !c.whatsapp) return false;
+        if (canal === 'instagram' && !c.instagram) return false;
+        if (canal === 'ambos' && !(c.whatsapp && c.instagram)) return false;
+        if (canal === 'sin_contacto' && (c.whatsapp || c.instagram)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (orden === 'az') return displayClienteName(a).localeCompare(displayClienteName(b), 'es');
+        if (orden === 'za') return displayClienteName(b).localeCompare(displayClienteName(a), 'es');
+        return b.createdAt - a.createdAt;
+      });
+      return list;
+    }
+
+    function renderClientes() {
+      const filtered = getFilteredClientes();
+      const tbody = document.getElementById('clientes-tbody');
+      const wrap = document.getElementById('clientes-table-wrap');
+      const empty = document.getElementById('clientes-empty');
+      const countEl = document.getElementById('clientes-count');
+      const workspace = document.getElementById('clientes-workspace');
+      const detailSlot = document.getElementById('cliente-detail-slot');
+
+      countEl.textContent = `Mostrando ${filtered.length} de ${clientes.length} clientes`;
+
+      if (filtered.length === 0) {
+        wrap.hidden = true;
+        empty.hidden = false;
+      } else {
+        wrap.hidden = false;
+        empty.hidden = true;
+      }
+
+      tbody.innerHTML = filtered.map((c) => {
+        const selected = c.id === selectedClienteId;
+        const mainName = c.nombreCompleto || c.apodo;
+        const sub = c.nombreCompleto && c.apodo ? `Apodo: ${c.apodo}` : (!c.nombreCompleto ? 'Apodo' : '');
+        return `
+          <tr class="row-selectable ${selected ? 'row-selected' : ''}" data-cliente-id="${c.id}">
+            <td>
+              <span class="primary-name">${escapeHtml(mainName)}</span>
+              ${sub ? `<span class="secondary-meta">${escapeHtml(sub)}</span>` : ''}
+            </td>
+            <td class="num">${c.whatsapp ? escapeHtml(c.whatsapp) : '<span class="muted-dash">—</span>'}</td>
+            <td>${c.instagram ? escapeHtml(c.instagram) : '<span class="muted-dash">—</span>'}</td>
+            <td class="num hide-on-split">${c.cantidadPedidos}</td>
+            <td class="actions-col hide-on-split">
+              <div class="row-actions">
+                <button type="button" class="btn btn--neutral btn--sm" data-action="view-cliente" data-id="${c.id}">Ver</button>
+                <button type="button" class="btn btn--neutral btn--sm" data-action="edit-cliente" data-id="${c.id}">Editar</button>
+                <button type="button" class="btn btn--danger btn--sm" data-action="delete-cliente" data-id="${c.id}">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const selectedCliente = clientes.find((c) => c.id === selectedClienteId) || null;
+      if (selectedCliente) {
+        renderClienteDetail(selectedCliente);
+        workspace.classList.add('workspace-grid--split');
+        detailSlot.setAttribute('aria-hidden', 'false');
+        detailSlot.inert = false;
+      } else {
+        workspace.classList.remove('workspace-grid--split');
+        detailSlot.setAttribute('aria-hidden', 'true');
+        detailSlot.inert = true;
+      }
+    }
+
+    function renderClienteDetail(c) {
+      document.getElementById('cd-nombre').textContent = displayClienteName(c);
+      const metaParts = [];
+      if (c.nombreCompleto && c.apodo) metaParts.push(`Apodo: ${c.apodo}`);
+      if (c.whatsapp) metaParts.push(c.whatsapp);
+      if (c.instagram) metaParts.push(c.instagram);
+      document.getElementById('cd-meta').textContent = metaParts.length ? metaParts.join(' · ') : 'Sin datos de contacto';
+
+      document.getElementById('cd-pedidos-count').textContent = String(c.cantidadPedidos);
+      document.getElementById('cd-total').textContent = formatMoney(c.totalGastado);
+
+      const notasEl = document.getElementById('cd-notas');
+      if (c.notas) {
+        notasEl.innerHTML = `<strong>Notas:</strong> ${escapeHtml(c.notas)}`;
+        notasEl.hidden = false;
+      } else {
+        notasEl.hidden = true;
+      }
+
+      const pedidosWrap = document.getElementById('cd-pedidos-wrap');
+      const pedidosEmpty = document.getElementById('cd-pedidos-empty');
+      const pedidosBody = document.getElementById('cd-pedidos-tbody');
+      if (!c.pedidos.length) {
+        pedidosWrap.hidden = true;
+        pedidosEmpty.hidden = false;
+      } else {
+        pedidosWrap.hidden = false;
+        pedidosEmpty.hidden = true;
+        pedidosBody.innerHTML = c.pedidos.map((p) => {
+          const badge = ESTADO_BADGES[p.estado] || { label: p.estado, cls: 'badge--neutral' };
+          return `
+            <tr>
+              <td class="num"><strong>#${p.id}</strong></td>
+              <td class="num">${escapeHtml(p.fechaEstimada)}</td>
+              <td><span class="badge ${badge.cls}">${escapeHtml(badge.label)}</span></td>
+              <td class="num">${formatMoney(p.total)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    [fNombre, fWa, fIg].forEach((el) => el.addEventListener('input', renderClientes));
+    [fCanal, fOrden].forEach((el) => el.addEventListener('change', renderClientes));
+
+    function resetClientesFilters() {
+      fNombre.value = '';
+      fWa.value = '';
+      fIg.value = '';
+      fCanal.value = '';
+      fOrden.value = 'recientes';
+      renderClientes();
+    }
+    document.getElementById('btn-limpiar-filtros-clientes').addEventListener('click', resetClientesFilters);
+    document.getElementById('btn-empty-limpiar-clientes').addEventListener('click', resetClientesFilters);
+
+    document.getElementById('clientes-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (btn) {
+        e.stopPropagation();
+        const id = Number(btn.dataset.id);
+        const action = btn.dataset.action;
+        if (action === 'view-cliente') {
+          selectedClienteId = id;
+          renderClientes();
+        } else if (action === 'edit-cliente') {
+          openClienteModal('edit', id);
+        } else if (action === 'delete-cliente') {
+          openDeleteModal('cliente', id);
+        }
+        return;
+      }
+      const row = e.target.closest('tr[data-cliente-id]');
+      if (!row) return;
+      const id = Number(row.dataset.clienteId);
+      selectedClienteId = selectedClienteId === id ? null : id;
+      renderClientes();
+    });
+
+    document.getElementById('cd-btn-cerrar').addEventListener('click', () => {
+      selectedClienteId = null;
+      renderClientes();
+    });
+    document.getElementById('cd-btn-editar').addEventListener('click', () => {
+      if (selectedClienteId !== null) openClienteModal('edit', selectedClienteId);
+    });
+    document.getElementById('cd-btn-eliminar').addEventListener('click', () => {
+      if (selectedClienteId !== null) openDeleteModal('cliente', selectedClienteId);
+    });
+
+    // Modal Cliente (borrador aislado: no modifica datos hasta Guardar cambios)
+    const dlgCliente = document.getElementById('dlg-cliente');
+    const formCliente = document.getElementById('form-cliente');
+    const dlgClienteError = document.getElementById('dlg-cliente-error');
+    const mcNombre = document.getElementById('m-c-nombre');
+    const mcApodo = document.getElementById('m-c-apodo');
+    const mcWa = document.getElementById('m-c-wa');
+    const mcIg = document.getElementById('m-c-ig');
+    const mcNotas = document.getElementById('m-c-notas');
+
+    function openClienteModal(type, id = null) {
+      modalClienteMode = { type, id };
+      dlgClienteError.hidden = true;
+      dlgClienteError.textContent = '';
+
+      if (type === 'edit') {
+        const c = clientes.find((item) => item.id === id);
+        if (!c) return;
+        document.getElementById('dlg-cliente-title').textContent = 'Editar cliente';
+        document.getElementById('dlg-cliente-submit').textContent = 'Guardar cambios';
+        mcNombre.value = c.nombreCompleto;
+        mcApodo.value = c.apodo;
+        mcWa.value = c.whatsapp;
+        mcIg.value = c.instagram;
+        mcNotas.value = c.notas;
+      } else {
+        document.getElementById('dlg-cliente-title').textContent = 'Nuevo cliente';
+        document.getElementById('dlg-cliente-submit').textContent = 'Guardar cliente';
+        formCliente.reset();
+      }
+      dlgCliente.showModal();
+      mcNombre.focus();
+    }
+
+    function closeDialogAnimated(dialog) {
+      if (!dialog || !dialog.open || dialog.classList.contains('is-closing')) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        dialog.close();
+        return;
+      }
+      dialog.classList.add('is-closing');
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        dialog.removeEventListener('animationend', onAnimEnd);
+        dialog.classList.remove('is-closing');
+        if (dialog.open) dialog.close();
+      };
+      const onAnimEnd = (ev) => {
+        if (ev.target === dialog) finish();
+      };
+      dialog.addEventListener('animationend', onAnimEnd);
+      setTimeout(finish, 200);
+    }
+
+    document.querySelectorAll('dialog.spiro-modal').forEach((dlg) => {
+      dlg.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        closeDialogAnimated(dlg);
+      });
+    });
+
+    document.getElementById('btn-nuevo-cliente').addEventListener('click', () => openClienteModal('create'));
+    document.getElementById('dlg-cliente-close').addEventListener('click', () => closeDialogAnimated(dlgCliente));
+    document.getElementById('dlg-cliente-cancel').addEventListener('click', () => closeDialogAnimated(dlgCliente));
+    dlgCliente.addEventListener('click', (e) => {
+      if (e.target === dlgCliente) closeDialogAnimated(dlgCliente);
+    });
+
+    formCliente.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nombreCompleto = mcNombre.value.trim();
+      const apodo = mcApodo.value.trim();
+      const whatsapp = mcWa.value.trim();
+      const instagram = mcIg.value.trim();
+      const notas = mcNotas.value.trim();
+
+      if (!nombreCompleto && !apodo) {
+        dlgClienteError.textContent = 'Ingresá al menos un nombre completo o un apodo.';
+        dlgClienteError.hidden = false;
+        mcNombre.focus();
+        return;
+      }
+
+      const dupWa = whatsapp && clientes.some((c) => c.id !== modalClienteMode.id && c.whatsapp && c.whatsapp.toLowerCase() === whatsapp.toLowerCase());
+      if (dupWa) {
+        dlgClienteError.textContent = `Ya existe un cliente registrado con el WhatsApp ${whatsapp}.`;
+        dlgClienteError.hidden = false;
+        mcWa.focus();
+        return;
+      }
+
+      const dupIg = instagram && clientes.some((c) => c.id !== modalClienteMode.id && c.instagram && c.instagram.toLowerCase() === instagram.toLowerCase());
+      if (dupIg) {
+        dlgClienteError.textContent = `Ya existe un cliente registrado con el Instagram ${instagram}.`;
+        dlgClienteError.hidden = false;
+        mcIg.focus();
+        return;
+      }
+
+      if (modalClienteMode.type === 'edit') {
+        const c = clientes.find((item) => item.id === modalClienteMode.id);
+        if (c) {
+          c.nombreCompleto = nombreCompleto;
+          c.apodo = apodo;
+          c.whatsapp = whatsapp;
+          c.instagram = instagram;
+          c.notas = notas;
+          showToast('Cambios guardados en el cliente.');
+        }
+      } else {
+        const nuevo = {
+          id: nextClienteId++,
+          nombreCompleto,
+          apodo,
+          whatsapp,
+          instagram,
+          notas,
+          createdAt: Date.now(),
+          cantidadPedidos: 0,
+          totalGastado: 0,
+          tieneEnCurso: false,
+          pedidos: []
+        };
+        clientes.unshift(nuevo);
+        selectedClienteId = nuevo.id;
+        showToast('Cliente agregado correctamente.');
+      }
+
+      closeDialogAnimated(dlgCliente);
+      renderClientes();
+    });
+
+    // Modelos 3D
+    const fmQ = document.getElementById('f-modelo-q');
+    const fmCat = document.getElementById('f-modelo-cat');
+    const fmRecurso = document.getElementById('f-modelo-recurso');
+
+    function getFilteredModelos() {
+      const q = fmQ.value.trim().toLowerCase();
+      const cat = fmCat.value;
+      const rec = fmRecurso.value;
+      return modelos.filter((m) => {
+        if (q && !(m.nombre + ' ' + m.categoria + ' ' + m.notas).toLowerCase().includes(q)) return false;
+        if (cat && m.categoria !== cat) return false;
+        if (rec === 'origen' && !m.urlOrigen) return false;
+        if (rec === 'drive' && !m.urlDrive) return false;
+        if (rec === 'ruta' && !m.rutaLocal) return false;
+        return true;
+      });
+    }
+
+    function renderModelos() {
+      const filtered = getFilteredModelos();
+      const listEl = document.getElementById('modelos-list');
+      const emptyEl = document.getElementById('modelos-empty');
+      const countEl = document.getElementById('modelos-count');
+      const workspace = document.getElementById('modelos-workspace');
+      const detailSlot = document.getElementById('modelo-detail-slot');
+
+      countEl.textContent = `Mostrando ${filtered.length} de ${modelos.length} modelos`;
+
+      if (filtered.length === 0) {
+        listEl.hidden = true;
+        emptyEl.hidden = false;
+      } else {
+        listEl.hidden = false;
+        emptyEl.hidden = true;
+      }
+
+      listEl.innerHTML = filtered.map((m) => {
+        const selected = m.id === selectedModeloId;
+        return `
+          <article class="model-item ${selected ? 'model-item--selected' : ''}" data-modelo-id="${m.id}">
+            <div class="model-item-top">
+              <div class="model-item-title">
+                <span class="primary-name">${escapeHtml(m.nombre)}</span>
+                ${m.categoria ? `<span class="badge badge--neutral">${escapeHtml(m.categoria)}</span>` : ''}
+              </div>
+              <div class="row-actions hide-on-split">
+                <button type="button" class="btn btn--neutral btn--sm" data-m-action="view" data-id="${m.id}">Ver</button>
+                <button type="button" class="btn btn--neutral btn--sm" data-m-action="edit" data-id="${m.id}">Editar</button>
+                <button type="button" class="btn btn--danger btn--sm" data-m-action="delete" data-id="${m.id}">Eliminar</button>
+              </div>
+            </div>
+            ${(m.urlOrigen || m.urlDrive) ? `
+              <div class="links-row">
+                ${m.urlOrigen ? `<a class="ext-link" href="${escapeHtml(m.urlOrigen)}" target="_blank" rel="noopener noreferrer">Enlace de origen</a>` : ''}
+                ${m.urlDrive ? `<a class="ext-link" href="${escapeHtml(m.urlDrive)}" target="_blank" rel="noopener noreferrer">Drive Publicidad</a>` : ''}
+              </div>` : ''}
+            ${m.rutaLocal ? `
+              <div class="path-chip">
+                <span>${escapeHtml(m.rutaLocal)}</span>
+                <button type="button" class="btn btn--neutral btn--sm" data-copy-path="${escapeHtml(m.rutaLocal)}">Copiar ruta</button>
+              </div>` : ''}
+          </article>
+        `;
+      }).join('');
+
+      const selectedModelo = modelos.find((m) => m.id === selectedModeloId) || null;
+      if (selectedModelo) {
+        renderModeloDetail(selectedModelo);
+        workspace.classList.add('workspace-grid--split');
+        detailSlot.setAttribute('aria-hidden', 'false');
+        detailSlot.inert = false;
+      } else {
+        workspace.classList.remove('workspace-grid--split');
+        detailSlot.setAttribute('aria-hidden', 'true');
+        detailSlot.inert = true;
+      }
+    }
+
+    function renderModeloDetail(m) {
+      document.getElementById('md-nombre').textContent = m.nombre;
+      document.getElementById('md-categoria').textContent = m.categoria ? `Categoría: ${m.categoria}` : 'Sin categoría';
+
+      const recWrap = document.getElementById('md-recursos');
+      recWrap.innerHTML = `
+        ${(m.urlOrigen || m.urlDrive) ? `
+          <div class="links-row" style="margin-top: 0;">
+            ${m.urlOrigen ? `<a class="ext-link" href="${escapeHtml(m.urlOrigen)}" target="_blank" rel="noopener noreferrer">Enlace de origen</a>` : ''}
+            ${m.urlDrive ? `<a class="ext-link" href="${escapeHtml(m.urlDrive)}" target="_blank" rel="noopener noreferrer">Drive Publicidad</a>` : ''}
+          </div>` : ''}
+        ${m.rutaLocal ? `
+          <div class="path-chip">
+            <span>${escapeHtml(m.rutaLocal)}</span>
+            <button type="button" class="btn btn--neutral btn--sm" data-copy-path="${escapeHtml(m.rutaLocal)}">Copiar ruta</button>
+          </div>` : ''}
+      `;
+
+      const notasEl = document.getElementById('md-notas');
+      if (m.notas) {
+        notasEl.innerHTML = `<strong>Notas técnicas:</strong> ${escapeHtml(m.notas)}`;
+        notasEl.hidden = false;
+      } else {
+        notasEl.hidden = true;
+      }
+
+      const entries = m.bitacora.filter((b) => currentLogFilter === 'ALL' || b.resultado === currentLogFilter);
+      const bitacoraEl = document.getElementById('md-bitacora-list');
+      if (!entries.length) {
+        bitacoraEl.innerHTML = `<p class="secondary-meta">Sin registros en la bitácora para este filtro.</p>`;
+        return;
+      }
+      bitacoraEl.innerHTML = entries.map((b) => {
+        const badge = LOG_BADGES[b.resultado] || { label: b.resultado, cls: 'badge--neutral' };
+        return `
+          <div class="log-entry">
+            <div class="log-meta">
+              <span>Pedido <strong>#${b.pedidoId}</strong> · ${escapeHtml(b.cliente)} · ${escapeHtml(b.fecha)}</span>
+              <span class="badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+            </div>
+            <div class="log-specs">
+              <span>Filamento: ${escapeHtml(b.filamento)}</span>
+              <span>${escapeHtml(b.gramos)} g</span>
+              <span>${escapeHtml(b.horas)} h</span>
+            </div>
+            <p style="margin: 0; font-size: var(--text-sm); color: var(--text-primary);">${escapeHtml(b.nota)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    fmQ.addEventListener('input', renderModelos);
+    fmCat.addEventListener('change', renderModelos);
+    fmRecurso.addEventListener('change', renderModelos);
+
+    function resetModelosFilters() {
+      fmQ.value = '';
+      fmCat.value = '';
+      fmRecurso.value = '';
+      renderModelos();
+    }
+    document.getElementById('btn-limpiar-filtros-modelos').addEventListener('click', resetModelosFilters);
+    document.getElementById('btn-empty-limpiar-modelos').addEventListener('click', resetModelosFilters);
+
+    document.getElementById('modelos-list').addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-copy-path]');
+      if (copyBtn) {
+        e.stopPropagation();
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(copyBtn.dataset.copyPath).catch(() => {});
+        }
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = 'Copiada';
+        showToast('Ruta copiada al portapapeles.');
+        setTimeout(() => { copyBtn.textContent = prev; }, 1400);
+        return;
+      }
+      if (e.target.closest('a')) {
+        e.stopPropagation();
+        return;
+      }
+      const btn = e.target.closest('[data-m-action]');
+      if (btn) {
+        e.stopPropagation();
+        const id = Number(btn.dataset.id);
+        const action = btn.dataset.mAction;
+        if (action === 'view') {
+          selectedModeloId = id;
+          renderModelos();
+        } else if (action === 'edit') {
+          openModeloModal('edit', id);
+        } else if (action === 'delete') {
+          openDeleteModal('modelo', id);
+        }
+        return;
+      }
+      const item = e.target.closest('[data-modelo-id]');
+      if (!item) return;
+      const id = Number(item.dataset.modeloId);
+      selectedModeloId = selectedModeloId === id ? null : id;
+      renderModelos();
+    });
+
+    document.getElementById('modelo-detail').addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-copy-path]');
+      if (copyBtn) {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(copyBtn.dataset.copyPath).catch(() => {});
+        }
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = 'Copiada';
+        showToast('Ruta copiada al portapapeles.');
+        setTimeout(() => { copyBtn.textContent = prev; }, 1400);
+      }
+    });
+
+    document.getElementById('md-btn-cerrar').addEventListener('click', () => {
+      selectedModeloId = null;
+      renderModelos();
+    });
+    document.getElementById('md-btn-editar').addEventListener('click', () => {
+      if (selectedModeloId !== null) openModeloModal('edit', selectedModeloId);
+    });
+    document.getElementById('md-btn-eliminar').addEventListener('click', () => {
+      if (selectedModeloId !== null) openDeleteModal('modelo', selectedModeloId);
+    });
+
+    document.querySelectorAll('[data-log-filter]').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        currentLogFilter = pill.dataset.logFilter;
+        document.querySelectorAll('[data-log-filter]').forEach((p) => {
+          p.classList.toggle('filter-pill--active', p === pill);
+        });
+        const selectedModelo = modelos.find((m) => m.id === selectedModeloId);
+        if (selectedModelo) renderModeloDetail(selectedModelo);
+      });
+    });
+
+    // Modal Modelo
+    const dlgModelo = document.getElementById('dlg-modelo');
+    const formModelo = document.getElementById('form-modelo');
+    const dlgModeloError = document.getElementById('dlg-modelo-error');
+    const mmNombre = document.getElementById('m-m-nombre');
+    const mmCat = document.getElementById('m-m-cat');
+    const mmOrigen = document.getElementById('m-m-origen');
+    const mmDrive = document.getElementById('m-m-drive');
+    const mmRuta = document.getElementById('m-m-ruta');
+    const mmNotas = document.getElementById('m-m-notas');
+
+    function openModeloModal(type, id = null) {
+      modalModeloMode = { type, id };
+      dlgModeloError.hidden = true;
+      dlgModeloError.textContent = '';
+
+      if (type === 'edit') {
+        const m = modelos.find((item) => item.id === id);
+        if (!m) return;
+        document.getElementById('dlg-modelo-title').textContent = 'Editar modelo';
+        document.getElementById('dlg-modelo-submit').textContent = 'Guardar cambios';
+        mmNombre.value = m.nombre;
+        mmCat.value = m.categoria;
+        mmOrigen.value = m.urlOrigen;
+        mmDrive.value = m.urlDrive;
+        mmRuta.value = m.rutaLocal;
+        mmNotas.value = m.notas;
+      } else {
+        document.getElementById('dlg-modelo-title').textContent = 'Nuevo modelo';
+        document.getElementById('dlg-modelo-submit').textContent = 'Guardar modelo';
+        formModelo.reset();
+      }
+      dlgModelo.showModal();
+      mmNombre.focus();
+    }
+
+    document.getElementById('btn-nuevo-modelo').addEventListener('click', () => openModeloModal('create'));
+    document.getElementById('dlg-modelo-close').addEventListener('click', () => closeDialogAnimated(dlgModelo));
+    document.getElementById('dlg-modelo-cancel').addEventListener('click', () => closeDialogAnimated(dlgModelo));
+    dlgModelo.addEventListener('click', (e) => {
+      if (e.target === dlgModelo) closeDialogAnimated(dlgModelo);
+    });
+
+    formModelo.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nombre = mmNombre.value.trim();
+      const categoria = mmCat.value.trim();
+      const urlOrigen = mmOrigen.value.trim();
+      const urlDrive = mmDrive.value.trim();
+      const rutaLocal = mmRuta.value.trim();
+      const notas = mmNotas.value.trim();
+
+      if (!nombre) {
+        dlgModeloError.textContent = 'Ingresá un nombre para el modelo.';
+        dlgModeloError.hidden = false;
+        mmNombre.focus();
+        return;
+      }
+
+      if (modalModeloMode.type === 'edit') {
+        const m = modelos.find((item) => item.id === modalModeloMode.id);
+        if (m) {
+          m.nombre = nombre;
+          m.categoria = categoria;
+          m.urlOrigen = urlOrigen;
+          m.urlDrive = urlDrive;
+          m.rutaLocal = rutaLocal;
+          m.notas = notas;
+          showToast('Cambios guardados en el modelo.');
+        }
+      } else {
+        const nuevo = {
+          id: nextModeloId++,
+          nombre,
+          categoria,
+          urlOrigen,
+          urlDrive,
+          rutaLocal,
+          notas,
+          bitacora: []
+        };
+        modelos.unshift(nuevo);
+        selectedModeloId = nuevo.id;
+        showToast('Modelo agregado correctamente.');
+      }
+
+      closeDialogAnimated(dlgModelo);
+      renderModelos();
+    });
+
+    // Modal Eliminar
+    const dlgEliminar = document.getElementById('dlg-eliminar');
+    const dlgEliminarError = document.getElementById('dlg-eliminar-error');
+
+    function openDeleteModal(entity, id) {
+      pendingDelete = { entity, id };
+      dlgEliminarError.hidden = true;
+      dlgEliminarError.textContent = '';
+
+      if (entity === 'cliente') {
+        const c = clientes.find((item) => item.id === id);
+        if (!c) return;
+        document.getElementById('dlg-eliminar-title').textContent = `¿Eliminar a ${displayClienteName(c)}?`;
+        document.getElementById('dlg-eliminar-desc').textContent = 'Dejará de aparecer en el listado de clientes.';
+      } else {
+        const m = modelos.find((item) => item.id === id);
+        if (!m) return;
+        document.getElementById('dlg-eliminar-title').textContent = `¿Eliminar ${m.nombre}?`;
+        document.getElementById('dlg-eliminar-desc').textContent = 'Dejará de aparecer en el catálogo de modelos.';
+      }
+      dlgEliminar.showModal();
+    }
+
+    document.getElementById('dlg-eliminar-close').addEventListener('click', () => closeDialogAnimated(dlgEliminar));
+    document.getElementById('dlg-eliminar-cancel').addEventListener('click', () => closeDialogAnimated(dlgEliminar));
+    dlgEliminar.addEventListener('click', (e) => {
+      if (e.target === dlgEliminar) closeDialogAnimated(dlgEliminar);
+    });
+
+    document.getElementById('dlg-eliminar-confirm').addEventListener('click', () => {
+      if (!pendingDelete) return;
+      if (pendingDelete.entity === 'cliente') {
+        const c = clientes.find((item) => item.id === pendingDelete.id);
+        if (c && c.tieneEnCurso) {
+          dlgEliminarError.textContent = `No se puede eliminar a ${displayClienteName(c)} porque tiene pedidos en curso.`;
+          dlgEliminarError.hidden = false;
+          return;
+        }
+        clientes = clientes.filter((item) => item.id !== pendingDelete.id);
+        if (selectedClienteId === pendingDelete.id) selectedClienteId = null;
+        closeDialogAnimated(dlgEliminar);
+        renderClientes();
+        showToast('Cliente eliminado.');
+      } else {
+        modelos = modelos.filter((item) => item.id !== pendingDelete.id);
+        if (selectedModeloId === pendingDelete.id) selectedModeloId = null;
+        closeDialogAnimated(dlgEliminar);
+        renderModelos();
+        showToast('Modelo eliminado.');
+      }
+    });
+
+    // Render inicial (100% ancho completo en ambas vistas)
+    renderClientes();
+    renderModelos();
+  </script>
+</body>
+</html>

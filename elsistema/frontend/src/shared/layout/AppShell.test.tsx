@@ -30,8 +30,26 @@ describe('AppShell', () => {
     });
   });
 
-  it('shows offline badge when health check fails and switches workspace tabs', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
+  it('shows offline badge when health check fails and renders Clientes and Modelos modules on tab switch', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/health')) {
+        throw new Error('Network error');
+      }
+      if (url.includes('/clientes')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/modelos')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
     const user = userEvent.setup();
 
     render(<AppShell healthRetryDelayMs={10} />);
@@ -41,7 +59,14 @@ describe('AppShell', () => {
     });
 
     await user.click(screen.getByRole('tab', { name: 'Clientes' }));
-    expect(screen.getByRole('heading', { name: /Clientes/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Clientes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Nuevo cliente/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre o apodo')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Modelos' }));
+    expect(screen.getByRole('heading', { name: 'Modelos 3D' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Nuevo modelo/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Categoría')).toBeInTheDocument();
   });
 
   it('shows checking state initially, retries once automatically, and supports manual retry on DOWN', async () => {

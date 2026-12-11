@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { ClientesView } from '../../features/clientes/ClientesView';
+import { ModelosView } from '../../features/modelos/ModelosView';
 import { fetchHealthStatus } from '../api/client';
+import '../styles/ui-primitives.css';
 import './AppShell.css';
 
 export type ModuleId =
@@ -201,35 +204,41 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
       </nav>
 
       <main className="spiro-main">
-        <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
-          <div className="spiro-panel-header">
-            <div>
-              <h1 className="spiro-panel-title">{currentModule.label}</h1>
-              <p className="spiro-panel-desc">{currentModule.description}</p>
+        {activeModule === 'clientes' ? (
+          <ClientesView />
+        ) : activeModule === 'modelos' ? (
+          <ModelosView />
+        ) : (
+          <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
+            <div className="spiro-panel-header">
+              <div>
+                <h1 className="spiro-panel-title">{currentModule.label}</h1>
+                <p className="spiro-panel-desc">{currentModule.description}</p>
+              </div>
+              <div className="spiro-badge-row">
+                <span className="spiro-badge spiro-badge--warn">Solicitado</span>
+                <span className="spiro-badge spiro-badge--info">Pendiente de impresión</span>
+              </div>
             </div>
-            <div className="spiro-badge-row">
-              <span className="spiro-badge spiro-badge--warn">Solicitado</span>
-              <span className="spiro-badge spiro-badge--info">Pendiente de impresión</span>
-            </div>
-          </div>
 
-          <div className="spiro-module-grid">
-            <article className="spiro-module-card">
-              <h2>Base técnica lista</h2>
-              <p>
-                Backend Spring Boot, esquema Flyway de 6 tablas con baja lógica y tokens visuales
-                oficiales de Spiro inicializados en este repositorio.
-              </p>
-            </article>
-            <article className="spiro-module-card">
-              <h2>Próxima implementación</h2>
-              <p>
-                Las pantallas y endpoints operativos de {currentModule.label} se habilitan en{' '}
-                <strong>{currentModule.nextChange}</strong> según el roadmap.
-              </p>
-            </article>
-          </div>
-        </section>
+            <div className="spiro-module-grid">
+              <article className="spiro-module-card">
+                <h2>Base técnica lista</h2>
+                <p>
+                  Backend Spring Boot, esquema Flyway de 6 tablas con baja lógica y tokens visuales
+                  oficiales de Spiro inicializados en este repositorio.
+                </p>
+              </article>
+              <article className="spiro-module-card">
+                <h2>Próxima implementación</h2>
+                <p>
+                  Las pantallas y endpoints operativos de {currentModule.label} se habilitan en{' '}
+                  <strong>{currentModule.nextChange}</strong> según el roadmap.
+                </p>
+              </article>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
