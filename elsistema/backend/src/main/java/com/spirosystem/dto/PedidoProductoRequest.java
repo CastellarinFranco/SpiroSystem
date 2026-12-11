@@ -2,6 +2,7 @@ package com.spirosystem.dto;
 
 import com.spirosystem.enums.EstadoProducto;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -25,6 +26,7 @@ public record PedidoProductoRequest(
         Integer cantidad,
 
         @DecimalMin(value = "0.00", message = "El precio unitario no puede ser negativo")
+        @Digits(integer = 10, fraction = 2, message = "El monto admite hasta 10 digitos enteros y 2 decimales")
         BigDecimal precioUnitario,
 
         @Size(max = 500, message = "La ruta de archivo ajustado no puede superar los 500 caracteres")

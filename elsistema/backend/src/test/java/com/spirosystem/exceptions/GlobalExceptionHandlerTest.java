@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,6 +60,21 @@ class GlobalExceptionHandlerTest {
                     "La sena es menor al 50% sugerido"
             );
         }
+
+        @GetMapping("/illegal-arg")
+        void illegalArg() {
+            throw new IllegalArgumentException("Argumento invalido");
+        }
+
+        @GetMapping("/type-mismatch")
+        void typeMismatch(@RequestParam Long id) {
+            // No-op stub endpoint for type mismatch test
+        }
+
+        @GetMapping("/data-integrity")
+        void dataIntegrity() {
+            throw new DataIntegrityViolationException("could not execute statement [ERROR: duplicate key]");
+        }
     }
 
     @Test
@@ -89,9 +106,32 @@ class GlobalExceptionHandlerTest {
     @Test
     void businessRuleExceptionReturns422WithOverrideMetadata() throws Exception {
         mockMvc.perform(get("/api/v1/test-errors/business-rule"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("RN-PE-03"))
                 .andExpect(jsonPath("$.confirmationField").value("excepcionSena"))
                 .andExpect(jsonPath("$.requiresExceptionConfirmation").value(true));
+    }
+
+    @Test
+    void handlesIllegalArgumentMalformedJsonTypeMismatchAndDataIntegrityUniformly() throws Exception {
+        mockMvc.perform(get("/api/v1/test-errors/illegal-arg"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Argumento invalido"));
+
+        mockMvc.perform(post("/api/v1/test-errors/validation")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAYLOAD"));
+
+        mockMvc.perform(get("/api/v1/test-errors/type-mismatch").param("id", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+
+        mockMvc.perform(get("/api/v1/test-errors/data-integrity"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Conflicto de integridad con los datos existentes"));
     }
 }

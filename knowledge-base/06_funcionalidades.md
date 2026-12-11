@@ -10,10 +10,10 @@ Organizadas por **épica** y **historia de usuario** para el alcance v1.0.
 **Para** construir cada módulo de forma mantenible y validada desde el primer día
 
 **Criterios de aceptación**:
-- [ ] CA-1: El backend arranca con Java 21, Spring Boot 3.2.5 y `hibernate.ddl-auto=validate`.
-- [ ] CA-2: Flyway ejecuta la migración inicial `V1__init_schema.sql` sobre Neon creando las 6 tablas y sus índices parciales.
-- [ ] CA-3: Las credenciales de Neon se leen exclusivamente desde variables de entorno (`.env` ignorado por Git).
-- [ ] CA-4: El frontend React + Vite compila con TypeScript estricto (`npm run build`) y consume `/api/v1/health`.
+- [x] CA-1: El backend arranca con Java 25, Spring Boot 4.2.0 y `hibernate.ddl-auto=validate`.
+- [x] CA-2: Flyway ejecuta las migraciones iniciales `V1__init_schema.sql` y `V2__partial_unique_indexes.sql` sobre Neon creando las 6 tablas y sus índices parciales.
+- [x] CA-3: Las credenciales de Neon se leen exclusivamente desde variables de entorno (`.env` / `.env.local` ignorados por Git).
+- [x] CA-4: El frontend React + Vite compila con TypeScript estricto (`npm run build`) y consume `/api/v1/health`.
 
 **Reglas relacionadas**: RN-GL-01, RN-GL-02
 
@@ -64,13 +64,13 @@ Organizadas por **épica** y **historia de usuario** para el alcance v1.0.
 
 ### US-005 — Consultar la bitácora de impresiones buenas y malas del modelo
 **Como** operador
-**Quiero** ver dentro de la ficha de cada modelo todas las impresiones anteriores (`BIEN`, `CON_DETALLES`, `FALLO`), sus parámetros y observaciones
+**Quiero** ver dentro de la ficha de cada modelo todas las impresiones anteriores (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`), sus parámetros y observaciones
 **Para** repetir configuraciones exitosas y evitar errores pasados antes de laminar
 
 **Criterios de aceptación**:
 - [ ] CA-1: Lista cronológica inversa de los trabajos vinculados a ese modelo (a través de `pedido_productos`).
 - [ ] CA-2: Muestra filamento, gramos, horas, resultado y notas técnicas aunque falte alguno de los campos opcionales.
-- [ ] CA-3: Permite filtrar rápidamente por intentos exitosos vs. fallidos.
+- [ ] CA-3: Permite filtrar rápidamente por intentos exitosos vs. con detalles o problemas detectados (`BIEN` / `CON_DETALLES` / `PROBLEMA_DETECTADO`).
 
 **Reglas relacionadas**: RN-MO-02, RN-TI-03
 

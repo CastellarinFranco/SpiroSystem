@@ -23,21 +23,21 @@ const MODULES: readonly ModuleConfig[] = [
     label: 'Pedidos',
     description:
       'Seguimiento de pedidos multi-producto, cálculo editable de entrega a +14 días, señas separadas del total y excepciones manuales.',
-    nextChange: 'C-04 / C-08',
+    nextChange: 'Backend C-04/C-05 listo · UI en C-08',
   },
   {
     id: 'clientes',
     label: 'Clientes',
     description:
       'Registro liviano por nombre o apodo con WhatsApp e Instagram opcionales, sin DNI ni correo.',
-    nextChange: 'C-02 / C-07',
+    nextChange: 'Backend C-02 listo · UI en C-07',
   },
   {
     id: 'modelos',
     label: 'Modelos',
     description:
       'Biblioteca de diseños 3D con enlaces a MakerWorld o Cults3D, carpeta de publicidad en Drive, ruta local y bitácora técnica.',
-    nextChange: 'C-03 / C-07',
+    nextChange: 'Backend C-03 listo · UI en C-07',
   },
   {
     id: 'trabajos',
@@ -64,28 +64,72 @@ const MODULES: readonly ModuleConfig[] = [
 
 type ConnectionState = 'checking' | 'up' | 'down';
 
-export function AppShell() {
+export interface AppShellProps {
+  healthRetryDelayMs?: number;
+}
+
+function waitWithAbort(delayMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
   const [activeModule, setActiveModule] = useState<ModuleId>('pedidos');
   const [connectionState, setConnectionState] = useState<ConnectionState>('checking');
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setConnectionState('checking');
 
-    fetchHealthStatus(controller.signal)
-      .then((res) => {
-        setConnectionState(res.status === 'UP' ? 'up' : 'down');
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
+    const checkOnce = async (): Promise<boolean> => {
+      const res = await fetchHealthStatus(controller.signal);
+      return res.status === 'UP';
+    };
+
+    const runHealthCheck = async () => {
+      try {
+        if (await checkOnce()) {
+          setConnectionState('up');
+          return;
+        }
+      } catch (error: unknown) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+          return;
+        }
+      }
+
+      try {
+        await waitWithAbort(healthRetryDelayMs, controller.signal);
+        const up = await checkOnce();
+        setConnectionState(up ? 'up' : 'down');
+      } catch (error: unknown) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
           return;
         }
         setConnectionState('down');
-      });
+      }
+    };
+
+    void runHealthCheck();
 
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [healthRetryDelayMs, retryNonce]);
 
   const currentModule =
     MODULES.find((module) => module.id === activeModule) ?? MODULES[0];
@@ -123,6 +167,15 @@ export function AppShell() {
           <div className="spiro-api-status" role="status" aria-live="polite">
             <span className={`spiro-api-dot ${dotModifier}`} aria-hidden="true" />
             <span>{statusText}</span>
+            {connectionState === 'down' && (
+              <button
+                type="button"
+                className="spiro-api-retry"
+                onClick={() => setRetryNonce((current) => current + 1)}
+              >
+                Reintentar
+              </button>
+            )}
           </div>
         </div>
       </header>

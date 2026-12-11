@@ -77,7 +77,7 @@
       "system_type": "web_app",
       "domain": "3d_printing_operations",
       "scale": "single_user",
-      "stack": "Java 21 + Spring Boot 3.2.5 + Gradle + Hibernate/JPA + Lombok + Flyway + PostgreSQL (Neon) + React + TypeScript + Vite",
+      "stack": "Java 25 + Spring Boot 4.2.0 + Gradle 9.9.4 + Hibernate/JPA + Lombok 1.18.48 + Flyway + PostgreSQL (Neon) + React + TypeScript + Vite",
       "needs_infra": true
     },
     "files": [
@@ -128,7 +128,7 @@
     "created_by": "agent-instruction",
     "files": ["AGENTS.md"],
     "reglas_applied": [
-      "Java 21 + Spring Boot 3.2.5: DTOs con @Valid, @RestControllerAdvice e inyección por constructor (@RequiredArgsConstructor); nunca exponer entidades JPA",
+      "Java 25 + Spring Boot 4.2.0: DTOs con @Valid, @RestControllerAdvice e inyección por constructor (@RequiredArgsConstructor); nunca exponer entidades JPA",
       "Flyway + Neon PostgreSQL: ddl-auto=validate obligatorio, migraciones V{N}__*.sql, sin .env ni credenciales en Git",
       "Baja lógica universal: prohibido DELETE físico; filtro activo = TRUE en consultas (botón Eliminar y estado Cancelado en rojo en UI)",
       "Reglas comerciales flexibles y sin FALLIDO: seña >= 50%, ventana 7-30 días y entrega saldada con advertencia + excepcion_* en PedidoService; trabajos solo PENDIENTE/IMPRIMIENDO/IMPRESO",

@@ -17,7 +17,7 @@
 **Trade-offs aceptados**: Requiere escribir un archivo SQL `V{N}__*.sql` ante cada cambio de tabla.
 
 ### DD-03 — Backend en capas alineado a `sistemamodelo/` (TP6)
-**Decisión**: Java 21, Spring Boot 3.2.5, Gradle, JPA/Hibernate y Lombok 1.18.38 organizados en paquetes `config/controllers/dto/entities/enums/exceptions/repository/services/util`.
+**Decisión**: Java 25, Spring Boot 4.2.0, Gradle 9.9.4, JPA/Hibernate y Lombok 1.18.48 organizados en paquetes `config/controllers/dto/entities/enums/exceptions/repository/services/util`.
 **Contexto**: El usuario ya domina la estructura de `sistemamodelo/` y busca mantener esa forma de trabajo bajo OpenSpec.
 **Alternativas consideradas**: Arquitectura hexagonal compleja o Node/Express.
 **Justificación**: Familiaridad directa, tipado fuerte y alta mantenibilidad sin sobreingeniería.
@@ -28,7 +28,7 @@
 **Contexto**: `sistemamodelo` TP6 usa TypeScript + Vite vanilla, pero Spiro requiere formularios multi-producto, alertas interactivas de excepción, filtros de pedidos y vista de bitácora.
 **Alternativas consideradas**: TypeScript + Vite vanilla.
 **Justificación**: Reduce código repetitivo de estado/DOM y mejora la mantenibilidad del UI.
-**Trade-offs aceptados**: Suma React y React Router como dependencias npm.
+**Trade-offs aceptados**: El shell base (`C-01`) utiliza pestañas por estado local y el enrutamiento con `react-router-dom` se suma junto con las pantallas operativas de Fase 4.
 
 ### DD-05 — Baja lógica universal (sin `DELETE` físico)
 **Decisión**: Toda eliminación en el sistema es baja lógica (`activo = FALSE`, `deleted_at`) acompañada de `ON DELETE RESTRICT` en PostgreSQL.

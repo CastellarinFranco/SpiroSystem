@@ -3,18 +3,120 @@ export interface HealthStatus {
   service: string;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1';
+export interface ApiErrorResponse {
+  timestamp?: string;
+  status: number;
+  code: string;
+  message: string;
+  details?: Record<string, string>;
+  confirmationField?: string;
+  requiresExceptionConfirmation?: boolean;
+}
 
-export async function fetchHealthStatus(signal?: AbortSignal): Promise<HealthStatus> {
-  const response = await fetch(`${API_BASE_URL}/health`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, string>;
+  readonly confirmationField?: string;
+  readonly requiresExceptionConfirmation?: boolean;
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+  constructor(payload: ApiErrorResponse) {
+    super(payload.message);
+    this.name = 'ApiError';
+    this.status = payload.status;
+    this.code = payload.code;
+    this.details = payload.details;
+    this.confirmationField = payload.confirmationField;
+    this.requiresExceptionConfirmation = payload.requiresExceptionConfirmation;
+  }
+}
+
+export interface ApiRequestOptions extends Omit<RequestInit, 'headers'> {
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 10000;
+
+export function resolveApiBaseUrl(raw?: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return '/api/v1';
+  }
+  return trimmed.replace(/\/+$/, '');
+}
+
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL as string | undefined);
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const { signal: externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = options;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+
+  const timeoutController = new AbortController();
+  const onExternalAbort = () => timeoutController.abort(externalSignal?.reason);
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      timeoutController.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
   }
 
-  return (await response.json()) as HealthStatus;
+  const timer = globalThis.setTimeout(() => {
+    timeoutController.abort(new DOMException('Request timed out', 'AbortError'));
+  }, timeoutMs);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+      ...rest,
+      headers: {
+        Accept: 'application/json',
+        ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
+      signal: timeoutController.signal,
+    });
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    const isJson = contentType.toLowerCase().includes('json');
+
+    if (!response.ok) {
+      if (isJson) {
+        const errorBody = (await response.json()) as ApiErrorResponse;
+        throw new ApiError({
+          ...errorBody,
+          status: errorBody.status ?? response.status,
+          code: errorBody.code ?? `HTTP_${response.status}`,
+          message: errorBody.message ?? `HTTP ${response.status}`,
+        });
+      }
+      throw new ApiError({
+        status: response.status,
+        code: `HTTP_${response.status}`,
+        message: `HTTP ${response.status}`,
+      });
+    }
+
+    if (!isJson) {
+      throw new Error('La respuesta del servidor no es JSON valido');
+    }
+
+    return (await response.json()) as T;
+  } finally {
+    globalThis.clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+export function fetchHealthStatus(signal?: AbortSignal, timeoutMs = 8000): Promise<HealthStatus> {
+  return apiRequest<HealthStatus>('/health', {
+    method: 'GET',
+    signal,
+    timeoutMs,
+  });
 }

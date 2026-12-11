@@ -145,7 +145,7 @@ class PedidoControllerTest {
                                   ]
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("RN-PE-03"))
                 .andExpect(jsonPath("$.confirmationField").value("excepcionSena"))
                 .andExpect(jsonPath("$.requiresExceptionConfirmation").value(true));
@@ -227,7 +227,7 @@ class PedidoControllerTest {
                 .andExpect(jsonPath("$.estado").value("ENTREGADO"));
 
         mockMvc.perform(patch("/api/v1/pedidos/11/entregar"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("RN-PE-05"))
                 .andExpect(jsonPath("$.confirmationField").value("excepcionEntrega"));
 

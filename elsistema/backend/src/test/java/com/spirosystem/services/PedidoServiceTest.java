@@ -8,20 +8,25 @@ import com.spirosystem.dto.PedidoResponse;
 import com.spirosystem.dto.PedidoResumenResponse;
 import com.spirosystem.entities.Cliente;
 import com.spirosystem.entities.Modelo;
+import com.spirosystem.entities.PagoPedido;
 import com.spirosystem.entities.Pedido;
 import com.spirosystem.entities.PedidoProducto;
 import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
 import com.spirosystem.enums.MedioPago;
+import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.BusinessRuleException;
 import com.spirosystem.exceptions.ConflictException;
+import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ClienteRepository;
 import com.spirosystem.repository.ModeloRepository;
+import com.spirosystem.repository.PagoPedidoRepository;
 import com.spirosystem.repository.PedidoProductoRepository;
 import com.spirosystem.repository.PedidoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,6 +58,9 @@ class PedidoServiceTest {
 
     @Mock
     private ModeloRepository modeloRepository;
+
+    @Mock
+    private PagoPedidoRepository pagoPedidoRepository;
 
     @InjectMocks
     private PedidoService pedidoService;
@@ -312,5 +321,292 @@ class PedidoServiceTest {
         assertThat(prod.getDeletedAt()).isNotNull();
         verify(pedidoRepository, never()).delete(any());
         verify(pedidoRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void crearPersistsInitialPagoPedidoRowsAndRejectsMissingOrMixtoMedioPago() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(70);
+
+        LocalDate base = LocalDate.of(2026, 12, 10);
+
+        // Falta medioPago cuando montoSena > 0 -> 400
+        PedidoRequest sinMedio = new PedidoRequest(
+                null, 1L, base, base, null,
+                new BigDecimal("5000.00"), null, new BigDecimal("10000.00"),
+                null, EstadoPedido.PENDIENTE_IMPRESION,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Maceta", 1, new BigDecimal("10000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.crear(sinMedio))
+                .isInstanceOf(BadRequestException.class);
+
+        // Medio MIXTO en alta inicial -> 400
+        PedidoRequest conMixto = new PedidoRequest(
+                null, 1L, base, base, null,
+                new BigDecimal("5000.00"), null, new BigDecimal("10000.00"),
+                MedioPago.MIXTO, EstadoPedido.PENDIENTE_IMPRESION,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Maceta", 1, new BigDecimal("10000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.crear(conMixto))
+                .isInstanceOf(BadRequestException.class);
+
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
+            Pedido p = inv.getArgument(0);
+            p.setId(201L);
+            return p;
+        });
+
+        // Sena + saldo restante en un mismo alta -> 2 filas en pagos_pedido (SENA + SALDO)
+        PedidoRequest senaYSaldo = new PedidoRequest(
+                null, 1L, base, base, null,
+                new BigDecimal("5000.00"), new BigDecimal("10000.00"), new BigDecimal("10000.00"),
+                MedioPago.TRANSFERENCIA, EstadoPedido.PENDIENTE_IMPRESION,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Maceta", 1, new BigDecimal("10000.00"), null, null))
+        );
+
+        PedidoResponse created = pedidoService.crear(senaYSaldo);
+        assertThat(created.fechaSaldado()).isEqualTo(base);
+
+        ArgumentCaptor<PagoPedido> captor = ArgumentCaptor.forClass(PagoPedido.class);
+        verify(pagoPedidoRepository, times(2)).save(captor.capture());
+        List<PagoPedido> savedPagos = captor.getAllValues();
+        assertThat(savedPagos.get(0).getTipo()).isEqualTo(TipoPago.SENA);
+        assertThat(savedPagos.get(0).getMonto()).isEqualByComparingTo("5000.00");
+        assertThat(savedPagos.get(0).getMedioPago()).isEqualTo(MedioPago.TRANSFERENCIA);
+        assertThat(savedPagos.get(0).getFechaPago()).isEqualTo(base);
+        assertThat(savedPagos.get(1).getTipo()).isEqualTo(TipoPago.SALDO);
+        assertThat(savedPagos.get(1).getMonto()).isEqualByComparingTo("5000.00");
+    }
+
+    @Test
+    void actualizarRejectsTerminalOrdersPreservesDerivedFinancialsAndValidatesItems() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Sofia").build();
+        PedidoRequest dummyReq = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, EstadoPedido.SOLICITADO,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Item", 1, null, null, null))
+        );
+
+        Pedido cancelado = Pedido.builder().id(50L).numeroPedido(50).cliente(cliente).estado(EstadoPedido.CANCELADO).build();
+        when(pedidoRepository.findByIdAndActivoTrue(50L)).thenReturn(Optional.of(cancelado));
+        assertThatThrownBy(() -> pedidoService.actualizar(50L, dummyReq))
+                .isInstanceOf(BadRequestException.class);
+
+        Pedido entregado = Pedido.builder().id(51L).numeroPedido(51).cliente(cliente).estado(EstadoPedido.ENTREGADO).build();
+        when(pedidoRepository.findByIdAndActivoTrue(51L)).thenReturn(Optional.of(entregado));
+        assertThatThrownBy(() -> pedidoService.actualizar(51L, dummyReq))
+                .isInstanceOf(BadRequestException.class);
+
+        // Pedido en produccion con pagos previos, fechaEstimada manual y excepcionSena previa
+        LocalDate fechaSena = LocalDate.of(2026, 12, 1);
+        LocalDate fechaEstimadaManual = LocalDate.of(2026, 12, 10);
+        Pedido enCurso = Pedido.builder()
+                .id(52L)
+                .numeroPedido(52)
+                .cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 1))
+                .fechaSenado(fechaSena)
+                .fechaEstimada(fechaEstimadaManual)
+                .fechaSaldado(LocalDate.of(2026, 12, 2))
+                .montoSena(new BigDecimal("4000.00"))
+                .montoPagado(new BigDecimal("10000.00"))
+                .montoTotal(new BigDecimal("10000.00"))
+                .medioPago(MedioPago.MIXTO)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .excepcionSena(true)
+                .excepcionPlazo(false)
+                .excepcionEntrega(false)
+                .notasExcepcion("Familiar")
+                .build();
+        PedidoProducto itemExistente = PedidoProducto.builder()
+                .id(521L)
+                .descripcionProducto("Figura A")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        enCurso.agregarProducto(itemExistente);
+
+        when(pedidoRepository.findByIdAndActivoTrue(52L)).thenReturn(Optional.of(enCurso));
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // PUT omite fechaEstimada, medioPago, montoSena, montoPagado y flags excepcion*, pero sube total a 15000
+        PedidoRequest editReq = new PedidoRequest(
+                null, 1L, null, null, null,
+                new BigDecimal("999.00"), new BigDecimal("999.00"), null,
+                null, null,
+                null, null, null, null, "Actualizado",
+                List.of(
+                        new PedidoProductoRequest(521L, null, "Figura A", 1, new BigDecimal("10000.00"), null, null),
+                        new PedidoProductoRequest(null, null, "Figura B", 1, new BigDecimal("5000.00"), null, null)
+                )
+        );
+
+        PedidoResponse updated = pedidoService.actualizar(52L, editReq);
+        assertThat(updated.montoTotal()).isEqualByComparingTo("15000.00");
+        assertThat(updated.montoSena()).isEqualByComparingTo("4000.00");
+        assertThat(updated.montoPagado()).isEqualByComparingTo("10000.00");
+        assertThat(updated.medioPago()).isEqualTo(MedioPago.MIXTO);
+        assertThat(updated.fechaEstimada()).isEqualTo(fechaEstimadaManual);
+        assertThat(updated.fechaSaldado()).isNull();
+        assertThat(updated.excepcionSena()).isTrue();
+        assertThat(updated.notasExcepcion()).isEqualTo("Familiar");
+
+        // Producto ajeno/inexistente -> 404
+        PedidoRequest idAjeno = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, null,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(999L, null, "Ajeno", 1, new BigDecimal("5000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(52L, idAjeno))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Producto duplicado en request -> 400
+        PedidoRequest idDuplicado = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, null,
+                null, null, null, null, null,
+                List.of(
+                        new PedidoProductoRequest(521L, null, "Figura A", 1, new BigDecimal("5000.00"), null, null),
+                        new PedidoProductoRequest(521L, null, "Figura A", 1, new BigDecimal("5000.00"), null, null)
+                )
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(52L, idDuplicado))
+                .isInstanceOf(BadRequestException.class);
+
+        // Cancelar via PUT no dispara RN-PE-04 y cancela productos activos
+        enCurso.setFechaEstimada(fechaSena.plusDays(2));
+        PedidoRequest cancelarViaPut = new PedidoRequest(
+                null, 1L, null, null, fechaSena.plusDays(2), null, null, null, null, EstadoPedido.CANCELADO,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(521L, null, "Figura A", 1, new BigDecimal("10000.00"), null, null))
+        );
+        PedidoResponse canceledViaPut = pedidoService.actualizar(52L, cancelarViaPut);
+        assertThat(canceledViaPut.estado()).isEqualTo(EstadoPedido.CANCELADO);
+        assertThat(canceledViaPut.productos().get(0).estadoProducto()).isEqualTo(EstadoProducto.CANCELADO);
+    }
+
+    @Test
+    void eliminarSoftDeletesActivePaymentsToo() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Leo").build();
+        Pedido pedido = Pedido.builder()
+                .id(60L)
+                .numeroPedido(160)
+                .cliente(cliente)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PagoPedido pagoActivo = PagoPedido.builder()
+                .id(601L)
+                .pedido(pedido)
+                .tipo(TipoPago.SENA)
+                .monto(new BigDecimal("5000.00"))
+                .medioPago(MedioPago.EFECTIVO)
+                .fechaPago(LocalDate.now())
+                .build();
+
+        when(pedidoRepository.findByIdAndActivoTrue(60L)).thenReturn(Optional.of(pedido));
+        when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(60L))
+                .thenReturn(List.of(pagoActivo));
+
+        pedidoService.eliminar(60L);
+
+        assertThat(pagoActivo.isActivo()).isFalse();
+        assertThat(pagoActivo.getDeletedAt()).isNotNull();
+        verify(pagoPedidoRepository).saveAll(List.of(pagoActivo));
+        verify(pagoPedidoRepository, never()).delete(any());
+        verify(pagoPedidoRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void actualizarEstadoProductoEnforcesRnPe03WhenPromotingFromSolicitado() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Mica").build();
+        Pedido pedido = Pedido.builder()
+                .id(70L)
+                .numeroPedido(170)
+                .cliente(cliente)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .estado(EstadoPedido.SOLICITADO)
+                .excepcionSena(false)
+                .build();
+        PedidoProducto prod = PedidoProducto.builder()
+                .id(701L)
+                .descripcionProducto("Item 1")
+                .cantidad(1)
+                .estadoProducto(EstadoProducto.SOLICITADO)
+                .build();
+        pedido.agregarProducto(prod);
+
+        when(pedidoRepository.findByIdAndActivoTrue(70L)).thenReturn(Optional.of(pedido));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(701L, 70L)).thenReturn(Optional.of(prod));
+
+        // Sin sena >= 50% ni excepcionSena -> 422 RN-PE-03
+        assertThatThrownBy(() -> pedidoService.actualizarEstadoProducto(
+                70L, 701L, new ActualizarEstadoProductoRequest(EstadoProducto.REALIZADO)
+        ))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(ex -> assertThat(((BusinessRuleException) ex).getRuleCode()).isEqualTo("RN-PE-03"));
+
+        // Con excepcionSena = true -> promueve a REALIZADO
+        pedido.setExcepcionSena(true);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        PedidoResponse promoted = pedidoService.actualizarEstadoProducto(
+                70L, 701L, new ActualizarEstadoProductoRequest(EstadoProducto.REALIZADO)
+        );
+        assertThat(promoted.estado()).isEqualTo(EstadoPedido.REALIZADO);
+    }
+
+    @Test
+    void actualizarPreservesSoftDeletedModeloOnExistingItemWhileRejectingOnNewItem() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Camila").build();
+        Modelo modeloArchivado = Modelo.builder().id(2L).nombre("Casco Viejo").build();
+        modeloArchivado.markDeleted();
+
+        Pedido pedido = Pedido.builder()
+                .id(80L)
+                .numeroPedido(180)
+                .cliente(cliente)
+                .estado(EstadoPedido.SOLICITADO)
+                .build();
+        PedidoProducto itemExistente = PedidoProducto.builder()
+                .id(801L)
+                .modelo(modeloArchivado)
+                .descripcionProducto("Casco")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("8000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO)
+                .build();
+        pedido.agregarProducto(itemExistente);
+
+        when(pedidoRepository.findByIdAndActivoTrue(80L)).thenReturn(Optional.of(pedido));
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Mantener el modelo ya asignado al item existente aunque ahora este inactivo
+        PedidoRequest editKeepingModel = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, null,
+                null, null, null, null, "Nota editada",
+                List.of(new PedidoProductoRequest(801L, 2L, "Casco ajustado", 1, new BigDecimal("8500.00"), null, null))
+        );
+        PedidoResponse updated = pedidoService.actualizar(80L, editKeepingModel);
+        assertThat(updated.productos().get(0).modeloId()).isEqualTo(2L);
+        verify(modeloRepository, never()).findByIdAndActivoTrue(2L);
+
+        // Asignar ese modelo inactivo a un item nuevo sigue fallando con 404
+        when(modeloRepository.findByIdAndActivoTrue(2L)).thenReturn(Optional.empty());
+        PedidoRequest newItemWithDeletedModel = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, null,
+                null, null, null, null, null,
+                List.of(
+                        new PedidoProductoRequest(801L, 2L, "Casco", 1, new BigDecimal("8500.00"), null, null),
+                        new PedidoProductoRequest(null, 2L, "Otro casco", 1, new BigDecimal("8500.00"), null, null)
+                )
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(80L, newItemWithDeletedModel))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

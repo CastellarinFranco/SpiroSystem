@@ -70,4 +70,19 @@ class PedidoRequestValidationTest {
         assertThat(validator.validate(new ActualizarEstadoProductoRequest(EstadoProducto.REALIZADO))).isEmpty();
         assertThat(validator.validate(new ActualizarEstadoProductoRequest(null))).isNotEmpty();
     }
+
+    @Test
+    void rejectsAmountsExceedingNumeric12Scale2Precision() {
+        PedidoProductoRequest invalidPriceItem = new PedidoProductoRequest(
+                null, null, "Dragon", 1, new BigDecimal("12.345"), null, null
+        );
+        PedidoRequest invalidAmounts = new PedidoRequest(
+                null, 1L, null, null, null,
+                new BigDecimal("10000000000.00"), new BigDecimal("10.999"), new BigDecimal("10000000000.00"),
+                null, EstadoPedido.SOLICITADO,
+                null, null, null, null, null,
+                List.of(invalidPriceItem)
+        );
+        assertThat(validator.validate(invalidAmounts)).hasSize(4);
+    }
 }

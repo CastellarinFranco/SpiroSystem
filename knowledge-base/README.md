@@ -28,4 +28,4 @@ Base de conocimiento canónica de **SpiroSystem**, sistema web interno para gest
 
 ## Resumen Ejecutivo
 
-SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, biblioteca de modelos con bitácora técnica, trabajos de impresión y reportes en una SPA React + TypeScript conectada a una API REST Spring Boot 3.2.5 (Java 21, Gradle, Lombok, JPA/Hibernate, Flyway) respaldada por PostgreSQL en Neon (free tier). Todo el sistema aplica baja lógica universal, reglas comerciales con excepción manual explícita y excluye de forma definitiva la gestión de impresoras y la autenticación multiusuario.
+SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, biblioteca de modelos con bitácora técnica, trabajos de impresión y reportes en una SPA React + TypeScript conectada a una API REST Spring Boot 4.2.0 (Java 25, Gradle 9.9.4, Lombok 1.18.48, JPA/Hibernate, Flyway) respaldada por PostgreSQL en Neon (free tier). Todo el sistema aplica baja lógica universal, reglas comerciales con excepción manual explícita y excluye de forma definitiva la gestión de impresoras y la autenticación multiusuario.

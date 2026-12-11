@@ -14,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -105,6 +106,7 @@ public class Pedido extends BaseEntity {
 
     @Builder.Default
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL)
+    @OrderBy("id ASC")
     private List<PedidoProducto> productos = new ArrayList<>();
 
     public void agregarProducto(PedidoProducto producto) {

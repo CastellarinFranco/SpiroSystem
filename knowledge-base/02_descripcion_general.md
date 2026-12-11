@@ -4,15 +4,15 @@
 
 | Capa | Tecnologías | Versión mínima |
 |---|---|---|
-| Lenguaje Backend | Java | 21 |
-| Framework Backend | Spring Boot (`web`, `data-jpa`, `validation`, `test`) | 3.2.5 |
+| Lenguaje Backend | Java | 25 |
+| Framework Backend | Spring Boot (`web`, `data-jpa`, `validation`, `flyway`, `test`) | 4.2.0 |
 | ORM / Persistencia | Hibernate ORM + Jakarta Persistence (JPA) | Hibernate 6.4+ / JPA 3.1 |
-| Utilidades Java | Lombok | 1.18.38 |
-| Build Backend | Gradle | 8.x |
-| Migraciones DB | Flyway (`flyway-core`, `flyway-database-postgresql`) | 10.x (gestionada por Boot/Gradle) |
+| Utilidades Java | Lombok | 1.18.48 |
+| Build Backend | Gradle | 9.9.4 |
+| Migraciones DB | Flyway (`spring-boot-starter-flyway`, `flyway-database-postgresql`) | Gestionada por Boot 4.2.0 |
 | Base de datos | PostgreSQL (Neon managed free tier) + PostgreSQL JDBC Driver | PostgreSQL 16+ / Driver 42.7.3 |
-| Frontend | React + TypeScript + Vite (`npm`) | React 18+ / TypeScript 5.9+ / Vite 6.2+ |
-| Testing | JUnit 5 + Spring Boot Test + Vitest / Testing Library | JUnit 5 / Boot 3.2.5 |
+| Frontend | React + TypeScript + Vite (`npm`) | React 18+ / TypeScript 5.9+ / Vite 7.3+ |
+| Testing | JUnit 5 + Spring Boot Test (`webmvc-test`) + Vitest / Testing Library | JUnit 5 / Boot 4.2.0 |
 | Especificación | OpenSpec (flujo `spec-driven`) | CLI 2.3.0 |
 
 ## Arquitectura general
@@ -26,7 +26,7 @@
                   v
 +-----------------------------------+
 |  Backend (localhost:8080)         |
-|  Spring Boot 3.2.5 (Java 21)      |
+|  Spring Boot 4.2.0 (Java 25)      |
 |  - Controllers + DTOs + @Valid    |
 |  - Services (Reglas y Excepciones)|
 |  - Repositories (Spring Data JPA) |
@@ -55,10 +55,10 @@ La arquitectura separa explícitamente una **API REST en capas** (siguiendo las 
 
 Todos los endpoints viven bajo el prefijo `/api/v1` y devuelven JSON uniforme (incluyendo errores estructurados vía `@RestControllerAdvice`):
 
-- **Clientes (`/api/v1/clientes`)**: listado/búsqueda, alta, edición, detalle con historial de pedidos y baja lógica (`PATCH`/`DELETE` lógico).
+- **Clientes (`/api/v1/clientes`)**: listado/búsqueda, alta, edición, detalle con historial de pedidos y baja lógica (`DELETE` lógico).
 - **Modelos (`/api/v1/modelos`)**: listado/búsqueda por nombre o categoría, alta, edición, detalle con bitácora consolidada de impresiones y baja lógica.
 - **Pedidos (`/api/v1/pedidos`)**: listado con filtros rápidos (en consulta, por imprimir, realizados, con saldo pendiente, atrasados), alta multi-producto, actualización de precios/estado/fecha estimada (con flags de excepción), registro de entrega y cancelación/baja lógica.
 - **Pagos de pedido (`/api/v1/pedidos/{pedidoId}/pagos`)**: alta de seña/pago parcial/saldo con `medio_pago`, listado y anulación lógica (recalculando `monto_pagado` y fechas).
-- **Trabajos de impresión (`/api/v1/trabajos-impresion`)**: cola de productos pendientes, creación/actualización de estado (`PENDIENTE`, `IMPRIMIENDO`, `IMPRESO`, `FALLIDO`) con datos técnicos opcionales para la bitácora del modelo.
+- **Trabajos de impresión (`/api/v1/trabajos-impresion`)**: cola de productos pendientes, creación/actualización de estado (`PENDIENTE`, `IMPRIMIENDO`, `IMPRESO`; sin estado `FALLIDO`) con datos técnicos opcionales para la bitácora del modelo.
 - **Reportes (`/api/v1/reportes`)**: `/clientes-frecuentes`, `/modelos-mas-vendidos`, `/pendientes-impresion`, `/saldos-pendientes`.
 - **Migración (`/api/v1/migracion/pedidos-csv`)**: importación idempotente (o modo *dry-run* de previsualización) para los ~70 pedidos históricos de Google Sheets.

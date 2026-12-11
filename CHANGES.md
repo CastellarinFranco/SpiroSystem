@@ -16,7 +16,7 @@
 
 Conservá los IDs de las fichas al editar o reordenar. Si el proyecto usa ClickUp,
 este roadmap conserva el alcance y las dependencias. Consultá el responsable y el estado operativo
-en ClickUp y el último dato confirmado en `.active-stack/roadmap-state.json`.
+en ClickUp y el último dato confirmado en `.active-stack/roadmap.json`.
 
 ## Revisión de PR en equipo
 
@@ -102,12 +102,12 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 ### [C-01] `project-bootstrap-and-schema`
 - **Estado**: `[x]` completado
 - **Scope**: Scaffolding del monorepo, configuración Flyway/Neon y shell inicial de React
-  - `backend/`: proyecto Gradle con Java 21, Spring Boot 3.2.5 (`web`, `data-jpa`, `validation`, `test`), Lombok 1.18.38, PostgreSQL driver 42.7.3, `flyway-core` y `flyway-database-postgresql`
+  - `elsistema/backend/`: proyecto Gradle 9.9.4 con Java 25, Spring Boot 4.2.0 (`web`, `data-jpa`, `validation`, `test`), Lombok 1.18.48, PostgreSQL driver 42.7.3, `spring-boot-starter-flyway` y `flyway-database-postgresql`
   - Paquetes base `com.spirosystem.*` (`config`, `controllers`, `dto`, `entities`, `enums`, `exceptions`, `repository`, `services`, `util`), `CorsConfig`, `GlobalExceptionHandler` y `GET /api/v1/health`
   - `BaseEntity` con `activo`, `created_at`, `updated_at`, `deleted_at` y `spring.jpa.hibernate.ddl-auto=validate`
-  - Migración Flyway `V1__init_schema.sql`: 6 tablas (`clientes`, `modelos`, `pedidos`, `pedido_productos`, `pagos_pedido`, `trabajos_impresion`), `ON DELETE RESTRICT` e índices únicos parciales (`WHERE activo = TRUE`)
+  - Migración Flyway `db/migration/common/V1__init_schema.sql` + `db/migration/postgresql/V2__partial_unique_indexes.sql`: 6 tablas (`clientes`, `modelos`, `pedidos`, `pedido_productos`, `pagos_pedido`, `trabajos_impresion`), `ON DELETE RESTRICT` e índices únicos parciales (`WHERE activo = TRUE`)
   - `.env.example` documentando variables de Neon (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, etc.)
-  - `frontend/`: React + TypeScript + Vite (`npm run dev|build|preview`) importando tokens y activos aprobados de `design-system/` (header bordó `#4C182E` + dorado `#F0BB31` y navegación base)
+  - `elsistema/frontend/`: React + TypeScript + Vite 7.3+ (`npm run dev|build|preview`) importando tokens y activos aprobados de `design-system/` (header bordó `#4C182E` + dorado `#F0BB31` y navegación base)
   - Tests: arranque de contexto Spring Boot, validación de esquema Flyway vs. entidades JPA y `npm run build` sin errores
 - **Dependencias**: ninguna
 - **Governance**: ALTO
@@ -172,7 +172,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
   - `knowledge-base/07_flujos_principales.md` §Flujo 1
 
 ### [C-05] `pagos-pedido-backend`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Registro y anulación lógica de señas y pagos parciales/totales por medio de pago
   - Entidad `PagoPedido` + enum `TipoPago` (`SENA`, `PARCIAL`, `SALDO`, `TOTAL`) + `PagoPedidoRepository`
   - `PagoService`: implementar `RN-PE-06` (alta de pago > 0, recálculo transaccional de `pedidos.monto_pagado`, `monto_sena`, `fecha_saldado` y `medio_pago = EFECTIVO | TRANSFERENCIA | MIXTO`, anulación lógica con recálculo)

@@ -50,7 +50,7 @@ SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, bibliotec
 
 - **Índice completo**: [CHANGES.md](CHANGES.md) — **10 changes** (`C-01` a `C-10`) organizados en **5 fases** con **4 gates de paralelismo**.
 - **Camino crítico (6 changes)**: `C-01 → C-02 → C-04 → C-05 → C-08 → C-10*`.
-- **Primer change elegible**: `[C-01] project-bootstrap-and-schema` (scaffolding `backend/` + `frontend/` + `V1__init_schema.sql`).
+- **Estado actual del roadmap**: `C-01` a `C-05` archivados (`elsistema/backend/` + `elsistema/frontend/`); siguiente elegible `C-06`.
 - **Seguimiento de tareas**: local en [CHANGES.md](CHANGES.md) y `.active-stack/roadmap.json` (`mode: "local"`).
 - **Política visual**: [design-system/README.md](design-system/README.md) (`Mode: system-and-mockups`, `Revision: 1`, `Approval: approved`).
 
@@ -59,7 +59,7 @@ SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, bibliotec
 > Reglas globales ya definidas en el archivo global de instrucciones del cliente activo (orquestador OPSX, governance, TDD, engram, gate `design-mockups`): el proyecto las hereda. Acá viven solo las reglas **específicas de este proyecto** + las universales que el global no cubra.
 
 1. **Java 25 + Spring Boot 4.2.0 (capas TP6):** NUNCA exponer entidades JPA en controllers → usar DTOs de entrada/salida con `@Valid`, `@RestControllerAdvice` para respuestas de error uniformes e inyección por constructor (`@RequiredArgsConstructor`).
-2. **Flyway + Neon PostgreSQL:** NUNCA habilitar `ddl-auto=update` ni commitear `.env` o credenciales → mantener `spring.jpa.hibernate.ddl-auto=validate` y versionar todo cambio de esquema en `elsistema/backend/src/main/resources/db/migration/V{N}__descripcion.sql`.
+2. **Flyway + Neon PostgreSQL:** NUNCA habilitar `ddl-auto=update` ni commitear `.env` o credenciales → mantener `spring.jpa.hibernate.ddl-auto=validate` y versionar todo cambio de esquema en `elsistema/backend/src/main/resources/db/migration/common/` o `postgresql/` (`V{N}__descripcion.sql`).
 3. **Baja lógica universal:** NUNCA ejecutar `DELETE` físico en código o repositorios → marcar `activo = FALSE` / `deleted_at` y filtrar `activo = TRUE` en consultas operativas (en la UI el botón se etiqueta `Eliminar` y los pedidos cancelados muestran `Cancelado` en rojo).
 4. **Reglas comerciales flexibles y sin `FALLIDO`:** NUNCA trasladar como `CHECK` SQL bloqueantes la seña ≥ 50%, ventana 7–30 días (`+14 días` editable) ni entrega saldada → validarlas en `PedidoService` con advertencia y confirmación explícita (`excepcion_*`); `trabajos_impresion` usa únicamente `PENDIENTE`, `IMPRIMIENDO` e `IMPRESO`.
 5. **Frontend React + TypeScript + Vite:** NUNCA usar `any`, emojis ni inventar paletas fuera de marca → mantener TypeScript estricto, importar tokens oficiales de `design-system/tokens.css` (`#4C182E` / `#F0BB31` y estados aprobados: amarillo `#F0BB31` translúcido en `Solicitado`/`Excepción aplicada`, violeta en `Pendiente de impresión`/`Imprimiendo`, rojo en `Cancelado`) y respetar el gate `system-and-mockups` antes de cada cambio visual.

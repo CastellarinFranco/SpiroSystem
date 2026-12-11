@@ -59,7 +59,7 @@ Backend (http://localhost:8080)
        ├─ Controllers + DTOs (@Valid) + @RestControllerAdvice
        ├─ Services (reglas de negocio y excepciones)
        ├─ Repositories (Spring Data JPA / Hibernate, ddl-auto=validate)
-       └─ Flyway (V1__init_schema.sql + V2__partial_unique_indexes.sql)
+       └─ Flyway (common/V1__init_schema.sql + postgresql/V2__partial_unique_indexes.sql)
             │  JDBC + SSL
             ▼
 Neon PostgreSQL (Free Tier — 6 tablas en esquema public)
@@ -89,6 +89,8 @@ SpiroSystem/
 ├── openspec/                  # Especificaciones vivas (specs/) y changes OpenSpec
 ├── CHANGES.md                 # Roadmap de 10 changes (C-01 a C-10) y dependencias
 ├── AGENTS.md                  # Convenciones y reglas duras del proyecto
+├── neon.ts                    # Política de branches del CLI de Neon
+├── package.json               # Dependencias del CLI de Neon (@neon/config, @neon/env)
 └── .env.example               # Plantilla de variables de entorno
 ```
 
@@ -160,4 +162,9 @@ npm run build
   - `[x]` `C-02 clientes-backend-api` (API REST `/api/v1/clientes` y reglas `RN-CL-01..04`)
   - `[x]` `C-03 modelos-backend-api` (API REST `/api/v1/modelos` y reglas `RN-MO-01`, `RN-MO-03`)
   - `[x]` `C-04 pedidos-y-productos-backend` (API REST `/api/v1/pedidos` y reglas `RN-PE-01..05`, `RN-PE-07..08`)
-  - `[ ]` `C-05 pagos-pedido-backend` (Propuesto — siguiente paso)
+  - `[x]` `C-05 pagos-pedido-backend` (API REST `/api/v1/pedidos/{pedidoId}/pagos` y recálculo `RN-PE-06`)
+  - `[ ]` `C-06 trabajos-impresion-y-bitacora-backend` (Pendiente — desbloqueado)
+  - `[ ]` `C-07 clientes-y-modelos-frontend` (Pendiente — Fase 4)
+  - `[ ]` `C-08 pedidos-pagos-y-trabajos-frontend` (Pendiente — Fase 4)
+  - `[ ]` `C-09 reportes-operativos-y-comerciales` (Pendiente — Fase 5)
+  - `[ ]` `C-10 migracion-historica-sheets-csv` (Pendiente — Fase 5)

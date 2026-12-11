@@ -4,6 +4,7 @@ import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.MedioPago;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -27,12 +28,15 @@ public record PedidoRequest(
         LocalDate fechaEstimada,
 
         @DecimalMin(value = "0.00", message = "La sena no puede ser negativa")
+        @Digits(integer = 10, fraction = 2, message = "El monto admite hasta 10 digitos enteros y 2 decimales")
         BigDecimal montoSena,
 
         @DecimalMin(value = "0.00", message = "El monto pagado no puede ser negativo")
+        @Digits(integer = 10, fraction = 2, message = "El monto admite hasta 10 digitos enteros y 2 decimales")
         BigDecimal montoPagado,
 
         @DecimalMin(value = "0.00", message = "El monto total no puede ser negativo")
+        @Digits(integer = 10, fraction = 2, message = "El monto admite hasta 10 digitos enteros y 2 decimales")
         BigDecimal montoTotal,
 
         MedioPago medioPago,
@@ -47,9 +51,4 @@ public record PedidoRequest(
         @NotEmpty(message = "El pedido debe incluir al menos un producto")
         List<@Valid PedidoProductoRequest> productos
 ) {
-    public PedidoRequest {
-        excepcionSena = Boolean.TRUE.equals(excepcionSena);
-        excepcionPlazo = Boolean.TRUE.equals(excepcionPlazo);
-        excepcionEntrega = Boolean.TRUE.equals(excepcionEntrega);
-    }
 }
