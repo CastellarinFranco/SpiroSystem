@@ -1,0 +1,303 @@
+package com.spirosystem.services;
+
+import com.spirosystem.dto.ActualizarTrabajoImpresionRequest;
+import com.spirosystem.dto.BitacoraModeloEntryResponse;
+import com.spirosystem.dto.TrabajoImpresionRequest;
+import com.spirosystem.dto.TrabajoImpresionResponse;
+import com.spirosystem.entities.Cliente;
+import com.spirosystem.entities.Modelo;
+import com.spirosystem.entities.Pedido;
+import com.spirosystem.entities.PedidoProducto;
+import com.spirosystem.entities.TrabajoImpresion;
+import com.spirosystem.enums.EstadoPedido;
+import com.spirosystem.enums.EstadoProducto;
+import com.spirosystem.enums.EstadoTrabajo;
+import com.spirosystem.enums.ResultadoBitacora;
+import com.spirosystem.exceptions.BadRequestException;
+import com.spirosystem.exceptions.BusinessRuleException;
+import com.spirosystem.exceptions.ResourceNotFoundException;
+import com.spirosystem.repository.ModeloRepository;
+import com.spirosystem.repository.PedidoProductoRepository;
+import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.repository.TrabajoImpresionRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Cola operativa, transiciones de trabajos de impresion y bitacora tecnica por modelo (RN-TI-01..03, RN-MO-02).
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class TrabajoImpresionService {
+
+    private static final BigDecimal SENA_MINIMA_RATIO = new BigDecimal("0.50");
+
+    private final TrabajoImpresionRepository trabajoImpresionRepository;
+    private final PedidoProductoRepository pedidoProductoRepository;
+    private final PedidoRepository pedidoRepository;
+    private final ModeloRepository modeloRepository;
+
+    public List<TrabajoImpresionResponse> listar(EstadoTrabajo estado, Long pedidoId, Long modeloId) {
+        return trabajoImpresionRepository.findActivosConFiltros(estado, pedidoId, modeloId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public TrabajoImpresionResponse obtenerPorId(Long id) {
+        return toResponse(findActiveTrabajo(id));
+    }
+
+    @Transactional
+    public TrabajoImpresionResponse crear(TrabajoImpresionRequest request) {
+        PedidoProducto producto = pedidoProductoRepository
+                .findByIdAndActivoTrueAndPedidoActivoTrue(request.pedidoProductoId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Producto de pedido activo no encontrado con id: " + request.pedidoProductoId()
+                ));
+
+        Pedido pedido = producto.getPedido();
+        validateItemAndOrderEditable(producto, pedido);
+
+        EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : EstadoTrabajo.PENDIENTE;
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .pedidoProducto(producto)
+                .estado(targetEstado)
+                .tipoFilamento(trimToNull(request.tipoFilamento()))
+                .cantidadFilamentoG(request.cantidadFilamentoG())
+                .horasImpresion(request.horasImpresion())
+                .resultadoBitacora(request.resultadoBitacora())
+                .notasTecnicas(trimToNull(request.notasTecnicas()))
+                .urlFotoResultado(trimToNull(request.urlFotoResultado()))
+                .build();
+
+        applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
+        sincronizarProductoYPedido(producto, pedido, targetEstado);
+
+        TrabajoImpresion saved = trabajoImpresionRepository.save(trabajo);
+        pedidoRepository.save(pedido);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public TrabajoImpresionResponse actualizar(Long id, ActualizarTrabajoImpresionRequest request) {
+        TrabajoImpresion trabajo = findActiveTrabajo(id);
+        PedidoProducto producto = trabajo.getPedidoProducto();
+        Pedido pedido = producto.getPedido();
+        validateItemAndOrderEditable(producto, pedido);
+
+        EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : trabajo.getEstado();
+        if (request.tipoFilamento() != null) {
+            trabajo.setTipoFilamento(trimToNull(request.tipoFilamento()));
+        }
+        if (request.cantidadFilamentoG() != null) {
+            trabajo.setCantidadFilamentoG(request.cantidadFilamentoG());
+        }
+        if (request.horasImpresion() != null) {
+            trabajo.setHorasImpresion(request.horasImpresion());
+        }
+        if (request.resultadoBitacora() != null) {
+            trabajo.setResultadoBitacora(request.resultadoBitacora());
+        }
+        if (request.notasTecnicas() != null) {
+            trabajo.setNotasTecnicas(trimToNull(request.notasTecnicas()));
+        }
+        if (request.urlFotoResultado() != null) {
+            trabajo.setUrlFotoResultado(trimToNull(request.urlFotoResultado()));
+        }
+
+        trabajo.setEstado(targetEstado);
+        applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
+        sincronizarProductoYPedido(producto, pedido, targetEstado);
+
+        TrabajoImpresion saved = trabajoImpresionRepository.save(trabajo);
+        pedidoRepository.save(pedido);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        TrabajoImpresion trabajo = findActiveTrabajo(id);
+        PedidoProducto producto = trabajo.getPedidoProducto();
+
+        trabajo.markDeleted();
+        trabajoImpresionRepository.save(trabajo);
+
+        if (producto.getEstadoProducto() == EstadoProducto.IMPRIMIENDO
+                && !trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
+                producto.getId(), EstadoTrabajo.IMPRIMIENDO, id
+        )) {
+            producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+            pedidoProductoRepository.save(producto);
+        }
+    }
+
+    public List<BitacoraModeloEntryResponse> listarBitacoraPorModelo(Long modeloId, ResultadoBitacora resultado) {
+        modeloRepository.findByIdAndActivoTrue(modeloId)
+                .orElseThrow(() -> new ResourceNotFoundException("Modelo no encontrado con id: " + modeloId));
+
+        return trabajoImpresionRepository.findBitacoraPorModelo(modeloId, resultado).stream()
+                .map(this::toBitacoraEntry)
+                .toList();
+    }
+
+    private TrabajoImpresion findActiveTrabajo(Long id) {
+        return trabajoImpresionRepository.findByIdActivaConContexto(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Trabajo de impresion no encontrado con id: " + id));
+    }
+
+    private void validateItemAndOrderEditable(PedidoProducto producto, Pedido pedido) {
+        if (producto.getEstadoProducto() == EstadoProducto.CANCELADO) {
+            throw new BadRequestException("No se puede operar un trabajo sobre un producto cancelado");
+        }
+        if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            throw new BadRequestException(
+                    "No se puede operar un trabajo en un pedido en estado " + pedido.getEstado()
+            );
+        }
+    }
+
+    private void applyTransitionTimestamps(
+            TrabajoImpresion trabajo,
+            EstadoTrabajo targetEstado,
+            Instant requestedStart,
+            Instant requestedEnd
+    ) {
+        if (requestedStart != null) {
+            trabajo.setFechaInicio(requestedStart);
+        }
+        switch (targetEstado) {
+            case PENDIENTE -> trabajo.setFechaFin(null);
+            case IMPRIMIENDO -> {
+                if (trabajo.getFechaInicio() == null) {
+                    trabajo.setFechaInicio(Instant.now());
+                }
+                trabajo.setFechaFin(null);
+            }
+            case IMPRESO -> {
+                if (trabajo.getFechaInicio() == null) {
+                    trabajo.setFechaInicio(Instant.now());
+                }
+                trabajo.setFechaFin(requestedEnd != null ? requestedEnd : Instant.now());
+            }
+        }
+    }
+
+    private void sincronizarProductoYPedido(PedidoProducto producto, Pedido pedido, EstadoTrabajo estadoTrabajo) {
+        switch (estadoTrabajo) {
+            case PENDIENTE -> {
+                if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
+                    producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+                }
+            }
+            case IMPRIMIENDO -> producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
+            case IMPRESO -> {
+                producto.setEstadoProducto(EstadoProducto.REALIZADO);
+                maybePromoteOrderToRealizado(pedido);
+            }
+        }
+    }
+
+    private void maybePromoteOrderToRealizado(Pedido pedido) {
+        if (pedido.getEstado() != EstadoPedido.SOLICITADO && pedido.getEstado() != EstadoPedido.PENDIENTE_IMPRESION) {
+            return;
+        }
+        List<PedidoProducto> vigentes = pedido.getProductos().stream()
+                .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
+                .toList();
+        if (!vigentes.isEmpty() && vigentes.stream().allMatch(p -> p.getEstadoProducto() == EstadoProducto.REALIZADO)) {
+            if (pedido.getEstado() == EstadoPedido.SOLICITADO) {
+                validateMinimumDeposit(pedido);
+            }
+            pedido.setEstado(EstadoPedido.REALIZADO);
+        }
+    }
+
+    private void validateMinimumDeposit(Pedido pedido) {
+        if (pedido.isExcepcionSena()) {
+            return;
+        }
+        BigDecimal montoTotal = pedido.getMontoTotal();
+        BigDecimal montoPagado = pedido.getMontoPagado() != null ? pedido.getMontoPagado() : BigDecimal.ZERO;
+        if (montoTotal == null || montoPagado.compareTo(montoTotal.multiply(SENA_MINIMA_RATIO)) < 0) {
+            throw new BusinessRuleException(
+                    "RN-PE-03",
+                    "excepcionSena",
+                    "La sena o monto pagado es menor al 50% sugerido del total; confirme excepcionSena para finalizar el pedido"
+            );
+        }
+    }
+
+    private TrabajoImpresionResponse toResponse(TrabajoImpresion t) {
+        PedidoProducto pp = t.getPedidoProducto();
+        Pedido p = pp.getPedido();
+        Modelo modelo = pp.getModelo();
+        return new TrabajoImpresionResponse(
+                t.getId(),
+                pp.getId(),
+                pp.getDescripcionProducto(),
+                pp.getEstadoProducto(),
+                p.getId(),
+                p.getNumeroPedido(),
+                p.getEstado(),
+                p.getFechaEstimada(),
+                formatClienteDisplay(p.getCliente()),
+                modelo != null ? modelo.getId() : null,
+                modelo != null ? modelo.getNombre() : null,
+                t.getEstado(),
+                t.getTipoFilamento(),
+                t.getCantidadFilamentoG(),
+                t.getHorasImpresion(),
+                t.getResultadoBitacora(),
+                t.getNotasTecnicas(),
+                t.getUrlFotoResultado(),
+                t.getFechaInicio(),
+                t.getFechaFin(),
+                t.getCreatedAt(),
+                t.getUpdatedAt()
+        );
+    }
+
+    private BitacoraModeloEntryResponse toBitacoraEntry(TrabajoImpresion t) {
+        PedidoProducto pp = t.getPedidoProducto();
+        Pedido p = pp.getPedido();
+        return new BitacoraModeloEntryResponse(
+                t.getId(),
+                p.getId(),
+                p.getNumeroPedido(),
+                pp.getId(),
+                pp.getDescripcionProducto(),
+                formatClienteDisplay(p.getCliente()),
+                t.getEstado(),
+                t.getResultadoBitacora(),
+                t.getTipoFilamento(),
+                t.getCantidadFilamentoG(),
+                t.getHorasImpresion(),
+                t.getNotasTecnicas(),
+                t.getUrlFotoResultado(),
+                t.getFechaInicio(),
+                t.getFechaFin(),
+                t.getCreatedAt()
+        );
+    }
+
+    private String formatClienteDisplay(Cliente cliente) {
+        if (cliente.getNombreCompleto() != null && !cliente.getNombreCompleto().isBlank()) {
+            return cliente.getNombreCompleto();
+        }
+        return cliente.getApodo();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}

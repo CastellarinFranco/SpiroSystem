@@ -50,7 +50,7 @@ SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, bibliotec
 
 - **Índice completo**: [CHANGES.md](CHANGES.md) — **10 changes** (`C-01` a `C-10`) organizados en **5 fases** con **4 gates de paralelismo**.
 - **Camino crítico (6 changes)**: `C-01 → C-02 → C-04 → C-05 → C-08 → C-10*`.
-- **Estado actual del roadmap**: `C-01` a `C-05` archivados (`elsistema/backend/` + `elsistema/frontend/`); siguiente elegible `C-06`.
+- **Estado actual del roadmap**: `C-01` a `C-06` archivados (`elsistema/backend/` + `elsistema/frontend/`); Gate 4 desbloqueado (`C-07`, `C-08`, `C-09`, `C-10`).
 - **Seguimiento de tareas**: local en [CHANGES.md](CHANGES.md) y `.active-stack/roadmap.json` (`mode: "local"`).
 - **Política visual**: [design-system/README.md](design-system/README.md) (`Mode: system-and-mockups`, `Revision: 1`, `Approval: approved`).
 

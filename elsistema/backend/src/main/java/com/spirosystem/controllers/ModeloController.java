@@ -1,8 +1,11 @@
 package com.spirosystem.controllers;
 
+import com.spirosystem.dto.BitacoraModeloEntryResponse;
 import com.spirosystem.dto.ModeloRequest;
 import com.spirosystem.dto.ModeloResponse;
+import com.spirosystem.enums.ResultadoBitacora;
 import com.spirosystem.services.ModeloService;
+import com.spirosystem.services.TrabajoImpresionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +31,7 @@ import java.util.List;
 public class ModeloController {
 
     private final ModeloService modeloService;
+    private final TrabajoImpresionService trabajoImpresionService;
 
     @GetMapping
     public ResponseEntity<List<ModeloResponse>> listar(
@@ -40,6 +44,14 @@ public class ModeloController {
     @GetMapping("/{id}")
     public ResponseEntity<ModeloResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(modeloService.obtenerPorId(id));
+    }
+
+    @GetMapping("/{id}/bitacora")
+    public ResponseEntity<List<BitacoraModeloEntryResponse>> obtenerBitacora(
+            @PathVariable Long id,
+            @RequestParam(required = false) ResultadoBitacora resultado
+    ) {
+        return ResponseEntity.ok(trabajoImpresionService.listarBitacoraPorModelo(id, resultado));
     }
 
     @PostMapping

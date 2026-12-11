@@ -186,7 +186,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
   - `knowledge-base/07_flujos_principales.md` §Flujo 3
 
 ### [C-06] `trabajos-impresion-y-bitacora-backend`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Cola de trabajos de impresión por producto y consulta consolidada de bitácora técnica por modelo
   - Entidad `TrabajoImpresion` con estados `PENDIENTE`, `IMPRIMIENDO`, `IMPRESO` (sin `FALLIDO`) y `ResultadoBitacora` (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`)
   - `TrabajoImpresionService`: implementar `RN-TI-01..03` y `RN-MO-02` (campos técnicos opcionales, retorno a `PENDIENTE` / `PENDIENTE_IMPRESION` conservando nota técnica si hubo problema, promoción del producto a `REALIZADO` y del pedido cuando completan todos los ítems activos)

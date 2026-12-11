@@ -1,10 +1,14 @@
 package com.spirosystem.controllers;
 
+import com.spirosystem.dto.BitacoraModeloEntryResponse;
 import com.spirosystem.dto.ModeloRequest;
 import com.spirosystem.dto.ModeloResponse;
+import com.spirosystem.enums.EstadoTrabajo;
+import com.spirosystem.enums.ResultadoBitacora;
 import com.spirosystem.exceptions.GlobalExceptionHandler;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.services.ModeloService;
+import com.spirosystem.services.TrabajoImpresionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -14,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -39,6 +44,9 @@ class ModeloControllerTest {
 
     @MockitoBean
     private ModeloService modeloService;
+
+    @MockitoBean
+    private TrabajoImpresionService trabajoImpresionService;
 
     @Test
     void listarReturnsActiveModelsAndForwardsFilters() throws Exception {
@@ -177,6 +185,33 @@ class ModeloControllerTest {
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(delete("/api/v1/modelos/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void obtenerBitacoraReturnsModelHistoryWithFilterAndMaps404() throws Exception {
+        BitacoraModeloEntryResponse entry = new BitacoraModeloEntryResponse(
+                500L, 10L, 71, 100L, "Dragon dorado", "Frida",
+                EstadoTrabajo.PENDIENTE, ResultadoBitacora.PROBLEMA_DETECTADO,
+                "PLA Dorado", new BigDecimal("85.00"), new BigDecimal("3.50"),
+                "Subir cama a 65C", null,
+                Instant.parse("2026-12-10T10:00:00Z"),
+                null,
+                Instant.parse("2026-12-10T10:00:00Z")
+        );
+        when(trabajoImpresionService.listarBitacoraPorModelo(2L, ResultadoBitacora.PROBLEMA_DETECTADO))
+                .thenReturn(List.of(entry));
+        when(trabajoImpresionService.listarBitacoraPorModelo(999L, null))
+                .thenThrow(new ResourceNotFoundException("Modelo no encontrado"));
+
+        mockMvc.perform(get("/api/v1/modelos/2/bitacora")
+                        .param("resultado", "PROBLEMA_DETECTADO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].trabajoId").value(500))
+                .andExpect(jsonPath("$[0].resultadoBitacora").value("PROBLEMA_DETECTADO"));
+
+        mockMvc.perform(get("/api/v1/modelos/999/bitacora"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }

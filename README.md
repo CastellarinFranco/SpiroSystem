@@ -163,7 +163,7 @@ npm run build
   - `[x]` `C-03 modelos-backend-api` (API REST `/api/v1/modelos` y reglas `RN-MO-01`, `RN-MO-03`)
   - `[x]` `C-04 pedidos-y-productos-backend` (API REST `/api/v1/pedidos` y reglas `RN-PE-01..05`, `RN-PE-07..08`)
   - `[x]` `C-05 pagos-pedido-backend` (API REST `/api/v1/pedidos/{pedidoId}/pagos` y recálculo `RN-PE-06`)
-  - `[ ]` `C-06 trabajos-impresion-y-bitacora-backend` (Pendiente — desbloqueado)
+  - `[x]` `C-06 trabajos-impresion-y-bitacora-backend` (API REST `/api/v1/trabajos-impresion` y `/api/v1/modelos/{id}/bitacora`)
   - `[ ]` `C-07 clientes-y-modelos-frontend` (Pendiente — Fase 4)
   - `[ ]` `C-08 pedidos-pagos-y-trabajos-frontend` (Pendiente — Fase 4)
   - `[ ]` `C-09 reportes-operativos-y-comerciales` (Pendiente — Fase 5)

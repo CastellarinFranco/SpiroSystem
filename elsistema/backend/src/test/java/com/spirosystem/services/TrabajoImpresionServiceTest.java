@@ -1,0 +1,248 @@
+package com.spirosystem.services;
+
+import com.spirosystem.dto.ActualizarTrabajoImpresionRequest;
+import com.spirosystem.dto.BitacoraModeloEntryResponse;
+import com.spirosystem.dto.TrabajoImpresionRequest;
+import com.spirosystem.dto.TrabajoImpresionResponse;
+import com.spirosystem.entities.Cliente;
+import com.spirosystem.entities.Modelo;
+import com.spirosystem.entities.Pedido;
+import com.spirosystem.entities.PedidoProducto;
+import com.spirosystem.entities.TrabajoImpresion;
+import com.spirosystem.enums.EstadoPedido;
+import com.spirosystem.enums.EstadoProducto;
+import com.spirosystem.enums.EstadoTrabajo;
+import com.spirosystem.enums.ResultadoBitacora;
+import com.spirosystem.exceptions.BadRequestException;
+import com.spirosystem.exceptions.BusinessRuleException;
+import com.spirosystem.exceptions.ResourceNotFoundException;
+import com.spirosystem.repository.ModeloRepository;
+import com.spirosystem.repository.PedidoProductoRepository;
+import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.repository.TrabajoImpresionRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class TrabajoImpresionServiceTest {
+
+    @Mock
+    private TrabajoImpresionRepository trabajoImpresionRepository;
+
+    @Mock
+    private PedidoProductoRepository pedidoProductoRepository;
+
+    @Mock
+    private PedidoRepository pedidoRepository;
+
+    @Mock
+    private ModeloRepository modeloRepository;
+
+    @InjectMocks
+    private TrabajoImpresionService trabajoImpresionService;
+
+    private Pedido buildPedido(EstadoPedido estadoPedido, EstadoProducto estadoProducto) {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
+        Modelo modelo = Modelo.builder().id(2L).nombre("Dragon Articulado").build();
+        Pedido pedido = Pedido.builder()
+                .id(10L)
+                .numeroPedido(71)
+                .cliente(cliente)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(estadoPedido)
+                .build();
+        PedidoProducto prod = PedidoProducto.builder()
+                .id(100L)
+                .modelo(modelo)
+                .descripcionProducto("Dragon dorado")
+                .cantidad(1)
+                .estadoProducto(estadoProducto)
+                .build();
+        pedido.agregarProducto(prod);
+        return pedido;
+    }
+
+    @Test
+    void crearDefaultsToPendienteAndSetsFechaInicioAndItemStatusWhenImprimiendo() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.SOLICITADO);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L)).thenReturn(Optional.of(prod));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> {
+            TrabajoImpresion t = inv.getArgument(0);
+            t.setId(500L);
+            return t;
+        });
+
+        TrabajoImpresionResponse pendiente = trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                100L, null, null, null, null, null, null, null, null, null
+        ));
+        assertThat(pendiente.id()).isEqualTo(500L);
+        assertThat(pendiente.estado()).isEqualTo(EstadoTrabajo.PENDIENTE);
+        assertThat(pendiente.fechaInicio()).isNull();
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+
+        TrabajoImpresionResponse imprimiendo = trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                100L, EstadoTrabajo.IMPRIMIENDO, "  PLA+ Negro  ", new BigDecimal("85.00"),
+                new BigDecimal("3.50"), null, "  Cama 60C  ", null, null, null
+        ));
+        assertThat(imprimiendo.estado()).isEqualTo(EstadoTrabajo.IMPRIMIENDO);
+        assertThat(imprimiendo.tipoFilamento()).isEqualTo("PLA+ Negro");
+        assertThat(imprimiendo.notasTecnicas()).isEqualTo("Cama 60C");
+        assertThat(imprimiendo.fechaInicio()).isNotNull();
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.IMPRIMIENDO);
+    }
+
+    @Test
+    void crearRejectsMissingItemAndCanceledOrDeliveredOrders() {
+        when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                999L, EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
+        ))).isInstanceOf(ResourceNotFoundException.class);
+
+        Pedido cancelado = buildPedido(EstadoPedido.CANCELADO, EstadoProducto.CANCELADO);
+        when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
+                .thenReturn(Optional.of(cancelado.getProductos().get(0)));
+        assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                100L, EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
+        ))).isInstanceOf(BadRequestException.class);
+
+        Pedido entregado = buildPedido(EstadoPedido.ENTREGADO, EstadoProducto.REALIZADO);
+        when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
+                .thenReturn(Optional.of(entregado.getProductos().get(0)));
+        assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                100L, EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
+        ))).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void actualizarImpresoPromotesOrderAndEnforcesRnPe03WhenSolicitado() {
+        Pedido enProduccion = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.IMPRIMIENDO);
+        PedidoProducto prod = enProduccion.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(501L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .fechaInicio(Instant.parse("2026-12-10T10:00:00Z"))
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(501L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrabajoImpresionResponse done = trabajoImpresionService.actualizar(501L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, null, null, null,
+                ResultadoBitacora.BIEN, "Salió impecable", null, null, null
+        ));
+        assertThat(done.estado()).isEqualTo(EstadoTrabajo.IMPRESO);
+        assertThat(done.fechaFin()).isNotNull();
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.REALIZADO);
+        assertThat(enProduccion.getEstado()).isEqualTo(EstadoPedido.REALIZADO);
+
+        // Pedido en SOLICITADO sin sena >= 50% ni excepcionSena -> 422 RN-PE-03
+        Pedido sinSena = buildPedido(EstadoPedido.SOLICITADO, EstadoProducto.IMPRIMIENDO);
+        sinSena.setMontoPagado(BigDecimal.ZERO);
+        sinSena.setExcepcionSena(false);
+        TrabajoImpresion trabajoSolicitado = TrabajoImpresion.builder()
+                .id(502L)
+                .pedidoProducto(sinSena.getProductos().get(0))
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .build();
+        when(trabajoImpresionRepository.findByIdActivaConContexto(502L)).thenReturn(Optional.of(trabajoSolicitado));
+
+        assertThatThrownBy(() -> trabajoImpresionService.actualizar(502L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, null, null, null, ResultadoBitacora.BIEN, null, null, null, null
+        )))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(ex -> assertThat(((BusinessRuleException) ex).getRuleCode()).isEqualTo("RN-PE-03"));
+    }
+
+    @Test
+    void actualizarBackToPendienteWithProblemaPreservesNotesAndRevertsProduct() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.IMPRIMIENDO);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(503L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .fechaInicio(Instant.parse("2026-12-10T10:00:00Z"))
+                .fechaFin(Instant.parse("2026-12-10T12:00:00Z"))
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(503L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrabajoImpresionResponse reverted = trabajoImpresionService.actualizar(503L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.PENDIENTE,
+                null,
+                null,
+                null,
+                ResultadoBitacora.PROBLEMA_DETECTADO,
+                "Subir temperatura de cama a 65C",
+                null,
+                null,
+                null
+        ));
+
+        assertThat(reverted.estado()).isEqualTo(EstadoTrabajo.PENDIENTE);
+        assertThat(reverted.fechaFin()).isNull();
+        assertThat(reverted.resultadoBitacora()).isEqualTo(ResultadoBitacora.PROBLEMA_DETECTADO);
+        assertThat(reverted.notasTecnicas()).isEqualTo("Subir temperatura de cama a 65C");
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+    }
+
+    @Test
+    void eliminarPerformsLogicalDeleteRevertsProductAndBitacoraValidatesModelo() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.IMPRIMIENDO);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(504L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(504L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
+                100L, EstadoTrabajo.IMPRIMIENDO, 504L
+        )).thenReturn(false);
+
+        trabajoImpresionService.eliminar(504L);
+
+        assertThat(trabajo.isActivo()).isFalse();
+        assertThat(trabajo.getDeletedAt()).isNotNull();
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+        verify(trabajoImpresionRepository).save(trabajo);
+        verify(trabajoImpresionRepository, never()).delete(any());
+        verify(trabajoImpresionRepository, never()).deleteById(any());
+
+        // Bitacora de modelo existente vs inexistente
+        Modelo modelo = prod.getModelo();
+        when(modeloRepository.findByIdAndActivoTrue(2L)).thenReturn(Optional.of(modelo));
+        when(trabajoImpresionRepository.findBitacoraPorModelo(2L, ResultadoBitacora.BIEN))
+                .thenReturn(List.of(trabajo));
+
+        List<BitacoraModeloEntryResponse> bitacora = trabajoImpresionService
+                .listarBitacoraPorModelo(2L, ResultadoBitacora.BIEN);
+        assertThat(bitacora).hasSize(1);
+        assertThat(bitacora.get(0).trabajoId()).isEqualTo(504L);
+        assertThat(bitacora.get(0).numeroPedido()).isEqualTo(71);
+
+        when(modeloRepository.findByIdAndActivoTrue(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> trabajoImpresionService.listarBitacoraPorModelo(999L, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+}
