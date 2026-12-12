@@ -67,6 +67,16 @@
   background-color: var(--brand-wine-hover);
 }
 
+.spiro-btn--gold {
+  background-color: var(--brand-gold);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-btn-gold);
+}
+
+.spiro-btn--gold:hover:not(:disabled) {
+  background-color: var(--brand-gold-hover);
+}
+
 .spiro-btn--neutral {
   background-color: var(--bg-surface);
   color: var(--text-primary);
@@ -468,6 +478,12 @@
   color: var(--status-danger-fg);
   font-size: var(--text-sm);
   margin-bottom: var(--space-4);
+}
+
+.spiro-alert--warn {
+  border-color: var(--status-warn-border);
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-fg);
 }
 
 .spiro-kpi-row {

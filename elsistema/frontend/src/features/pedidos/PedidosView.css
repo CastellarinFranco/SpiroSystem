@@ -1,0 +1,501 @@
+.spiro-quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.spiro-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.spiro-quick-pill:hover {
+  border-color: var(--brand-wine-border);
+  color: var(--brand-wine);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-quick-pill--active {
+  background-color: var(--brand-wine);
+  border-color: var(--brand-wine);
+  color: var(--text-on-wine);
+}
+
+.spiro-quick-pill--active:hover {
+  background-color: var(--brand-wine-hover);
+  border-color: var(--brand-wine-hover);
+  color: var(--text-on-wine);
+}
+
+.spiro-pill-count {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(76, 24, 46, 0.08);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.spiro-quick-pill--active .spiro-pill-count {
+  background-color: rgba(255, 253, 251, 0.22);
+}
+
+.spiro-overdue-text {
+  color: var(--status-danger-fg);
+  font-weight: 700;
+}
+
+.spiro-entregado-cell {
+  text-align: center;
+}
+
+.spiro-entregado-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out);
+}
+
+.spiro-entregado-check-label:hover {
+  border-color: var(--brand-wine);
+  background-color: var(--brand-wine-soft);
+  color: var(--brand-wine);
+}
+
+.spiro-entregado-check-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--status-ok-fg);
+  cursor: pointer;
+}
+
+.spiro-entregado-check-label--done {
+  border-color: var(--status-ok-border);
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+  cursor: default;
+}
+
+.spiro-entregado-check-label--done:hover {
+  border-color: var(--status-ok-border);
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+}
+
+.spiro-entregado-check-label--done input[type="checkbox"] {
+  cursor: default;
+}
+
+.spiro-kpi-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.spiro-kpi-grid-4 .spiro-kpi-value {
+  font-size: var(--text-base);
+}
+
+.spiro-section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.spiro-detail-box {
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.spiro-detail-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spiro-state-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.spiro-state-option-btn {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  transition: border-color var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out);
+}
+
+.spiro-state-option-btn:hover:not(:disabled) {
+  border-color: var(--brand-wine);
+  background-color: var(--brand-wine-soft);
+}
+
+.spiro-state-option-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.spiro-state-option-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spiro-state-option-btn--danger {
+  border-color: var(--status-danger-border);
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+.spiro-state-option-btn--danger:hover:not(:disabled) {
+  border-color: var(--status-danger-fg);
+  background-color: #FADDDD;
+}
+
+.spiro-state-option-title {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.spiro-state-option-desc {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.spiro-state-option-btn--danger .spiro-state-option-desc {
+  color: var(--status-danger-fg);
+  opacity: 0.85;
+}
+
+.spiro-modal-hint-foot {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Dedicated PedidoFormView */
+.spiro-form-page-wrap {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.spiro-form-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.spiro-form-page-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.spiro-form-section {
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.spiro-form-section:last-of-type {
+  border-bottom: none;
+}
+
+.spiro-form-section-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--brand-wine);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.spiro-client-picker-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-client-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.spiro-item-editor-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 2.2fr) 128px 168px 136px auto;
+  gap: var(--space-4);
+  align-items: end;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  margin-bottom: var(--space-3);
+}
+
+.spiro-item-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
+.spiro-model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-wine-soft);
+  border: 1px solid var(--brand-wine-border);
+  color: var(--brand-wine);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.spiro-model-chip-clear {
+  border: none;
+  background: transparent;
+  color: var(--brand-wine);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.spiro-item-subtotal-box {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+  color: var(--brand-wine);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.spiro-auto-state-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-toggle-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  margin-top: var(--space-4);
+}
+
+.spiro-payment-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.spiro-checkbox-option {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  transition: border-color var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out);
+}
+
+.spiro-checkbox-option:has(input:checked) {
+  border-color: var(--brand-wine);
+  background-color: var(--brand-wine-soft);
+}
+
+.spiro-checkbox-option:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.spiro-checkbox-option input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--brand-wine);
+  cursor: pointer;
+}
+
+.spiro-sena-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.spiro-input-with-action {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.spiro-field-error {
+  font-size: var(--text-xs);
+  color: var(--status-danger-fg);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.spiro-input--invalid {
+  border-color: var(--status-danger-border);
+  background-color: #FFF9F9;
+}
+
+.spiro-form-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+}
+
+.spiro-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.spiro-summary-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spiro-summary-metric-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.spiro-summary-metric-value {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--brand-wine);
+  font-variant-numeric: tabular-nums;
+}
+
+.spiro-summary-metric-value--gold {
+  color: var(--status-warn-fg);
+}
+
+.spiro-form-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.spiro-pedidos-state-msg {
+  padding: var(--space-8) var(--space-5);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1020px) {
+  .spiro-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .spiro-item-editor-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .spiro-sena-fields-grid {
+    grid-template-columns: 1fr;
+  }
+}

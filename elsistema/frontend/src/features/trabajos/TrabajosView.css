@@ -1,0 +1,52 @@
+.spiro-trabajos-state-msg {
+  padding: var(--space-8) var(--space-5);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.spiro-trabajos-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.spiro-trabajo-specs-box {
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.spiro-trabajo-specs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 6px;
+}
+
+.spiro-trabajo-bitacora-item {
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.spiro-trabajo-bitacora-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.spiro-trabajo-bitacora-note {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+}

@@ -220,7 +220,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
   - `design-system/tokens.css`
 
 ### [C-08] `pedidos-pagos-y-trabajos-frontend`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Pantallas operativas de Pedidos, Pagos/Excepciones y Cola de Trabajos de Impresión
   - `features/pedidos/`: listado con vistas rápidas (`Todos`, `Solicitados`, `Por imprimir`, `Con saldo pendiente`, `Atrasados`), columnas separadas `Seña` y `Total`, formulario multi-producto con soporte `A cotizar`, cálculo `+14 días` editable, diálogo de confirmación para excepciones (`excepcion_sena`/`plazo`/`entrega`), registro/anulación de pagos (`Efectivo`/`Transferencia`) y estado `Cancelado` en rojo
   - `features/trabajos/`: cola ordenada por `fecha_estimada`, acceso directo a bitácora del modelo, acciones de estado (`Pendiente de impresión`, `Imprimiendo` en violeta, `Realizado` en verde) y carga de nota técnica opcional si vuelve a pendiente

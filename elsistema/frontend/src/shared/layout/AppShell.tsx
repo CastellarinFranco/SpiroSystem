@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ClientesView } from '../../features/clientes/ClientesView';
 import { ModelosView } from '../../features/modelos/ModelosView';
+import { PedidosView } from '../../features/pedidos/PedidosView';
+import { TrabajosView } from '../../features/trabajos/TrabajosView';
 import { fetchHealthStatus } from '../api/client';
 import '../styles/ui-primitives.css';
 import './AppShell.css';
@@ -204,10 +206,14 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
       </nav>
 
       <main className="spiro-main">
-        {activeModule === 'clientes' ? (
+        {activeModule === 'pedidos' ? (
+          <PedidosView />
+        ) : activeModule === 'clientes' ? (
           <ClientesView />
         ) : activeModule === 'modelos' ? (
           <ModelosView />
+        ) : activeModule === 'trabajos' ? (
+          <TrabajosView />
         ) : (
           <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
             <div className="spiro-panel-header">

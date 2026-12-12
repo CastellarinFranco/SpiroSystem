@@ -5,7 +5,8 @@ import './ModalDialog.css';
 export interface ModalDialogProps {
   open: boolean;
   title: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  headerContent?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -24,6 +25,7 @@ export function ModalDialog({
   open,
   title,
   size = 'md',
+  headerContent,
   onClose,
   children,
 }: ModalDialogProps) {
@@ -92,10 +94,17 @@ export function ModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`spiro-modal-panel ${size === 'sm' ? 'spiro-modal-panel--sm' : ''} ${closing ? 'spiro-modal-panel--closing' : ''}`}
+        className={`spiro-modal-panel ${size === 'sm' ? 'spiro-modal-panel--sm' : size === 'lg' ? 'spiro-modal-panel--lg' : ''} ${closing ? 'spiro-modal-panel--closing' : ''}`}
       >
-        <div className="spiro-modal-head">
-          <h2 id={titleId}>{title}</h2>
+        <div className={`spiro-modal-head ${headerContent ? 'spiro-modal-head--stacked' : ''}`}>
+          {headerContent ? (
+            <div className="spiro-modal-head-info">
+              <h2 id={titleId}>{title}</h2>
+              {headerContent}
+            </div>
+          ) : (
+            <h2 id={titleId}>{title}</h2>
+          )}
           <button
             type="button"
             className="spiro-btn-icon"

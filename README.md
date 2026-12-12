@@ -165,6 +165,6 @@ npm run build
   - `[x]` `C-05 pagos-pedido-backend` (API REST `/api/v1/pedidos/{pedidoId}/pagos` y recálculo `RN-PE-06`)
   - `[x]` `C-06 trabajos-impresion-y-bitacora-backend` (API REST `/api/v1/trabajos-impresion` y `/api/v1/modelos/{id}/bitacora`)
   - `[x]` `C-07 clientes-y-modelos-frontend` (Pantallas React de Clientes, Modelos 3D y bitácora técnica)
-  - `[ ]` `C-08 pedidos-pagos-y-trabajos-frontend` (Pendiente — Fase 4)
+  - `[x]` `C-08 pedidos-pagos-y-trabajos-frontend` (Pantallas React de Pedidos, Pagos/Excepciones y Cola de Trabajos)
   - `[ ]` `C-09 reportes-operativos-y-comerciales` (Pendiente — Fase 5)
   - `[ ]` `C-10 migracion-historica-sheets-csv` (Pendiente — Fase 5)

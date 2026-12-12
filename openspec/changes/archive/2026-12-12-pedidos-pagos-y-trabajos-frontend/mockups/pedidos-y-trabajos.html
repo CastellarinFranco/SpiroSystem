@@ -8,6 +8,7 @@
   <script src="../../../../design-system/brand.js" defer></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       min-height: 100dvh;
@@ -210,6 +211,131 @@
       padding: 5px 10px;
       font-size: var(--text-xs);
       border-radius: var(--radius-sm);
+    }
+    .row-actions-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .modal-section-label {
+      margin: 0 0 var(--space-3);
+      font-size: var(--text-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .state-option-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    .state-option-btn {
+      width: 100%;
+      text-align: left;
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  background-color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out);
+    }
+    .state-option-btn:hover:not(:disabled) {
+      border-color: var(--brand-wine);
+      background-color: var(--brand-wine-soft);
+    }
+    .state-option-btn:active:not(:disabled) { transform: scale(0.99); }
+    .state-option-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .state-option-btn--danger {
+      border-color: var(--status-danger-border);
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+    }
+    .state-option-btn--danger:hover:not(:disabled) {
+      border-color: var(--status-danger-fg);
+      background-color: #FADDDD;
+    }
+    .state-option-title {
+      display: block;
+      font-size: var(--text-base);
+      font-weight: 700;
+    }
+    .state-option-desc {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .state-option-btn--danger .state-option-desc {
+      color: var(--status-danger-fg);
+      opacity: 0.85;
+    }
+    .entregado-cell {
+      text-align: center;
+    }
+    .entregado-check-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  background-color var(--duration-fast) var(--ease-out);
+    }
+    .entregado-check-label:hover {
+      border-color: var(--brand-wine);
+      background-color: var(--brand-wine-soft);
+    }
+    .entregado-check-label--done {
+      border-color: var(--status-ok-border);
+      background-color: var(--status-ok-bg);
+      color: var(--status-ok-fg);
+      cursor: default;
+    }
+    .entregado-check-label--done:hover {
+      border-color: var(--status-ok-border);
+      background-color: var(--status-ok-bg);
+    }
+    .entregado-check-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--brand-wine);
+      cursor: pointer;
+    }
+    .entregado-check-label--done input[type="checkbox"] {
+      accent-color: var(--status-ok-fg);
+      cursor: default;
+    }
+    .modal-hint-foot {
+      margin: var(--space-4) 0 0;
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      line-height: 1.45;
     }
     .btn-icon {
       display: inline-flex;
@@ -494,14 +620,182 @@
 
     .item-editor-row {
       display: grid;
-      grid-template-columns: 1.6fr 76px 115px auto;
+      grid-template-columns: minmax(220px, 2.2fr) 128px 168px 136px auto;
+      gap: var(--space-4);
+      align-items: end;
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-elevated);
+      margin-bottom: var(--space-3);
+    }
+    .item-subtotal-box {
+      min-height: 38px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-subtle);
+      color: var(--brand-wine);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* Vista dedicada de Nuevo / Editar pedido */
+    .form-page-wrap {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .form-page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+    .form-page-title-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+    .form-section {
+      padding: var(--space-5);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .form-section:last-of-type {
+      border-bottom: none;
+    }
+    .form-section-title {
+      margin: 0 0 var(--space-3);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--brand-wine);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .toggle-card {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      margin-top: var(--space-4);
+    }
+    .payment-choice-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-4);
+      align-items: flex-start;
+    }
+    .checkbox-option {
+      flex: 1 1 240px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      cursor: pointer;
+      font-size: var(--text-sm);
+      color: var(--text-primary);
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  background-color var(--duration-fast) var(--ease-out);
+    }
+    .checkbox-option:has(input:checked) {
+      border-color: var(--brand-wine);
+      background-color: var(--brand-wine-soft);
+    }
+    .checkbox-option:has(input:disabled) {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .checkbox-option input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin-top: 2px;
+      accent-color: var(--brand-wine);
+      cursor: pointer;
+    }
+    .auto-state-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+    }
+    .sena-fields-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-4);
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .sena-fields-grid[hidden] { display: none; }
+    .input-with-action {
+      display: flex;
       gap: var(--space-2);
       align-items: center;
-      padding: var(--space-2);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
+    }
+    .field-error {
+      font-size: var(--text-xs);
+      color: var(--status-danger-fg);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .field-error[hidden] { display: none; }
+    .input--invalid {
+      border-color: var(--status-danger-border);
+      background-color: #FFF9F9;
+    }
+    .form-footer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: var(--space-4) var(--space-5);
+      border-top: 1px solid var(--border-subtle);
       background-color: var(--bg-elevated);
-      margin-bottom: var(--space-2);
+    }
+    .summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-5);
+    }
+    .summary-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .summary-metric-label {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .summary-metric-value {
+      font-size: var(--text-lg);
+      font-weight: 700;
+      color: var(--brand-wine);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-metric-value--gold {
+      color: var(--status-warn-fg);
+    }
+    .form-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
     }
 
     /* Dialogs modales */
@@ -518,6 +812,13 @@
       overflow: hidden;
     }
     dialog.spiro-modal--sm { width: min(460px, calc(100vw - 32px)); }
+    dialog#dlg-cambiar-estado,
+    dialog#dlg-entregar {
+      width: min(780px, calc(100vw - 32px));
+      max-height: min(92dvh, 860px);
+    }
+    dialog#dlg-cambiar-estado .modal-body,
+    dialog#dlg-entregar .modal-body { padding: var(--space-6); }
     dialog.spiro-modal[open] {
       display: flex;
       flex-direction: column;
@@ -540,6 +841,30 @@
       padding: var(--space-4) var(--space-5);
       border-bottom: 1px solid var(--border-subtle);
       background-color: var(--bg-elevated);
+    }
+    .modal-head--stacked { align-items: flex-start; }
+    .modal-head-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .modal-head-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .modal-head-client {
+      font-size: var(--text-base);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .modal-head-meta {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
     }
     .modal-head h2 { margin: 0; font-size: var(--text-lg); color: var(--brand-wine); }
     .modal-body { padding: var(--space-5); overflow-y: auto; }
@@ -593,7 +918,7 @@
       .workspace-grid--split .hide-on-split { display: table-cell; }
     }
     @media (max-width: 720px) {
-      .filters-grid, .filters-grid--2, .modal-grid, .item-editor-row { grid-template-columns: 1fr; }
+      .filters-grid, .filters-grid--2, .modal-grid, .item-editor-row, .sena-fields-grid { grid-template-columns: 1fr; }
       .main { padding: var(--space-4) var(--space-3); }
     }
   </style>
@@ -692,6 +1017,7 @@
                   <th class="num">Total</th>
                   <th class="num hide-on-split">Saldo</th>
                   <th>Estado</th>
+                  <th class="entregado-cell hide-on-split">Entregado</th>
                   <th class="actions-col hide-on-split">Acciones</th>
                 </tr>
               </thead>
@@ -708,9 +1034,12 @@
                 <span class="secondary-meta" id="pd-subtitle">—</span>
               </div>
               <div class="detail-header-actions">
+                <label class="entregado-check-label" id="pd-entregado-wrap" hidden>
+                  <input type="checkbox" id="pd-check-entregado">
+                  <span id="pd-entregado-text">Entregado</span>
+                </label>
+                <button type="button" class="btn btn--gold btn--sm" id="pd-btn-cambiar-estado">Cambiar estado</button>
                 <button type="button" class="btn btn--neutral btn--sm" id="pd-btn-editar">Editar</button>
-                <button type="button" class="btn btn--gold btn--sm" id="pd-btn-entregar">Entregar</button>
-                <button type="button" class="btn btn--danger btn--sm" id="pd-btn-cancelar">Cancelar pedido</button>
                 <button type="button" class="btn btn--danger btn--sm" id="pd-btn-eliminar">Eliminar</button>
                 <button type="button" class="btn-icon" id="pd-btn-cerrar" aria-label="Cerrar detalle">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -741,6 +1070,135 @@
             </div>
           </aside>
         </div>
+      </div>
+    </section>
+
+    <!-- VISTA DEDICADA: NUEVO / EDITAR PEDIDO -->
+    <section class="view" id="view-pedido-form" aria-label="Formulario de pedido" hidden>
+      <div class="form-page-wrap">
+        <div class="form-page-header">
+          <div class="form-page-title-group">
+            <button type="button" class="btn btn--neutral btn--sm" id="btn-volver-pedidos">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Volver a pedidos
+            </button>
+            <div>
+              <h1 class="view-title" id="pf-title">Nuevo pedido</h1>
+              <span class="secondary-meta" id="pf-subtitle">Cargá el cliente, los productos y las condiciones del pedido.</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="form-pedido" class="card" novalidate>
+          <div class="form-section">
+            <div class="alert" id="pf-error" role="alert" hidden></div>
+
+            <h2 class="form-section-title">Cliente</h2>
+            <div class="client-picker-box">
+              <div>
+                <strong id="p-cliente-selected" style="font-size: var(--text-sm);">Ningún cliente seleccionado</strong>
+                <span class="secondary-meta" id="p-cliente-sub">Elegí uno existente o creá uno nuevo sin salir del pedido.</span>
+              </div>
+              <div class="client-picker-actions">
+                <button type="button" class="btn btn--neutral btn--sm" id="btn-abrir-buscar-cliente">Buscar cliente</button>
+                <button type="button" class="btn btn--wine btn--sm" id="btn-pedido-nuevo-cliente">+ Nuevo cliente</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="section-head-row" style="margin-top: 0;">
+              <h2 class="form-section-title" style="margin-bottom: 0;">Productos *</h2>
+              <button type="button" class="btn btn--neutral btn--sm" id="btn-add-producto">+ Agregar producto</button>
+            </div>
+            <div id="p-productos-editor"></div>
+          </div>
+
+          <div class="form-section">
+            <h2 class="form-section-title">Condiciones y pago inicial</h2>
+            <div class="modal-grid">
+              <div class="field">
+                <label>Estado automático del pedido</label>
+                <div class="auto-state-box">
+                  <span id="p-estado-auto-badge"></span>
+                  <span class="secondary-meta" id="p-estado-auto-hint" style="margin-top: 0;">Sin pago inicial queda en Solicitado.</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="p-fecha-est">Entrega estimada (+14 días editable)</label>
+                <input id="p-fecha-est" class="input" type="date">
+              </div>
+            </div>
+
+            <div class="toggle-card" id="pf-sena-section">
+              <div class="payment-choice-row">
+                <label class="checkbox-option">
+                  <input type="checkbox" id="p-abono-sena">
+                  <span>
+                    <strong>Abonó seña</strong>
+                    <span class="secondary-meta">Registra la seña y pasa el pedido automáticamente a Pendiente de impresión.</span>
+                  </span>
+                </label>
+
+                <label class="checkbox-option">
+                  <input type="checkbox" id="p-abono-total">
+                  <span>
+                    <strong>Abonó total</strong>
+                    <span class="secondary-meta" id="p-abono-total-hint">Registra el 100% abonado (saldo $ 0,00) y pasa automáticamente a Pendiente de impresión.</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="sena-fields-grid" id="pf-pago-inicial-fields" hidden>
+                <div class="field" id="pf-sena-monto-field">
+                  <label for="p-sena">Monto de seña abonada ($) *</label>
+                  <div class="input-with-action">
+                    <input id="p-sena" class="input" type="number" min="0.01" step="0.01" placeholder="Ej: 50000">
+                    <button type="button" class="btn btn--neutral btn--sm" id="btn-usar-sena-sugerida" style="white-space: nowrap;">Usar 50%</button>
+                  </div>
+                  <span class="field-error" id="p-sena-error" role="alert" hidden></span>
+                </div>
+                <div class="field" id="pf-total-monto-field" hidden>
+                  <label>Monto total a registrar</label>
+                  <div class="item-subtotal-box" id="p-total-a-cobrar" style="justify-content: flex-start;">$ 0,00</div>
+                </div>
+                <div class="field">
+                  <label for="p-medio">Medio de pago *</label>
+                  <select id="p-medio" class="select">
+                    <option value="TRANSFERENCIA">Transferencia</option>
+                    <option value="EFECTIVO">Efectivo</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-box" id="pf-sena-edit-note" style="margin-top: var(--space-4); margin-bottom: 0;" hidden>
+              Los pagos y señas de un pedido ya creado se registran o anulan desde el detalle del pedido. Al registrar una seña o pago total en un pedido Solicitado, pasa automáticamente a Pendiente de impresión.
+            </div>
+
+            <div class="field" style="margin-top: var(--space-4);">
+              <label for="p-notas">Notas del pedido</label>
+              <textarea id="p-notas" class="textarea" placeholder="Color de filamento, detalles de entrega..."></textarea>
+            </div>
+          </div>
+
+          <div class="form-footer-bar">
+            <div class="summary-metrics">
+              <div class="summary-metric">
+                <span class="summary-metric-label">Total estimado</span>
+                <span class="summary-metric-value" id="p-total-preview">$ 0,00</span>
+              </div>
+              <div class="summary-metric">
+                <span class="summary-metric-label">Seña sugerida (50%)</span>
+                <span class="summary-metric-value summary-metric-value--gold" id="p-sena-sugerida-preview">$ 0,00</span>
+              </div>
+            </div>
+            <div class="form-footer-actions">
+              <button type="button" class="btn btn--neutral" id="btn-cancelar-pedido-form">Cancelar</button>
+              <button type="submit" class="btn btn--wine" id="pf-submit">Guardar pedido</button>
+            </div>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -819,75 +1277,6 @@
     </section>
   </main>
 
-  <!-- MODAL NUEVO / EDITAR PEDIDO -->
-  <dialog id="dlg-pedido" class="spiro-modal" aria-labelledby="dlg-pedido-title">
-    <form id="form-pedido" novalidate>
-      <div class="modal-head">
-        <h2 id="dlg-pedido-title">Nuevo pedido</h2>
-        <button type="button" class="btn-icon" data-close-dlg="dlg-pedido" aria-label="Cerrar">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="alert" id="dlg-pedido-error" role="alert" hidden></div>
-
-        <div class="field" style="margin-bottom: var(--space-3);">
-          <label>Cliente *</label>
-          <div class="client-picker-box">
-            <div>
-              <strong id="p-cliente-selected" style="font-size: var(--text-sm);">Ningún cliente seleccionado</strong>
-              <span class="secondary-meta" id="p-cliente-sub">Elegí uno existente o creá uno nuevo acá mismo.</span>
-            </div>
-            <div class="client-picker-actions">
-              <button type="button" class="btn btn--neutral btn--sm" id="btn-abrir-buscar-cliente">Buscar cliente</button>
-              <button type="button" class="btn btn--wine btn--sm" id="btn-pedido-nuevo-cliente">+ Nuevo cliente</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="section-head-row">
-          <label style="font-size: var(--text-xs); font-weight: 600; color: var(--text-secondary);">Productos *</label>
-          <button type="button" class="btn btn--neutral btn--sm" id="btn-add-producto">+ Agregar producto</button>
-        </div>
-        <div id="p-productos-editor"></div>
-
-        <div class="modal-grid" style="margin-top: var(--space-3);">
-          <div class="field">
-            <label for="p-estado">Estado inicial</label>
-            <select id="p-estado" class="select">
-              <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
-              <option value="SOLICITADO">Solicitado (A cotizar)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="p-fecha-est">Entrega estimada (+14 días)</label>
-            <input id="p-fecha-est" class="input" type="date">
-          </div>
-          <div class="field">
-            <label for="p-sena">Seña inicial ($)</label>
-            <input id="p-sena" class="input" type="number" min="0" step="0.01" placeholder="0.00">
-          </div>
-          <div class="field">
-            <label for="p-medio">Medio de pago</label>
-            <select id="p-medio" class="select">
-              <option value="TRANSFERENCIA">Transferencia</option>
-              <option value="EFECTIVO">Efectivo</option>
-            </select>
-          </div>
-          <div class="field field--full">
-            <label for="p-notas">Notas del pedido</label>
-            <textarea id="p-notas" class="textarea" placeholder="Color de filamento, detalles de entrega..."></textarea>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <span class="results-count" id="p-total-preview" style="margin-right: auto;">Total estimado: $ 0,00</span>
-        <button type="button" class="btn btn--neutral" data-close-dlg="dlg-pedido">Cancelar</button>
-        <button type="submit" class="btn btn--wine" id="dlg-pedido-submit">Guardar pedido</button>
-      </div>
-    </form>
-  </dialog>
-
   <!-- MODAL BUSCADOR DE CLIENTES -->
   <dialog id="dlg-buscar-cliente" class="spiro-modal" aria-labelledby="dlg-buscar-cliente-title">
     <div class="modal-head">
@@ -936,6 +1325,92 @@
     </form>
   </dialog>
 
+  <!-- MODAL CAMBIAR ESTADO DE PEDIDO (tamaño amplio) -->
+  <dialog id="dlg-cambiar-estado" class="spiro-modal" aria-labelledby="dlg-ce-title">
+    <div class="modal-head modal-head--stacked">
+      <div class="modal-head-info">
+        <h2 id="dlg-ce-title">Cambiar estado</h2>
+        <div id="ce-summary"></div>
+      </div>
+      <button type="button" class="btn-icon" data-close-dlg="dlg-cambiar-estado" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="alert" id="ce-error" role="alert" hidden></div>
+
+      <!-- Paso 1: elegir accion -->
+      <div id="ce-step-options-wrap">
+        <p class="modal-section-label">Elegí una acción</p>
+        <div class="state-option-list" id="ce-step-options"></div>
+        <p class="modal-hint-foot" id="ce-entregado-hint" hidden>
+          Para marcar que el pedido ya fue entregado al cliente y darlo por concluido, tildá la casilla <strong>Entregado</strong> en la tabla de pedidos o en el panel de detalle.
+        </p>
+      </div>
+
+      <!-- Paso 2: confirmacion / datos de la accion elegida -->
+      <div id="ce-step-confirm" hidden>
+        <div class="alert alert--warn" id="ce-confirm-alert" hidden></div>
+        <p id="ce-confirm-text" style="margin: 0 0 var(--space-4); font-size: var(--text-base); line-height: 1.5;"></p>
+
+        <div class="modal-grid" id="ce-payment-fields" hidden style="margin-bottom: var(--space-4);">
+          <div class="field" id="ce-monto-field">
+            <label for="ce-monto">Monto ($) *</label>
+            <input id="ce-monto" class="input" type="number" min="0.01" step="0.01">
+          </div>
+          <div class="field" id="ce-monto-readonly-field" hidden>
+            <label>Monto a saldar</label>
+            <div class="item-subtotal-box" id="ce-monto-readonly" style="justify-content: flex-start;">$ 0,00</div>
+          </div>
+          <div class="field">
+            <label for="ce-medio">Medio de pago *</label>
+            <select id="ce-medio" class="select">
+              <option value="TRANSFERENCIA">Transferencia</option>
+              <option value="EFECTIVO">Efectivo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" id="ce-motivo-field" hidden>
+          <label for="ce-motivo">Motivo de la excepción (opcional)</label>
+          <input id="ce-motivo" class="input" type="text" placeholder="Ej: Familiar / conocido, paga después">
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions" id="ce-footer-options">
+      <button type="button" class="btn btn--neutral" data-close-dlg="dlg-cambiar-estado">Cerrar</button>
+    </div>
+    <div class="modal-actions" id="ce-footer-confirm" hidden>
+      <button type="button" class="btn btn--neutral" id="ce-btn-volver">Volver</button>
+      <button type="button" class="btn btn--wine" id="ce-btn-confirmar">Confirmar</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL CONFIRMAR ENTREGA / FINALIZACION DE PEDIDO -->
+  <dialog id="dlg-entregar" class="spiro-modal" aria-labelledby="dlg-entregar-title">
+    <div class="modal-head modal-head--stacked">
+      <div class="modal-head-info">
+        <h2 id="dlg-entregar-title">Finalizar y marcar como entregado</h2>
+        <div id="ent-summary"></div>
+      </div>
+      <button type="button" class="btn-icon" data-close-dlg="dlg-entregar" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--warn" id="ent-warn" hidden></div>
+      <p id="ent-question" style="margin: 0 0 var(--space-4); font-size: var(--text-base); line-height: 1.5;"></p>
+      <div class="field" id="ent-motivo-field" hidden>
+        <label for="ent-motivo">Motivo de la excepción (opcional)</label>
+        <input id="ent-motivo" class="input" type="text" placeholder="Ej: Familiar / conocido, paga más adelante">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--neutral" data-close-dlg="dlg-entregar">Cancelar</button>
+      <button type="button" class="btn btn--gold" id="ent-btn-confirmar">Sí, dar por finalizado</button>
+    </div>
+  </dialog>
+
   <!-- MODAL REGISTRAR PAGO -->
   <dialog id="dlg-pago" class="spiro-modal spiro-modal--sm" aria-labelledby="dlg-pago-title">
     <form id="form-pago" novalidate>
@@ -947,6 +1422,8 @@
       </div>
       <div class="modal-body">
         <div class="alert" id="pago-error" role="alert" hidden></div>
+        <p class="secondary-meta" id="pago-saldo-info" style="margin: 0 0 var(--space-2); font-size: var(--text-xs);"></p>
+        <div class="alert alert--warn" id="pago-auto-promote-hint" hidden>Al registrar esta seña o pago total, el pedido pasará automáticamente a <strong>Pendiente de impresión</strong>.</div>
         <div class="modal-grid">
           <div class="field">
             <label for="pago-tipo">Tipo</label>
@@ -1110,6 +1587,10 @@
 
     let quickFilter = 'ALL';
     let selectedPedidoId = null;
+    let pagoTargetPedidoId = null;
+    let stateModalPedidoId = null;
+    let stateModalAction = null;
+    let entregarTargetPedidoId = null;
     let selectedTrabajoId = null;
     let draftClienteId = null;
     let draftItems = [];
@@ -1124,7 +1605,7 @@
       IMPRIMIENDO: ['Imprimiendo', 'badge--info'],
       IMPRESO: ['Impreso', 'badge--ok'],
       REALIZADO: ['Realizado', 'badge--ok'],
-      ENTREGADO: ['Entregado', 'badge--ok'],
+      ENTREGADO: ['Entregado (finalizado)', 'badge--ok'],
       CANCELADO: ['Cancelado', 'badge--danger'],
       BIEN: ['Bien', 'badge--ok'],
       CON_DETALLES: ['Con detalles', 'badge--warn'],
@@ -1180,17 +1661,20 @@
     });
 
     // Tabs
-    document.querySelectorAll('[data-view-target]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const target = tab.dataset.viewTarget;
-        document.querySelectorAll('[data-view-target]').forEach((t) => {
-          const active = t === tab;
-          t.classList.toggle('nav-tab--active', active);
-          t.setAttribute('aria-selected', String(active));
-        });
-        document.getElementById('view-pedidos').hidden = target !== 'pedidos';
-        document.getElementById('view-trabajos').hidden = target !== 'trabajos';
+    function showMainView(target) {
+      document.querySelectorAll('[data-view-target]').forEach((t) => {
+        const active = t.dataset.viewTarget === target || (target === 'pedido-form' && t.dataset.viewTarget === 'pedidos');
+        t.classList.toggle('nav-tab--active', active);
+        t.setAttribute('aria-selected', String(active));
       });
+      document.getElementById('view-pedidos').hidden = target !== 'pedidos';
+      document.getElementById('view-pedido-form').hidden = target !== 'pedido-form';
+      document.getElementById('view-trabajos').hidden = target !== 'trabajos';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('[data-view-target]').forEach((tab) => {
+      tab.addEventListener('click', () => showMainView(tab.dataset.viewTarget));
     });
 
     function matchQuick(p, qf) {
@@ -1234,6 +1718,34 @@
       document.getElementById('pedidos-count').textContent = `Mostrando ${list.length} de ${pedidos.length} pedidos`;
       document.getElementById('pedidos-tbody').innerHTML = list.map((p) => {
         const atrasado = p.estado !== 'ENTREGADO' && p.estado !== 'CANCELADO' && p.fechaEstimada && p.fechaEstimada < '2026-12-11';
+        const cerrado = p.estado === 'ENTREGADO' || p.estado === 'CANCELADO';
+        let entregadoCellHtml = '<span class="secondary-meta" style="margin:0;">—</span>';
+        if (p.estado === 'ENTREGADO') {
+          entregadoCellHtml = `
+            <label class="entregado-check-label entregado-check-label--done" title="Pedido concluido y entregado">
+              <input type="checkbox" checked disabled aria-label="Pedido #${p.numeroPedido} entregado">
+              <span>Concluido</span>
+            </label>`;
+        } else if (p.estado !== 'CANCELADO') {
+          entregadoCellHtml = `
+            <label class="entregado-check-label" title="Marcar como entregado y dar por finalizado">
+              <input type="checkbox" data-p-entregar="${p.id}" aria-label="Marcar pedido #${p.numeroPedido} como entregado">
+              <span>Entregar</span>
+            </label>`;
+        }
+
+        const rowActionsHtml = cerrado
+          ? `
+            <div class="row-actions-group">
+              <button type="button" class="btn btn--neutral btn--sm" data-p-act="view" data-id="${p.id}">Ver</button>
+            </div>`
+          : `
+            <div class="row-actions-group">
+              <button type="button" class="btn btn--neutral btn--sm" data-p-act="view" data-id="${p.id}">Ver</button>
+              <button type="button" class="btn btn--gold btn--sm" data-p-act="cambiar-estado" data-id="${p.id}">Cambiar estado</button>
+              <button type="button" class="btn btn--neutral btn--sm" data-p-act="edit" data-id="${p.id}">Editar</button>
+            </div>`;
+
         return `
           <tr class="row-selectable ${p.id === selectedPedidoId ? 'row-selected' : ''}" data-pid="${p.id}">
             <td class="num"><strong>#${p.numeroPedido}</strong></td>
@@ -1243,10 +1755,8 @@
             <td class="num">${fmtMoney(p.montoTotal)}</td>
             <td class="num hide-on-split">${fmtMoney(p.saldoPendiente)}</td>
             <td>${badgeHtml(p.estado)}</td>
-            <td class="actions-col hide-on-split">
-              <button type="button" class="btn btn--neutral btn--sm" data-p-act="view" data-id="${p.id}">Ver</button>
-              <button type="button" class="btn btn--neutral btn--sm" data-p-act="edit" data-id="${p.id}">Editar</button>
-            </td>
+            <td class="entregado-cell hide-on-split">${entregadoCellHtml}</td>
+            <td class="actions-col hide-on-split">${rowActionsHtml}</td>
           </tr>
         `;
       }).join('');
@@ -1274,6 +1784,27 @@
       document.getElementById('pd-pagado').textContent = fmtMoney(p.montoPagado);
       document.getElementById('pd-saldo').textContent = fmtMoney(p.saldoPendiente);
       document.getElementById('pd-medio-meta').textContent = p.medioPago ? `Medio: ${p.medioPago}` : 'Sin pagos';
+      const cerrado = p.estado === 'CANCELADO' || p.estado === 'ENTREGADO';
+      document.getElementById('pd-btn-cambiar-estado').hidden = cerrado;
+      document.getElementById('pd-btn-editar').hidden = cerrado;
+      const entWrap = document.getElementById('pd-entregado-wrap');
+      const entCheck = document.getElementById('pd-check-entregado');
+      const entText = document.getElementById('pd-entregado-text');
+      if (p.estado === 'CANCELADO') {
+        entWrap.hidden = true;
+      } else if (p.estado === 'ENTREGADO') {
+        entWrap.hidden = false;
+        entWrap.classList.add('entregado-check-label--done');
+        entCheck.checked = true;
+        entCheck.disabled = true;
+        entText.textContent = 'Entregado';
+      } else {
+        entWrap.hidden = false;
+        entWrap.classList.remove('entregado-check-label--done');
+        entCheck.checked = false;
+        entCheck.disabled = false;
+        entText.textContent = 'Entregado';
+      }
 
       const excBox = document.getElementById('pd-excepcion-box');
       if (p.tieneExcepcion) {
@@ -1319,12 +1850,398 @@
       renderPedidos();
     });
 
+    // Modal Confirmar Entrega / Finalizacion (activado desde casilla Entregado)
+    function openEntregarModal(id) {
+      const p = pedidos.find((x) => x.id === id);
+      if (!p || p.estado === 'ENTREGADO' || p.estado === 'CANCELADO') return;
+      entregarTargetPedidoId = id;
+      document.getElementById('dlg-entregar-title').textContent = `Entregar y finalizar — Pedido #${p.numeroPedido}`;
+      document.getElementById('ent-summary').innerHTML = `
+        <div class="modal-head-title-row">
+          <span class="modal-head-client">${p.clienteDisplay}</span>
+          ${badgeHtml(p.estado)}
+        </div>
+        <div class="modal-head-meta">Total: ${fmtMoney(p.montoTotal)} · Pagado: ${fmtMoney(p.montoPagado)} · Saldo: ${fmtMoney(p.saldoPendiente)}</div>
+      `;
+
+      const tieneSaldo = p.montoTotal === null || p.saldoPendiente === null || p.saldoPendiente > 0;
+      const noRealizado = p.estado !== 'REALIZADO';
+      const warnEl = document.getElementById('ent-warn');
+      const qEl = document.getElementById('ent-question');
+      const motivoField = document.getElementById('ent-motivo-field');
+      const confirmBtn = document.getElementById('ent-btn-confirmar');
+      document.getElementById('ent-motivo').value = '';
+
+      const warnings = [];
+      if (tieneSaldo) {
+        warnings.push(p.montoTotal === null
+          ? 'El pedido todavía está A cotizar (sin precio total definido).'
+          : `Todavía queda un saldo pendiente de ${fmtMoney(p.saldoPendiente)} sin abonar.`);
+      }
+      if (noRealizado) {
+        warnings.push(`El pedido todavía está en estado "${BADGES[p.estado][0]}" (aún no fue marcado como Realizado).`);
+      }
+
+      if (warnings.length > 0) {
+        warnEl.textContent = warnings.join(' ');
+        warnEl.hidden = false;
+        qEl.textContent = tieneSaldo
+          ? `¿Seguro que querés dar por finalizado y entregado el pedido #${p.numeroPedido} antes de que se abone el total?`
+          : `¿Seguro que querés dar por finalizado y entregado el pedido #${p.numeroPedido} igualmente?`;
+        motivoField.hidden = !tieneSaldo;
+        confirmBtn.textContent = tieneSaldo ? 'Sí, finalizar con excepción' : 'Sí, dar por finalizado';
+      } else {
+        warnEl.hidden = true;
+        qEl.textContent = `¿Querés dar por finalizado el pedido #${p.numeroPedido}? Al confirmar quedará marcado como Entregado (concluido).`;
+        motivoField.hidden = true;
+        confirmBtn.textContent = 'Sí, dar por finalizado';
+      }
+
+      document.getElementById('dlg-entregar').showModal();
+    }
+
+    document.getElementById('ent-btn-confirmar').addEventListener('click', () => {
+      const p = pedidos.find((x) => x.id === entregarTargetPedidoId);
+      if (!p) return;
+      const tieneSaldo = p.montoTotal === null || p.saldoPendiente === null || p.saldoPendiente > 0;
+      const motivo = document.getElementById('ent-motivo').value.trim();
+      p.estado = 'ENTREGADO';
+      if (tieneSaldo) {
+        p.tieneExcepcion = true;
+        p.notasExcepcion = motivo || 'Entregado antes de abonar el total (excepción confirmada).';
+      }
+      closeDialogAnimated(document.getElementById('dlg-entregar'));
+      renderPedidos();
+      showToast(tieneSaldo ? `Pedido #${p.numeroPedido} finalizado y entregado con excepción.` : `Pedido #${p.numeroPedido} finalizado y entregado.`);
+    });
+
+    // Modal Cambiar estado (solo estados de progreso y pago; Entregado es casilla independiente)
+    function showCambiarEstadoStep1() {
+      const p = pedidos.find((x) => x.id === stateModalPedidoId);
+      if (!p) return;
+      stateModalAction = null;
+      document.getElementById('ce-error').hidden = true;
+      document.getElementById('ce-step-options-wrap').hidden = false;
+      document.getElementById('ce-step-confirm').hidden = true;
+      document.getElementById('ce-footer-options').hidden = false;
+      document.getElementById('ce-footer-confirm').hidden = true;
+
+      document.getElementById('dlg-ce-title').textContent = `Cambiar estado — Pedido #${p.numeroPedido}`;
+      document.getElementById('ce-summary').innerHTML = `
+        <div class="modal-head-title-row">
+          <span class="modal-head-client">${p.clienteDisplay}</span>
+          ${badgeHtml(p.estado)}
+        </div>
+        <div class="modal-head-meta">Total: ${fmtMoney(p.montoTotal)} · Pagado: ${fmtMoney(p.montoPagado)} · Saldo: ${fmtMoney(p.saldoPendiente)}</div>
+      `;
+
+      const tieneSaldo = p.montoTotal !== null && p.saldoPendiente !== null && p.saldoPendiente > 0;
+      const options = [];
+
+      if (p.estado === 'SOLICITADO') {
+        options.push({
+          key: 'abono-sena',
+          title: 'Abonó seña → Pendiente de impresión',
+          desc: p.montoTotal !== null ? `Registra la seña (50% sugerido: ${fmtMoney(p.montoTotal * 0.5)}) y lo pasa a Pendiente de impresión.` : 'Registra la seña inicial y lo pasa a Pendiente de impresión.',
+          badge: badgeHtml('PENDIENTE_IMPRESION')
+        });
+        options.push({
+          key: 'abono-total',
+          title: 'Abonó total → Pendiente de impresión',
+          desc: tieneSaldo ? `Salda el 100% (${fmtMoney(p.saldoPendiente)}) y lo pasa a Pendiente de impresión (falta imprimir).` : 'Definí el precio del pedido en Editar para habilitar Abonó total.',
+          badge: badgeHtml('PENDIENTE_IMPRESION'),
+          disabled: !tieneSaldo
+        });
+        options.push({
+          key: 'pasar-pendiente',
+          title: 'Pasar a Pendiente de impresión (sin seña)',
+          desc: 'Para casos de excepción (ej. familiar o conocido) donde imprimimos sin seña previa.',
+          badge: '<span class="badge badge--warn">Excepción</span>'
+        });
+      } else if (p.estado === 'PENDIENTE_IMPRESION') {
+        options.push({
+          key: 'realizado',
+          title: 'Marcar como Realizado (ya impreso)',
+          desc: 'Ya terminamos de imprimirlo. Puede seguir con saldo pendiente o pendiente de entrega.',
+          badge: badgeHtml('REALIZADO')
+        });
+        if (tieneSaldo) {
+          options.push({
+            key: 'abono-total',
+            title: 'Abonó total',
+            desc: `Registra el saldo restante (${fmtMoney(p.saldoPendiente)}) y deja el pedido saldado.`,
+            badge: '<span class="badge badge--ok">Saldar</span>'
+          });
+        }
+      } else if (p.estado === 'REALIZADO') {
+        if (tieneSaldo) {
+          options.push({
+            key: 'abono-total',
+            title: 'Abonó total',
+            desc: `Registra el saldo restante (${fmtMoney(p.saldoPendiente)}) y deja el pedido saldado, listo para entregar.`,
+            badge: '<span class="badge badge--ok">Saldar</span>'
+          });
+        }
+        options.push({
+          key: 'volver-pendiente',
+          title: 'Volver a Pendiente de impresión',
+          desc: 'Si hubo que reimprimir alguna pieza antes de entregar.',
+          badge: badgeHtml('PENDIENTE_IMPRESION')
+        });
+      }
+
+      if (p.estado === 'SOLICITADO' || p.estado === 'PENDIENTE_IMPRESION') {
+        options.push({
+          key: 'cancelar',
+          title: 'Cancelar pedido',
+          desc: 'Marca el pedido y sus productos como Cancelado.',
+          badge: badgeHtml('CANCELADO'),
+          danger: true
+        });
+      }
+
+      document.getElementById('ce-entregado-hint').hidden = p.estado === 'SOLICITADO';
+      document.getElementById('ce-step-options').innerHTML = options.map((opt) => `
+        <button type="button" class="state-option-btn ${opt.danger ? 'state-option-btn--danger' : ''}" data-ce-opt="${opt.key}" ${opt.disabled ? 'disabled' : ''}>
+          <span>
+            <span class="state-option-title">${opt.title}</span>
+            <span class="state-option-desc">${opt.desc}</span>
+          </span>
+          ${opt.badge}
+        </button>
+      `).join('');
+    }
+
+    function showCambiarEstadoStep2(actionKey) {
+      const p = pedidos.find((x) => x.id === stateModalPedidoId);
+      if (!p) return;
+      stateModalAction = actionKey;
+      document.getElementById('ce-error').hidden = true;
+      document.getElementById('ce-step-options-wrap').hidden = true;
+      document.getElementById('ce-step-confirm').hidden = false;
+      document.getElementById('ce-footer-options').hidden = true;
+      document.getElementById('ce-footer-confirm').hidden = false;
+
+      const alertEl = document.getElementById('ce-confirm-alert');
+      const textEl = document.getElementById('ce-confirm-text');
+      const payFields = document.getElementById('ce-payment-fields');
+      const montoField = document.getElementById('ce-monto-field');
+      const montoReadonlyField = document.getElementById('ce-monto-readonly-field');
+      const motivoField = document.getElementById('ce-motivo-field');
+      const confirmBtn = document.getElementById('ce-btn-confirmar');
+      const montoInput = document.getElementById('ce-monto');
+      const motivoInput = document.getElementById('ce-motivo');
+
+      alertEl.hidden = true;
+      alertEl.className = 'alert alert--warn';
+      payFields.hidden = true;
+      montoField.hidden = false;
+      montoReadonlyField.hidden = true;
+      motivoField.hidden = true;
+      motivoInput.value = '';
+      confirmBtn.className = 'btn btn--wine';
+
+      if (actionKey === 'abono-sena') {
+        textEl.textContent = `Ingresá la seña abonada para el pedido #${p.numeroPedido}. Al confirmar pasará automáticamente a Pendiente de impresión.`;
+        payFields.hidden = false;
+        montoInput.value = p.montoTotal !== null && p.montoTotal > 0 ? String(Number((p.montoTotal * 0.5).toFixed(2))) : '';
+        if (p.montoTotal !== null && p.montoTotal > 0) montoInput.max = String(p.montoTotal);
+        else montoInput.removeAttribute('max');
+        if (p.montoTotal === null) {
+          alertEl.textContent = 'Este pedido está A cotizar (sin total definido). Se aplicará excepción de seña al pasarlo a impresión.';
+          alertEl.hidden = false;
+          motivoField.hidden = false;
+        }
+        confirmBtn.className = 'btn btn--gold';
+        confirmBtn.textContent = 'Confirmar seña';
+      } else if (actionKey === 'abono-total') {
+        textEl.textContent = p.estado === 'SOLICITADO'
+          ? `¿Confirmás que el cliente abonó el total de ${fmtMoney(p.saldoPendiente)}? El pedido quedará saldado y pasará automáticamente a Pendiente de impresión.`
+          : `¿Confirmás que el cliente abonó el saldo restante de ${fmtMoney(p.saldoPendiente)} para dejar el pedido saldado?`;
+        payFields.hidden = false;
+        montoField.hidden = true;
+        montoReadonlyField.hidden = false;
+        document.getElementById('ce-monto-readonly').textContent = fmtMoney(p.saldoPendiente);
+        confirmBtn.textContent = 'Confirmar pago total';
+      } else if (actionKey === 'pasar-pendiente') {
+        alertEl.textContent = `El pedido #${p.numeroPedido} todavía no tiene seña abonada.`;
+        alertEl.hidden = false;
+        textEl.textContent = '¿Seguro que deseás pasarlo a Pendiente de impresión sin registrar seña?';
+        motivoField.hidden = false;
+        confirmBtn.className = 'btn btn--gold';
+        confirmBtn.textContent = 'Sí, pasar a pendiente';
+      } else if (actionKey === 'realizado') {
+        textEl.textContent = `¿Confirmás que el pedido #${p.numeroPedido} ya está impreso y pasa a Realizado? Después podrás tildar "Entregado" cuando se retire.`;
+        confirmBtn.textContent = 'Confirmar realizado';
+      } else if (actionKey === 'volver-pendiente') {
+        textEl.textContent = `¿Querés volver el pedido #${p.numeroPedido} a Pendiente de impresión?`;
+        confirmBtn.textContent = 'Sí, volver a pendiente';
+      } else if (actionKey === 'cancelar') {
+        alertEl.className = 'alert';
+        alertEl.textContent = `Esta acción cancelará el pedido #${p.numeroPedido} y todos sus productos activos.`;
+        alertEl.hidden = false;
+        textEl.textContent = `¿Seguro que deseás cancelar el pedido #${p.numeroPedido}?`;
+        confirmBtn.className = 'btn btn--danger';
+        confirmBtn.textContent = 'Sí, cancelar pedido';
+      }
+    }
+
+    function openCambiarEstadoModal(id) {
+      const p = pedidos.find((x) => x.id === id);
+      if (!p || p.estado === 'ENTREGADO' || p.estado === 'CANCELADO') return;
+      stateModalPedidoId = id;
+      showCambiarEstadoStep1();
+      document.getElementById('dlg-cambiar-estado').showModal();
+    }
+
+    document.getElementById('ce-step-options').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ce-opt]');
+      if (!btn || btn.disabled) return;
+      showCambiarEstadoStep2(btn.dataset.ceOpt);
+    });
+    document.getElementById('ce-btn-volver').addEventListener('click', showCambiarEstadoStep1);
+
+    document.getElementById('ce-monto').addEventListener('input', () => {
+      if (stateModalAction !== 'abono-sena') return;
+      const p = pedidos.find((x) => x.id === stateModalPedidoId);
+      if (!p || p.montoTotal === null) return;
+      const val = Number(document.getElementById('ce-monto').value || 0);
+      const alertEl = document.getElementById('ce-confirm-alert');
+      const motivoField = document.getElementById('ce-motivo-field');
+      const errEl = document.getElementById('ce-error');
+      errEl.hidden = true;
+      if (val > p.montoTotal) {
+        errEl.textContent = `La seña no puede superar el total del pedido (${fmtMoney(p.montoTotal)}).`;
+        errEl.hidden = false;
+        alertEl.hidden = true;
+        motivoField.hidden = true;
+      } else if (val > 0 && val < p.montoTotal * 0.5) {
+        alertEl.textContent = `La seña ingresada (${fmtMoney(val)}) es menor al 50% sugerido (${fmtMoney(p.montoTotal * 0.5)}). ¿Seguro que deseás pasarlo a impresión como excepción?`;
+        alertEl.hidden = false;
+        motivoField.hidden = false;
+      } else {
+        alertEl.hidden = true;
+        motivoField.hidden = true;
+      }
+    });
+
+    document.getElementById('ce-btn-confirmar').addEventListener('click', () => {
+      const p = pedidos.find((x) => x.id === stateModalPedidoId);
+      if (!p || !stateModalAction) return;
+      const errEl = document.getElementById('ce-error');
+      errEl.hidden = true;
+      const medio = document.getElementById('ce-medio').value;
+      const motivo = document.getElementById('ce-motivo').value.trim();
+
+      if (stateModalAction === 'abono-sena') {
+        const monto = Number(document.getElementById('ce-monto').value);
+        if (!monto || monto <= 0) {
+          errEl.textContent = 'Ingresá un monto de seña mayor a cero.';
+          errEl.hidden = false;
+          return;
+        }
+        if (p.montoTotal !== null && monto > p.montoTotal) {
+          errEl.textContent = `La seña no puede superar el total del pedido (${fmtMoney(p.montoTotal)}).`;
+          errEl.hidden = false;
+          return;
+        }
+        p.pagos.push({ id: Date.now(), tipo: 'SENA', monto, medioPago: medio, fecha: '11/12/2026' });
+        p.montoPagado += monto;
+        p.montoSena += monto;
+        p.saldoPendiente = p.montoTotal === null ? null : Math.max(0, p.montoTotal - p.montoPagado);
+        const medios = new Set(p.pagos.map((x) => x.medioPago));
+        p.medioPago = medios.size > 1 ? 'MIXTO' : medio;
+        p.estado = 'PENDIENTE_IMPRESION';
+        if (!p.fechaEstimada) p.fechaEstimada = plus14Days();
+        p.productos.forEach((prod) => { if (prod.estado === 'SOLICITADO') prod.estado = 'PENDIENTE_IMPRESION'; });
+        if (p.montoTotal === null || p.montoPagado < p.montoTotal * 0.5) {
+          p.tieneExcepcion = true;
+          p.notasExcepcion = motivo || 'Seña menor al 50% confirmada al pasar a impresión.';
+        }
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(`Seña registrada en #${p.numeroPedido}. Pasó a Pendiente de impresión.`);
+        return;
+      }
+
+      if (stateModalAction === 'abono-total') {
+        const monto = p.saldoPendiente;
+        if (!monto || monto <= 0) return;
+        const tipo = p.montoPagado === 0 ? 'TOTAL' : 'SALDO';
+        const eraSolicitado = p.estado === 'SOLICITADO';
+        p.pagos.push({ id: Date.now(), tipo, monto, medioPago: medio, fecha: '11/12/2026' });
+        p.montoPagado += monto;
+        p.saldoPendiente = 0;
+        const medios = new Set(p.pagos.map((x) => x.medioPago));
+        p.medioPago = medios.size > 1 ? 'MIXTO' : medio;
+        if (eraSolicitado) {
+          p.estado = 'PENDIENTE_IMPRESION';
+          if (!p.fechaEstimada) p.fechaEstimada = plus14Days();
+          p.productos.forEach((prod) => { if (prod.estado === 'SOLICITADO') prod.estado = 'PENDIENTE_IMPRESION'; });
+        }
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(eraSolicitado ? `Pedido #${p.numeroPedido} saldado y pasado a Pendiente de impresión.` : `Pedido #${p.numeroPedido} saldado por completo.`);
+        return;
+      }
+
+      if (stateModalAction === 'pasar-pendiente') {
+        p.estado = 'PENDIENTE_IMPRESION';
+        if (!p.fechaEstimada) p.fechaEstimada = plus14Days();
+        p.productos.forEach((prod) => { if (prod.estado === 'SOLICITADO') prod.estado = 'PENDIENTE_IMPRESION'; });
+        p.tieneExcepcion = true;
+        p.notasExcepcion = motivo || 'Pasado a impresión sin seña confirmado.';
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(`Pedido #${p.numeroPedido} pasado a Pendiente de impresión (con excepción).`);
+        return;
+      }
+
+      if (stateModalAction === 'realizado') {
+        p.estado = 'REALIZADO';
+        p.productos.forEach((prod) => { if (prod.estado !== 'CANCELADO') prod.estado = 'REALIZADO'; });
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(`Pedido #${p.numeroPedido} marcado como Realizado.`);
+        return;
+      }
+
+      if (stateModalAction === 'volver-pendiente') {
+        p.estado = 'PENDIENTE_IMPRESION';
+        p.productos.forEach((prod) => { if (prod.estado === 'REALIZADO') prod.estado = 'PENDIENTE_IMPRESION'; });
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(`Pedido #${p.numeroPedido} volvió a Pendiente de impresión.`);
+        return;
+      }
+
+      if (stateModalAction === 'cancelar') {
+        p.estado = 'CANCELADO';
+        p.productos.forEach((prod) => { prod.estado = 'CANCELADO'; });
+        closeDialogAnimated(document.getElementById('dlg-cambiar-estado'));
+        renderPedidos();
+        showToast(`Pedido #${p.numeroPedido} cancelado.`);
+      }
+    });
+
     document.getElementById('pedidos-tbody').addEventListener('click', (e) => {
+      const checkWrap = e.target.closest('.entregado-check-label');
+      if (checkWrap) {
+        e.stopPropagation();
+        const chk = checkWrap.querySelector('[data-p-entregar]');
+        if (chk) {
+          e.preventDefault();
+          chk.checked = false;
+          openEntregarModal(Number(chk.dataset.pEntregar));
+        }
+        return;
+      }
       const btn = e.target.closest('[data-p-act]');
       if (btn) {
         e.stopPropagation();
         const id = Number(btn.dataset.id);
         if (btn.dataset.pAct === 'edit') openPedidoModal(id);
+        else if (btn.dataset.pAct === 'cambiar-estado') openCambiarEstadoModal(id);
         else { selectedPedidoId = id; renderPedidos(); }
         return;
       }
@@ -1335,43 +2252,149 @@
       renderPedidos();
     });
 
-    document.getElementById('pd-btn-cerrar').addEventListener('click', () => { selectedPedidoId = null; renderPedidos(); });
-    document.getElementById('pd-btn-editar').addEventListener('click', () => { if (selectedPedidoId) openPedidoModal(selectedPedidoId); });
-    document.getElementById('pd-btn-cancelar').addEventListener('click', () => {
-      const p = pedidos.find((x) => x.id === selectedPedidoId);
-      if (!p) return;
-      p.estado = 'CANCELADO';
-      renderPedidos();
-      showToast(`Pedido #${p.numeroPedido} cancelado.`);
+    document.getElementById('pd-entregado-wrap').addEventListener('click', (e) => {
+      const chk = document.getElementById('pd-check-entregado');
+      if (chk.disabled) return;
+      e.preventDefault();
+      chk.checked = false;
+      if (selectedPedidoId) openEntregarModal(selectedPedidoId);
     });
+
+    document.getElementById('pd-btn-cerrar').addEventListener('click', () => { selectedPedidoId = null; renderPedidos(); });
+    document.getElementById('pd-btn-cambiar-estado').addEventListener('click', () => { if (selectedPedidoId) openCambiarEstadoModal(selectedPedidoId); });
+    document.getElementById('pd-btn-editar').addEventListener('click', () => { if (selectedPedidoId) openPedidoModal(selectedPedidoId); });
     document.getElementById('pd-btn-eliminar').addEventListener('click', () => {
       pedidos = pedidos.filter((x) => x.id !== selectedPedidoId);
       selectedPedidoId = null;
       renderPedidos();
       showToast('Pedido eliminado.');
     });
-    document.getElementById('pd-btn-entregar').addEventListener('click', () => {
-      const p = pedidos.find((x) => x.id === selectedPedidoId);
-      if (!p) return;
-      if (p.saldoPendiente === null || p.saldoPendiente > 0) {
-        pendingExceptionAction = (nota) => {
-          p.estado = 'ENTREGADO';
-          p.tieneExcepcion = true;
-          p.notasExcepcion = nota || 'Entregado con saldo pendiente confirmado.';
-          renderPedidos();
-          showToast('Pedido entregado con excepción.');
-        };
-        document.getElementById('exc-msg').textContent = `El pedido #${p.numeroPedido} todavía tiene saldo pendiente (${fmtMoney(p.saldoPendiente)}). ¿Confirmás la entrega igual?`;
-        document.getElementById('exc-notas').value = '';
-        document.getElementById('dlg-excepcion').showModal();
+
+    // Vista dedicada de Pedido + Vinculacion de Cliente
+    function computeDraftTotal() {
+      if (draftItems.length === 0) return 0;
+      if (draftItems.some((it) => it.precio === null || it.precio === '' || Number.isNaN(Number(it.precio)))) {
+        return null;
+      }
+      return draftItems.reduce((acc, it) => acc + Number(it.precio) * Math.max(1, Number(it.cantidad) || 1), 0);
+    }
+
+    function resolveAutoEstadoForCreate() {
+      const abonoSena = document.getElementById('p-abono-sena').checked;
+      const abonoTotal = document.getElementById('p-abono-total').checked;
+      return (abonoSena || abonoTotal) ? 'PENDIENTE_IMPRESION' : 'SOLICITADO';
+    }
+
+    function updateAutoEstadoUI() {
+      const badgeEl = document.getElementById('p-estado-auto-badge');
+      const hintEl = document.getElementById('p-estado-auto-hint');
+      if (editingPedidoId) {
+        const existing = pedidos.find((x) => x.id === editingPedidoId);
+        const est = existing ? existing.estado : 'SOLICITADO';
+        badgeEl.innerHTML = badgeHtml(est);
+        hintEl.textContent = 'Se actualiza automáticamente según los pagos e impresiones.';
         return;
       }
-      p.estado = 'ENTREGADO';
-      renderPedidos();
-      showToast('Pedido marcado como entregado.');
-    });
+      const abonoSena = document.getElementById('p-abono-sena').checked;
+      const abonoTotal = document.getElementById('p-abono-total').checked;
+      const est = resolveAutoEstadoForCreate();
+      badgeEl.innerHTML = badgeHtml(est);
+      if (abonoTotal) {
+        hintEl.textContent = 'Abonó el total: pasa a Pendiente de impresión saldado.';
+      } else if (abonoSena) {
+        hintEl.textContent = 'Abonó seña: pasa automáticamente a Pendiente de impresión.';
+      } else {
+        hintEl.textContent = 'Sin pago inicial: queda en Solicitado.';
+      }
+    }
 
-    // Modal Pedido + Vinculacion de Cliente
+    function syncInitialPaymentFieldsUI() {
+      const abonoSenaEl = document.getElementById('p-abono-sena');
+      const abonoTotalEl = document.getElementById('p-abono-total');
+      const total = computeDraftTotal();
+      const canAbonoTotal = total !== null && total > 0;
+
+      abonoTotalEl.disabled = !canAbonoTotal;
+      const totalHint = document.getElementById('p-abono-total-hint');
+      if (!canAbonoTotal) {
+        if (abonoTotalEl.checked) abonoTotalEl.checked = false;
+        totalHint.textContent = 'Completá el precio unitario de los productos para habilitar Abonó total.';
+      } else {
+        totalHint.textContent = `Registra ${fmtMoney(total)} abonados (saldo $ 0,00) y pasa a Pendiente de impresión.`;
+      }
+
+      const showFields = abonoSenaEl.checked || abonoTotalEl.checked;
+      document.getElementById('pf-pago-inicial-fields').hidden = !showFields;
+      document.getElementById('pf-sena-monto-field').hidden = !abonoSenaEl.checked;
+      document.getElementById('pf-total-monto-field').hidden = !abonoTotalEl.checked;
+      document.getElementById('p-total-a-cobrar').textContent = canAbonoTotal ? fmtMoney(total) : 'A cotizar';
+      updateAutoEstadoUI();
+      validateSenaLive();
+    }
+
+    function validateSenaLive() {
+      const senaInput = document.getElementById('p-sena');
+      const senaErr = document.getElementById('p-sena-error');
+      const abonoSena = document.getElementById('p-abono-sena').checked;
+      const total = computeDraftTotal();
+
+      if (total !== null && total > 0) {
+        senaInput.max = String(total);
+      } else {
+        senaInput.removeAttribute('max');
+      }
+
+      if (!abonoSena) {
+        senaInput.classList.remove('input--invalid');
+        senaErr.hidden = true;
+        return null;
+      }
+
+      const raw = senaInput.value.trim();
+      if (raw === '') {
+        senaInput.classList.remove('input--invalid');
+        senaErr.hidden = true;
+        return null;
+      }
+
+      const sena = Number(raw);
+      if (Number.isNaN(sena) || sena <= 0) {
+        const msg = 'Ingresá una seña mayor a cero.';
+        senaInput.classList.add('input--invalid');
+        senaErr.textContent = msg;
+        senaErr.hidden = false;
+        return msg;
+      }
+      if (total !== null && sena > total) {
+        const msg = `La seña no puede superar el total del pedido (${fmtMoney(total)}).`;
+        senaInput.classList.add('input--invalid');
+        senaErr.textContent = msg;
+        senaErr.hidden = false;
+        return msg;
+      }
+
+      senaInput.classList.remove('input--invalid');
+      senaErr.hidden = true;
+      return null;
+    }
+
+    function updateDraftTotalsUI() {
+      const total = computeDraftTotal();
+      const totalEl = document.getElementById('p-total-preview');
+      const senaSugEl = document.getElementById('p-sena-sugerida-preview');
+      const usarBtn = document.getElementById('btn-usar-sena-sugerida');
+      if (total === null) {
+        totalEl.textContent = 'A cotizar';
+        senaSugEl.textContent = 'A definir';
+        usarBtn.disabled = true;
+      } else {
+        totalEl.textContent = fmtMoney(total);
+        senaSugEl.textContent = fmtMoney(total * 0.5);
+        usarBtn.disabled = total <= 0;
+      }
+      syncInitialPaymentFieldsUI();
+    }
+
     function updateSelectedClienteUI() {
       const c = clientes.find((x) => x.id === draftClienteId);
       const titleEl = document.getElementById('p-cliente-selected');
@@ -1381,68 +2404,131 @@
         subEl.textContent = [c.apodo && c.nombreCompleto ? `Apodo: ${c.apodo}` : '', c.whatsapp, c.instagram].filter(Boolean).join(' · ') || 'Sin datos de contacto';
       } else {
         titleEl.textContent = 'Ningún cliente seleccionado';
-        subEl.textContent = 'Elegí uno existente o creá uno nuevo acá mismo.';
+        subEl.textContent = 'Elegí uno existente o creá uno nuevo sin salir del pedido.';
       }
     }
 
     function renderDraftItems() {
       const wrap = document.getElementById('p-productos-editor');
-      wrap.innerHTML = draftItems.map((it, idx) => `
-        <div class="item-editor-row" data-idx="${idx}">
-          <input class="input" type="text" data-item-field="descripcion" value="${it.descripcion}" placeholder="Descripción del producto...">
-          <input class="input" type="number" min="1" data-item-field="cantidad" value="${it.cantidad}">
-          <input class="input" type="number" min="0" step="0.01" data-item-field="precio" value="${it.precio ?? ''}" placeholder="A cotizar">
-          <button type="button" class="btn btn--danger btn--sm" data-remove-item="${idx}">Quitar</button>
-        </div>
-      `).join('');
-      const total = draftItems.reduce((acc, it) => acc + (it.precio ? Number(it.precio) * Number(it.cantidad || 1) : 0), 0);
-      document.getElementById('p-total-preview').textContent = `Total estimado: ${fmtMoney(total)}`;
+      wrap.innerHTML = draftItems.map((it, idx) => {
+        const subtotal = it.precio !== null && it.precio !== '' && !Number.isNaN(Number(it.precio))
+          ? fmtMoney(Number(it.precio) * Math.max(1, Number(it.cantidad) || 1))
+          : 'A cotizar';
+        return `
+          <div class="item-editor-row" data-idx="${idx}">
+            <div class="field">
+              <label for="item-desc-${idx}">Producto / descripción *</label>
+              <input id="item-desc-${idx}" class="input" type="text" data-item-field="descripcion" value="${it.descripcion}" placeholder="Ej: Dragón Articulado 25cm">
+            </div>
+            <div class="field">
+              <label for="item-cant-${idx}">Cantidad *</label>
+              <input id="item-cant-${idx}" class="input" type="number" min="1" step="1" data-item-field="cantidad" value="${it.cantidad}" style="text-align: center;">
+            </div>
+            <div class="field">
+              <label for="item-precio-${idx}">Precio unitario ($)</label>
+              <input id="item-precio-${idx}" class="input" type="number" min="0" step="0.01" data-item-field="precio" value="${it.precio ?? ''}" placeholder="A cotizar">
+            </div>
+            <div class="field">
+              <label>Subtotal</label>
+              <div class="item-subtotal-box" data-item-subtotal="${idx}">${subtotal}</div>
+            </div>
+            <button type="button" class="btn btn--danger btn--sm" data-remove-item="${idx}" ${draftItems.length <= 1 ? 'disabled' : ''}>Quitar</button>
+          </div>
+        `;
+      }).join('');
+      updateDraftTotalsUI();
     }
 
     function openPedidoModal(editId = null) {
       editingPedidoId = editId;
-      document.getElementById('dlg-pedido-error').hidden = true;
+      document.getElementById('pf-error').hidden = true;
+      const abonoSenaEl = document.getElementById('p-abono-sena');
+      const abonoTotalEl = document.getElementById('p-abono-total');
+      const senaSectionEl = document.getElementById('pf-sena-section');
+      const senaEditNoteEl = document.getElementById('pf-sena-edit-note');
+
       if (editId) {
         const p = pedidos.find((x) => x.id === editId);
         if (!p) return;
-        document.getElementById('dlg-pedido-title').textContent = `Editar pedido #${p.numeroPedido}`;
-        document.getElementById('dlg-pedido-submit').textContent = 'Guardar cambios';
+        document.getElementById('pf-title').textContent = `Editar pedido #${p.numeroPedido}`;
+        document.getElementById('pf-subtitle').textContent = `Modificá productos, fecha estimada o notas de ${p.clienteDisplay}.`;
+        document.getElementById('pf-submit').textContent = 'Guardar cambios';
         draftClienteId = p.clienteId;
         draftItems = p.productos.map((x) => ({ ...x }));
-        document.getElementById('p-estado').value = p.estado === 'SOLICITADO' ? 'SOLICITADO' : 'PENDIENTE_IMPRESION';
         document.getElementById('p-fecha-est').value = p.fechaEstimada || plus14Days();
-        document.getElementById('p-sena').value = p.montoSena || '';
+        abonoSenaEl.checked = false;
+        abonoTotalEl.checked = false;
+        senaSectionEl.hidden = true;
+        senaEditNoteEl.hidden = false;
+        document.getElementById('p-sena').value = '';
         document.getElementById('p-notas').value = '';
       } else {
-        document.getElementById('dlg-pedido-title').textContent = 'Nuevo pedido';
-        document.getElementById('dlg-pedido-submit').textContent = 'Guardar pedido';
+        document.getElementById('pf-title').textContent = 'Nuevo pedido';
+        document.getElementById('pf-subtitle').textContent = 'Cargá el cliente, los productos y marcá si abonó seña o total.';
+        document.getElementById('pf-submit').textContent = 'Guardar pedido';
         draftClienteId = null;
-        draftItems = [{ descripcion: '', cantidad: 1, precio: null, estado: 'PENDIENTE_IMPRESION' }];
-        document.getElementById('p-estado').value = 'PENDIENTE_IMPRESION';
+        draftItems = [{ descripcion: '', cantidad: 1, precio: null, estado: 'SOLICITADO' }];
         document.getElementById('p-fecha-est').value = plus14Days();
+        abonoSenaEl.checked = false;
+        abonoTotalEl.checked = false;
+        senaSectionEl.hidden = false;
+        senaEditNoteEl.hidden = true;
         document.getElementById('p-sena').value = '';
         document.getElementById('p-notas').value = '';
       }
       updateSelectedClienteUI();
       renderDraftItems();
-      document.getElementById('dlg-pedido').showModal();
+      showMainView('pedido-form');
     }
 
     document.getElementById('btn-nuevo-pedido').addEventListener('click', () => openPedidoModal(null));
+    document.getElementById('btn-volver-pedidos').addEventListener('click', () => showMainView('pedidos'));
+    document.getElementById('btn-cancelar-pedido-form').addEventListener('click', () => showMainView('pedidos'));
+
+    document.getElementById('p-abono-sena').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        document.getElementById('p-abono-total').checked = false;
+      } else {
+        document.getElementById('p-sena').value = '';
+      }
+      syncInitialPaymentFieldsUI();
+    });
+    document.getElementById('p-abono-total').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        document.getElementById('p-abono-sena').checked = false;
+        document.getElementById('p-sena').value = '';
+      }
+      syncInitialPaymentFieldsUI();
+    });
+    document.getElementById('p-sena').addEventListener('input', validateSenaLive);
+    document.getElementById('btn-usar-sena-sugerida').addEventListener('click', () => {
+      const total = computeDraftTotal();
+      if (total !== null && total > 0) {
+        document.getElementById('p-sena').value = String(Number((total * 0.5).toFixed(2)));
+        validateSenaLive();
+      }
+    });
+
     document.getElementById('btn-add-producto').addEventListener('click', () => {
-      draftItems.push({ descripcion: '', cantidad: 1, precio: null, estado: 'PENDIENTE_IMPRESION' });
+      draftItems.push({ descripcion: '', cantidad: 1, precio: null, estado: 'SOLICITADO' });
       renderDraftItems();
     });
     document.getElementById('p-productos-editor').addEventListener('input', (e) => {
       const row = e.target.closest('[data-idx]');
       if (!row) return;
-      const item = draftItems[Number(row.dataset.idx)];
+      const idx = Number(row.dataset.idx);
+      const item = draftItems[idx];
       const field = e.target.dataset.itemField;
       if (field === 'descripcion') item.descripcion = e.target.value;
-      if (field === 'cantidad') item.cantidad = Math.max(1, Number(e.target.value) || 1);
+      if (field === 'cantidad') item.cantidad = Math.max(1, Math.floor(Number(e.target.value) || 1));
       if (field === 'precio') item.precio = e.target.value === '' ? null : Number(e.target.value);
-      const total = draftItems.reduce((acc, it) => acc + (it.precio ? Number(it.precio) * Number(it.cantidad || 1) : 0), 0);
-      document.getElementById('p-total-preview').textContent = `Total estimado: ${fmtMoney(total)}`;
+      const subEl = row.querySelector(`[data-item-subtotal="${idx}"]`);
+      if (subEl) {
+        subEl.textContent = item.precio !== null && !Number.isNaN(Number(item.precio))
+          ? fmtMoney(Number(item.precio) * Math.max(1, Number(item.cantidad) || 1))
+          : 'A cotizar';
+      }
+      updateDraftTotalsUI();
     });
     document.getElementById('p-productos-editor').addEventListener('click', (e) => {
       const rm = e.target.closest('[data-remove-item]');
@@ -1515,57 +2601,108 @@
 
     document.getElementById('form-pedido').addEventListener('submit', (e) => {
       e.preventDefault();
-      const errBox = document.getElementById('dlg-pedido-error');
+      const errBox = document.getElementById('pf-error');
+      errBox.hidden = true;
       if (!draftClienteId) {
         errBox.textContent = 'Seleccioná o creá un cliente para el pedido.';
         errBox.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       if (draftItems.some((it) => !it.descripcion.trim())) {
         errBox.textContent = 'Completá la descripción de cada producto.';
         errBox.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      const estado = document.getElementById('p-estado').value;
-      const total = draftItems.some((it) => it.precio === null)
-        ? null
-        : draftItems.reduce((acc, it) => acc + Number(it.precio) * Number(it.cantidad), 0);
-      const sena = Number(document.getElementById('p-sena').value || 0);
+      const total = computeDraftTotal();
+      const existingOrder = editingPedidoId ? pedidos.find((x) => x.id === editingPedidoId) : null;
+      const abonoSena = !editingPedidoId && document.getElementById('p-abono-sena').checked;
+      const abonoTotal = !editingPedidoId && document.getElementById('p-abono-total').checked;
+      const estado = existingOrder ? existingOrder.estado : resolveAutoEstadoForCreate();
+      let montoSena = 0;
+      let montoPagado = 0;
+      let tipoPagoInicial = null;
+
+      if (abonoSena) {
+        const rawSena = document.getElementById('p-sena').value.trim();
+        if (rawSena === '' || Number(rawSena) <= 0) {
+          errBox.textContent = 'Ingresá un monto de seña mayor a cero o desmarcá "Abonó seña".';
+          errBox.hidden = false;
+          return;
+        }
+        const liveErr = validateSenaLive();
+        if (liveErr) {
+          errBox.textContent = liveErr;
+          errBox.hidden = false;
+          return;
+        }
+        montoSena = Number(rawSena);
+        montoPagado = montoSena;
+        tipoPagoInicial = 'SENA';
+      } else if (abonoTotal) {
+        if (total === null || total <= 0) {
+          errBox.textContent = 'Definí el precio de todos los productos para marcar "Abonó total".';
+          errBox.hidden = false;
+          return;
+        }
+        montoSena = 0;
+        montoPagado = total;
+        tipoPagoInicial = 'TOTAL';
+      }
+
+      const effectivePagado = existingOrder ? existingOrder.montoPagado : montoPagado;
 
       const commitSave = (tieneExcepcion = false, notasExcepcion = '') => {
         const cli = clientes.find((c) => c.id === draftClienteId);
         const numero = editingPedidoId ? editingPedidoId : Math.max(...pedidos.map((x) => x.numeroPedido)) + 1;
-        const nuevo = {
-          id: numero,
-          numeroPedido: numero,
-          clienteId: draftClienteId,
-          clienteDisplay: cli ? (cli.nombreCompleto || cli.apodo) : 'Cliente',
-          fechaEstimada: document.getElementById('p-fecha-est').value,
-          estado,
-          montoTotal: total,
-          montoSena: sena,
-          montoPagado: sena,
-          saldoPendiente: total === null ? null : Math.max(0, total - sena),
-          medioPago: sena > 0 ? document.getElementById('p-medio').value : '',
-          tieneExcepcion,
-          notasExcepcion,
-          productos: draftItems.map((it, i) => ({ id: Date.now() + i, ...it, estado })),
-          pagos: sena > 0 ? [{ id: Date.now(), tipo: 'SENA', monto: sena, medioPago: document.getElementById('p-medio').value, fecha: '11/12/2026' }] : []
-        };
+        const medio = document.getElementById('p-medio').value;
+        const nuevo = existingOrder
+          ? {
+              ...existingOrder,
+              clienteId: draftClienteId,
+              clienteDisplay: cli ? (cli.nombreCompleto || cli.apodo) : existingOrder.clienteDisplay,
+              fechaEstimada: document.getElementById('p-fecha-est').value,
+              estado,
+              montoTotal: total,
+              saldoPendiente: total === null ? null : Math.max(0, total - existingOrder.montoPagado),
+              tieneExcepcion: existingOrder.tieneExcepcion || tieneExcepcion,
+              notasExcepcion: notasExcepcion || existingOrder.notasExcepcion,
+              productos: draftItems.map((it, i) => ({ id: it.id || Date.now() + i, ...it, estado: it.estado || estado }))
+            }
+          : {
+              id: numero,
+              numeroPedido: numero,
+              clienteId: draftClienteId,
+              clienteDisplay: cli ? (cli.nombreCompleto || cli.apodo) : 'Cliente',
+              fechaEstimada: document.getElementById('p-fecha-est').value,
+              estado,
+              montoTotal: total,
+              montoSena,
+              montoPagado,
+              saldoPendiente: total === null ? null : Math.max(0, total - montoPagado),
+              medioPago: montoPagado > 0 ? medio : '',
+              tieneExcepcion,
+              notasExcepcion,
+              productos: draftItems.map((it, i) => ({ id: Date.now() + i, ...it, estado })),
+              pagos: montoPagado > 0 ? [{ id: Date.now(), tipo: tipoPagoInicial, monto: montoPagado, medioPago: medio, fecha: '11/12/2026' }] : []
+            };
         if (editingPedidoId) {
           pedidos = pedidos.map((x) => (x.id === editingPedidoId ? nuevo : x));
         } else {
           pedidos.unshift(nuevo);
         }
         selectedPedidoId = nuevo.id;
-        closeDialogAnimated(document.getElementById('dlg-pedido'));
+        showMainView('pedidos');
         renderPedidos();
-        showToast(editingPedidoId ? 'Cambios guardados en el pedido.' : `Pedido #${numero} guardado.`);
+        showToast(editingPedidoId ? 'Cambios guardados en el pedido.' : `Pedido #${numero} guardado como ${BADGES[estado][0]}.`);
       };
 
-      if (estado !== 'SOLICITADO' && total !== null && sena < total * 0.5) {
+      if (!editingPedidoId && abonoSena && (total === null || effectivePagado < total * 0.5)) {
         pendingExceptionAction = (nota) => commitSave(true, nota || 'Seña menor al 50% confirmada.');
-        document.getElementById('exc-msg').textContent = `La seña ingresada (${fmtMoney(sena)}) es menor al 50% del total (${fmtMoney(total)}). ¿Querés guardarlo como excepción?`;
+        document.getElementById('exc-msg').textContent = total === null
+          ? 'El pedido está A cotizar y no tiene total definido para validar el 50% de seña. ¿Querés pasarlo a Pendiente de impresión como excepción?'
+          : `La seña abonada (${fmtMoney(effectivePagado)}) es menor al 50% sugerido (${fmtMoney(total * 0.5)}). ¿Querés guardarlo en Pendiente de impresión como excepción?`;
         document.getElementById('exc-notas').value = '';
         document.getElementById('dlg-excepcion').showModal();
         return;
@@ -1581,32 +2718,124 @@
       if (fn) fn(nota);
     });
 
-    // Pagos
-    document.getElementById('pd-btn-pago').addEventListener('click', () => {
+    // Pagos (registrar y anular)
+    document.getElementById('pd-pagos').addEventListener('click', (e) => {
+      const voidBtn = e.target.closest('[data-void-pago]');
+      if (!voidBtn) return;
+      const p = pedidos.find((x) => x.id === selectedPedidoId);
+      if (!p) return;
+      const pagoId = Number(voidBtn.dataset.voidPago);
+      p.pagos = p.pagos.filter((pg) => pg.id !== pagoId);
+      p.montoPagado = p.pagos.reduce((acc, pg) => acc + Number(pg.monto), 0);
+      p.montoSena = p.pagos.filter((pg) => pg.tipo === 'SENA').reduce((acc, pg) => acc + Number(pg.monto), 0);
+      p.saldoPendiente = p.montoTotal === null ? null : Math.max(0, p.montoTotal - p.montoPagado);
+      const medios = new Set(p.pagos.map((x) => x.medioPago));
+      p.medioPago = medios.size === 0 ? '' : medios.size > 1 ? 'MIXTO' : [...medios][0];
+      renderPedidos();
+      showToast('Pago anulado y saldo recalculado.');
+    });
+
+    function openPagoModal(pedidoId, mode = 'default') {
+      const p = pedidos.find((x) => x.id === pedidoId);
+      if (!p) return;
+      pagoTargetPedidoId = pedidoId;
       document.getElementById('pago-error').hidden = true;
       document.getElementById('form-pago').reset();
+      document.getElementById('dlg-pago-title').textContent =
+        mode === 'sena'
+          ? `Registrar seña — Pedido #${p.numeroPedido}`
+          : mode === 'total'
+            ? `Saldar pedido #${p.numeroPedido}`
+            : `Registrar pago — Pedido #${p.numeroPedido}`;
+      const infoEl = document.getElementById('pago-saldo-info');
+      const montoInput = document.getElementById('pago-monto');
+      const tipoSelect = document.getElementById('pago-tipo');
+      const promoteHint = document.getElementById('pago-auto-promote-hint');
+
+      promoteHint.hidden = p.estado !== 'SOLICITADO';
+
+      if (mode === 'sena') {
+        tipoSelect.value = 'SENA';
+        if (p.montoTotal !== null && p.montoTotal > 0) {
+          montoInput.value = String(Number((p.montoTotal * 0.5).toFixed(2)));
+        }
+      } else if (mode === 'total') {
+        tipoSelect.value = p.montoPagado === 0 ? 'TOTAL' : 'SALDO';
+        if (p.saldoPendiente !== null && p.saldoPendiente > 0) {
+          montoInput.value = String(Number(p.saldoPendiente.toFixed(2)));
+        }
+      }
+
+      if (p.saldoPendiente !== null) {
+        infoEl.textContent = p.montoTotal !== null
+          ? `Saldo pendiente actual: ${fmtMoney(p.saldoPendiente)} · Seña sugerida (50%): ${fmtMoney(p.montoTotal * 0.5)}`
+          : `Saldo pendiente actual: ${fmtMoney(p.saldoPendiente)}`;
+        montoInput.max = String(p.saldoPendiente);
+      } else {
+        infoEl.textContent = 'Pedido a cotizar (sin monto total definido).';
+        montoInput.removeAttribute('max');
+      }
       document.getElementById('dlg-pago').showModal();
-    });
+    }
+
+    document.getElementById('pd-btn-pago').addEventListener('click', () => { if (selectedPedidoId) openPagoModal(selectedPedidoId, 'default'); });
+
     document.getElementById('form-pago').addEventListener('submit', (e) => {
       e.preventDefault();
+      const err = document.getElementById('pago-error');
+      err.hidden = true;
       const monto = Number(document.getElementById('pago-monto').value);
       if (!monto || monto <= 0) {
-        const err = document.getElementById('pago-error');
         err.textContent = 'Ingresá un monto mayor a cero.';
         err.hidden = false;
         return;
       }
-      const p = pedidos.find((x) => x.id === selectedPedidoId);
+      const p = pedidos.find((x) => x.id === pagoTargetPedidoId);
       if (!p) return;
+      if (p.saldoPendiente !== null && monto > p.saldoPendiente) {
+        err.textContent = `El monto no puede superar el saldo pendiente del pedido (${fmtMoney(p.saldoPendiente)}).`;
+        err.hidden = false;
+        return;
+      }
+      const tipo = document.getElementById('pago-tipo').value;
       const medio = document.getElementById('pago-medio').value;
-      p.pagos.push({ id: Date.now(), tipo: document.getElementById('pago-tipo').value, monto, medioPago: medio, fecha: '11/12/2026' });
-      p.montoPagado += monto;
-      p.saldoPendiente = p.montoTotal === null ? null : Math.max(0, p.montoTotal - p.montoPagado);
-      const medios = new Set(p.pagos.map((x) => x.medioPago));
-      p.medioPago = medios.size > 1 ? 'MIXTO' : medio;
-      closeDialogAnimated(document.getElementById('dlg-pago'));
-      renderPedidos();
-      showToast('Pago registrado.');
+      const willPromote = p.estado === 'SOLICITADO' && (tipo === 'SENA' || tipo === 'TOTAL');
+
+      const commitPago = (tieneExcepcion = false, notasExcepcion = '') => {
+        p.pagos.push({ id: Date.now(), tipo, monto, medioPago: medio, fecha: '11/12/2026' });
+        p.montoPagado += monto;
+        if (tipo === 'SENA') p.montoSena += monto;
+        p.saldoPendiente = p.montoTotal === null ? null : Math.max(0, p.montoTotal - p.montoPagado);
+        const medios = new Set(p.pagos.map((x) => x.medioPago));
+        p.medioPago = medios.size > 1 ? 'MIXTO' : medio;
+        if (willPromote) {
+          p.estado = 'PENDIENTE_IMPRESION';
+          if (!p.fechaEstimada) p.fechaEstimada = plus14Days();
+          p.productos.forEach((prod) => {
+            if (prod.estado === 'SOLICITADO') prod.estado = 'PENDIENTE_IMPRESION';
+          });
+          if (tieneExcepcion) {
+            p.tieneExcepcion = true;
+            p.notasExcepcion = notasExcepcion || p.notasExcepcion;
+          }
+        }
+        closeDialogAnimated(document.getElementById('dlg-pago'));
+        renderPedidos();
+        showToast(willPromote ? `Pago registrado en #${p.numeroPedido}. Pasó automáticamente a Pendiente de impresión.` : `Pago registrado en #${p.numeroPedido}.`);
+      };
+
+      const nextPagado = p.montoPagado + monto;
+      if (willPromote && (p.montoTotal === null || nextPagado < p.montoTotal * 0.5)) {
+        closeDialogAnimated(document.getElementById('dlg-pago'));
+        pendingExceptionAction = (nota) => commitPago(true, nota || 'Seña menor al 50% confirmada al pasar a impresión.');
+        document.getElementById('exc-msg').textContent = p.montoTotal === null
+          ? 'El pedido está A cotizar (sin total definido). ¿Confirmás registrar el pago y pasarlo a Pendiente de impresión como excepción?'
+          : `El monto acumulado (${fmtMoney(nextPagado)}) es menor al 50% sugerido (${fmtMoney(p.montoTotal * 0.5)}). ¿Confirmás pasarlo a Pendiente de impresión como excepción?`;
+        document.getElementById('exc-notas').value = '';
+        document.getElementById('dlg-excepcion').showModal();
+        return;
+      }
+      commitPago(false, '');
     });
 
     // Trabajos

@@ -77,4 +77,27 @@ describe('Shared UI components', () => {
     expect(screen.getByText('Cancelado')).toBeInTheDocument();
     expect(screen.getByText('Problema detectado')).toBeInTheDocument();
   });
+
+  it('supports size="lg" and optional stacked headerContent without breaking close actions', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <ModalDialog
+        open
+        size="lg"
+        title="Cambiar estado — Pedido #74"
+        headerContent={<span className="spiro-modal-head-client">Ana Gómez</span>}
+        onClose={onClose}
+      >
+        <p>Opciones</p>
+      </ModalDialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Cambiar estado — Pedido #74' });
+    expect(dialog).toHaveClass('spiro-modal-panel--lg');
+    expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
