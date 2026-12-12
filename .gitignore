@@ -29,3 +29,6 @@ dist/
 .env.local
 *.log
 .neon
+
+# Accesos directos locales (contienen rutas de cada PC)
+*.lnk
