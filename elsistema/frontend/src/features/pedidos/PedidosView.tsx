@@ -773,6 +773,7 @@ export function PedidosView() {
                           >
                             <option value="SOLICITADO">Solicitado</option>
                             <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
+                            <option value="IMPRIMIENDO">Imprimiendo</option>
                             <option value="REALIZADO">Realizado</option>
                             <option value="CANCELADO">Cancelado</option>
                           </select>

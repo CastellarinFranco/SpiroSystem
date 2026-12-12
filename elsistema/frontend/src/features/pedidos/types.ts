@@ -5,6 +5,7 @@ export type { EstadoPedido };
 export type EstadoProducto =
   | 'SOLICITADO'
   | 'PENDIENTE_IMPRESION'
+  | 'IMPRIMIENDO'
   | 'REALIZADO'
   | 'CANCELADO';
 

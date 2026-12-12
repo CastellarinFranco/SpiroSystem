@@ -1,0 +1,230 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type {
+  ClienteFrecuente,
+  ModeloMasVendido,
+  PendienteImpresionItem,
+  SaldoPendientePedido,
+} from './types';
+import { ReportesView } from './ReportesView';
+
+const CLIENTES_FIXTURE: ClienteFrecuente[] = [
+  {
+    clienteId: 1,
+    clienteDisplay: 'Ana Gómez',
+    whatsapp: '+54 9 351 444-5555',
+    instagram: '@anita.3d',
+    cantidadPedidos: 5,
+    montoTotalFacturado: 84000,
+    montoTotalPagado: 74000,
+    ultimoPedido: '2026-12-10',
+  },
+  {
+    clienteId: 2,
+    clienteDisplay: 'Valentina Torres',
+    whatsapp: null,
+    instagram: '@valen.torres',
+    cantidadPedidos: 3,
+    montoTotalFacturado: 42000,
+    montoTotalPagado: 42000,
+    ultimoPedido: '2026-12-08',
+  },
+];
+
+const MODELOS_FIXTURE: ModeloMasVendido[] = [
+  {
+    modeloId: 4,
+    nombre: 'Dragón Articulado 25cm',
+    categoria: 'Decoración',
+    unidadesVendidas: 11,
+    cantidadPedidos: 7,
+    ingresosGenerados: 165000,
+  },
+];
+
+const PENDIENTES_FIXTURE: PendienteImpresionItem[] = [
+  {
+    pedidoProductoId: 101,
+    pedidoId: 71,
+    numeroPedido: 71,
+    clienteId: 9,
+    clienteDisplay: 'Sofía Méndez',
+    modeloId: 8,
+    modeloNombre: 'Organizador Modular',
+    descripcionProducto: 'Organizador Escritorio Modular',
+    cantidad: 2,
+    estadoProducto: 'IMPRIMIENDO',
+    fechaEstimada: '2026-12-09',
+    atrasado: true,
+  },
+  {
+    pedidoProductoId: 102,
+    pedidoId: 74,
+    numeroPedido: 74,
+    clienteId: 1,
+    clienteDisplay: 'Ana Gómez',
+    modeloId: 4,
+    modeloNombre: 'Dragón Articulado 25cm',
+    descripcionProducto: 'Dragón Articulado 25cm',
+    cantidad: 1,
+    estadoProducto: 'PENDIENTE_IMPRESION',
+    fechaEstimada: '2026-12-24',
+    atrasado: false,
+  },
+];
+
+const SALDOS_FIXTURE: SaldoPendientePedido[] = [
+  {
+    pedidoId: 69,
+    numeroPedido: 69,
+    clienteId: 5,
+    clienteDisplay: 'Tío Marcos',
+    estado: 'ENTREGADO',
+    fechaSolicitado: '2026-11-20',
+    fechaEstimada: '2026-12-04',
+    montoTotal: 18000,
+    montoPagado: 0,
+    saldoPendiente: 18000,
+    aCotizar: false,
+    excepcionEntrega: true,
+    notasExcepcion: 'Familiar, paga a fin de mes',
+  },
+  {
+    pedidoId: 75,
+    numeroPedido: 75,
+    clienteId: 3,
+    clienteDisplay: 'Carlos Ruiz',
+    estado: 'SOLICITADO',
+    fechaSolicitado: '2026-12-11',
+    fechaEstimada: null,
+    montoTotal: null,
+    montoPagado: 0,
+    saldoPendiente: null,
+    aCotizar: true,
+    excepcionEntrega: false,
+    notasExcepcion: null,
+  },
+];
+
+describe('ReportesView', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('loads all 4 reports on mount, shows KPIs, validates date ranges, and switches tabs', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/reportes/clientes-frecuentes')) {
+        return new Response(JSON.stringify(CLIENTES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/reportes/modelos-mas-vendidos')) {
+        return new Response(JSON.stringify(MODELOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/pendientes-impresion') {
+        return new Response(JSON.stringify(PENDIENTES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/saldos-pendientes') {
+        return new Response(JSON.stringify(SALDOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ReportesView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('kpi-facturacion')).toHaveTextContent('$ 126.000,00');
+    expect(screen.getByTestId('kpi-saldos')).toHaveTextContent('$ 18.000,00');
+    expect(screen.getByTestId('kpi-pendientes')).toHaveTextContent('2');
+    expect(screen.getByTestId('kpi-atrasados')).toHaveTextContent('1');
+
+    // Preset "Todo el histórico" triggers commercial re-fetch without date params
+    await user.click(screen.getByRole('button', { name: 'Todo el histórico' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/reportes/clientes-frecuentes',
+        expect.objectContaining({ method: 'GET' }),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/reportes/modelos-mas-vendidos',
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+
+    // Set Hasta first (valid), then set Desde > Hasta -> blocks API call and shows inline alert
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-01' } });
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/reportes/clientes-frecuentes?fechaHasta=2026-12-01',
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+    const callsBeforeInvalid = fetchMock.mock.calls.length;
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-20' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/posterior/i);
+    expect(fetchMock.mock.calls.length).toBe(callsBeforeInvalid);
+
+    // Tab: Modelos más vendidos
+    await user.click(screen.getByRole('tab', { name: /Modelos más vendidos/i }));
+    expect(screen.getByText('Dragón Articulado 25cm')).toBeInTheDocument();
+
+    // Tab: Pendientes de impresión (hides date filter card, shows Atrasado badge)
+    await user.click(screen.getByRole('tab', { name: /Pendientes de impresión/i }));
+    expect(screen.queryByLabelText('Filtro por período')).not.toBeInTheDocument();
+    expect(screen.getByText('Organizador Escritorio Modular')).toBeInTheDocument();
+    expect(screen.getByText('Atrasado')).toBeInTheDocument();
+
+    // Tab: Saldos pendientes (shows A cotizar and Excepción aplicada)
+    await user.click(screen.getByRole('tab', { name: /Saldos pendientes/i }));
+    expect(screen.getByText('Tío Marcos')).toBeInTheDocument();
+    expect(screen.getByText('Excepción aplicada')).toBeInTheDocument();
+    expect(screen.getAllByText('A cotizar').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows error state with Reintentar and recovers on retry', async () => {
+    let failOnce = true;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (failOnce) {
+        throw new Error('Network error');
+      }
+      const url = String(input);
+      if (url.includes('/reportes/')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ReportesView />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+
+    failOnce = false;
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Sin clientes registrados en este período/i)).toBeInTheDocument();
+    });
+  });
+});

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ClientesView } from '../../features/clientes/ClientesView';
 import { ModelosView } from '../../features/modelos/ModelosView';
 import { PedidosView } from '../../features/pedidos/PedidosView';
+import { ReportesView } from '../../features/reportes/ReportesView';
 import { TrabajosView } from '../../features/trabajos/TrabajosView';
 import { fetchHealthStatus } from '../api/client';
 import '../styles/ui-primitives.css';
@@ -214,6 +215,8 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
           <ModelosView />
         ) : activeModule === 'trabajos' ? (
           <TrabajosView />
+        ) : activeModule === 'reportes' ? (
+          <ReportesView />
         ) : (
           <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
             <div className="spiro-panel-header">

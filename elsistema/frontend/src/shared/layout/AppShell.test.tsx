@@ -50,7 +50,8 @@ describe('AppShell', () => {
         url.includes('/pedidos') ||
         url.includes('/clientes') ||
         url.includes('/modelos') ||
-        url.includes('/trabajos-impresion')
+        url.includes('/trabajos-impresion') ||
+        url.includes('/reportes/')
       ) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -86,6 +87,10 @@ describe('AppShell', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Reportes' }));
     expect(screen.getByRole('heading', { name: 'Reportes' })).toBeInTheDocument();
+    expect(screen.getByText('Facturación del período')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Migración' }));
+    expect(screen.getByRole('heading', { name: 'Migración' })).toBeInTheDocument();
     expect(screen.getByText(/Base técnica lista/i)).toBeInTheDocument();
   });
 

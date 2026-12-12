@@ -240,7 +240,7 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
 > `C-09` y `C-10` pueden ejecutarse en paralelo tras completar `C-05` y `C-06`.
 
 ### [C-09] `reportes-operativos-y-comerciales`
-- **Estado**: `[ ]` pendiente
+- **Estado**: `[x]` completado
 - **Scope**: Endpoints de reportes RF07/RF08 + operativos y vista de tablero en React
   - `ReporteService` y `ReporteController` (`/api/v1/reportes/clientes-frecuentes`, `/modelos-mas-vendidos`, `/pendientes-impresion`, `/saldos-pendientes`) filtrando registros activos y excluyendo pedidos cancelados según corresponda
   - `features/reportes/`: selector de rango de fechas para clientes frecuentes, ranking de modelos más vendidos y resúmenes accionables de pendientes/saldos (con mockup previo aprobado)
