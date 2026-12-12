@@ -109,6 +109,12 @@ SpiroSystem/
 
 > **Carga automática**: la tarea `bootRun` de `elsistema/backend/build.gradle` lee automáticamente `.env` / `.env.local` y convierte `DATABASE_URL_UNPOOLED` / `DATABASE_URL` al formato JDBC de PostgreSQL. Al iniciar, **Flyway** crea/valida las tablas en Neon sin pasos manuales adicionales.
 
+### 2.5. Arranque rápido en Windows (1 clic)
+Desde la raíz del proyecto podés usar directamente:
+- **`Iniciar SpiroSystem.bat`**: levanta backend y frontend (instala `node_modules` si es la primera vez) y abre `http://localhost:5173`.
+- **`Cerrar SpiroSystem.bat`**: detiene backend y frontend (`8080` y `5173`).
+- Si querés los íconos en tu Escritorio, ejecutá una vez `powershell -ExecutionPolicy Bypass -File .\scripts\crear-accesos-escritorio.ps1`.
+
 ### 3. Levantar el Backend
 
 **Opción A — Conectado a Neon PostgreSQL (usa `.env.local` o `.env`):**
