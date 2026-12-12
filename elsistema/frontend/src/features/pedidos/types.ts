@@ -135,3 +135,12 @@ export interface PagoPedidoRequest {
   fechaPago?: string | null;
   observacion?: string | null;
 }
+
+export interface PedidoContadores {
+  todos: number;
+  enConsulta: number;
+  porImprimir: number;
+  saldoPendiente: number;
+  entregasSemana: number;
+  atrasados: number;
+}

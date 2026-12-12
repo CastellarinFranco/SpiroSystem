@@ -7,6 +7,7 @@ import {
   PlusIcon,
   SearchIcon,
 } from '../../shared/components/Icons';
+import { ListSkeleton, TableSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { useToast } from '../../shared/hooks/useToast';
 import {
@@ -338,9 +339,7 @@ export function ModelosView() {
       <div className={`spiro-workspace-grid ${isSplit ? 'spiro-workspace-grid--split' : ''}`}>
         <div className="spiro-card">
           {loading ? (
-            <div className="spiro-modelos-state" role="status">
-              Cargando modelos...
-            </div>
+            <TableSkeleton rows={6} columns={4} label="Cargando modelos..." />
           ) : loadError ? (
             <div className="spiro-modelos-state" role="alert">
               <span>{loadError}</span>
@@ -591,9 +590,7 @@ export function ModelosView() {
               </div>
 
               {bitacoraLoading ? (
-                <p className="spiro-secondary-meta" role="status">
-                  Cargando bitácora...
-                </p>
+                <ListSkeleton rows={3} label="Cargando bitácora..." />
               ) : bitacoraError ? (
                 <div className="spiro-alert" role="alert">
                   {bitacoraError}

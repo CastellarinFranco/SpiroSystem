@@ -1,11 +1,13 @@
-import { apiRequest } from '../../shared/api/client';
+import { apiRequest, type PageResponse } from '../../shared/api/client';
 import type {
   EntregarPedidoRequest,
   EstadoPedido,
   EstadoProducto,
   FiltroRapidoPedido,
+  MedioPago,
   PagoPedido,
   PagoPedidoRequest,
+  PedidoContadores,
   PedidoDetalle,
   PedidoRequest,
   PedidoResumen,
@@ -16,6 +18,13 @@ export interface ListarPedidosParams {
   clienteId?: number;
   q?: string;
   filtro?: Exclude<FiltroRapidoPedido, 'ALL'> | '';
+}
+
+export interface ListarPedidosPaginadosParams extends ListarPedidosParams {
+  page?: number;
+  size?: number;
+  saldo?: '' | 'con_saldo' | 'saldado';
+  medioPago?: MedioPago | '';
 }
 
 export function listarPedidos(
@@ -38,6 +47,45 @@ export function listarPedidos(
   }
   const qs = search.toString();
   return apiRequest<PedidoResumen[]>(`/pedidos${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export function listarPedidosPaginados(
+  params: ListarPedidosPaginadosParams = {},
+  signal?: AbortSignal,
+): Promise<PageResponse<PedidoResumen>> {
+  const search = new URLSearchParams();
+  search.set('page', String(params.page ?? 0));
+  search.set('size', String(params.size ?? 10));
+  if (params.estado) {
+    search.set('estado', params.estado);
+  }
+  if (params.clienteId !== undefined) {
+    search.set('clienteId', String(params.clienteId));
+  }
+  const q = params.q?.trim();
+  if (q) {
+    search.set('q', q);
+  }
+  if (params.filtro) {
+    search.set('filtro', params.filtro);
+  }
+  if (params.saldo) {
+    search.set('saldo', params.saldo);
+  }
+  if (params.medioPago) {
+    search.set('medioPago', params.medioPago);
+  }
+  return apiRequest<PageResponse<PedidoResumen>>(`/pedidos/paginado?${search.toString()}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export function obtenerContadoresPedidos(signal?: AbortSignal): Promise<PedidoContadores> {
+  return apiRequest<PedidoContadores>('/pedidos/contadores', {
     method: 'GET',
     signal,
   });

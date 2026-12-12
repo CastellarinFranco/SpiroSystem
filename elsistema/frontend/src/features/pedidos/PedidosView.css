@@ -110,40 +110,12 @@
   cursor: default;
 }
 
-.spiro-kpi-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.spiro-kpi-grid-4 .spiro-kpi-value {
-  font-size: var(--text-base);
-}
-
 .spiro-section-head-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   margin: var(--space-4) 0 var(--space-2);
-}
-
-.spiro-detail-box {
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background-color: var(--bg-elevated);
-  margin-bottom: var(--space-3);
-  font-size: var(--text-sm);
-}
-
-.spiro-detail-item-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .spiro-state-option-list {
@@ -481,12 +453,6 @@
   text-align: center;
   color: var(--text-secondary);
   font-size: var(--text-sm);
-}
-
-@media (max-width: 1020px) {
-  .spiro-kpi-grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 780px) {

@@ -42,7 +42,7 @@ class ModeloServiceTest {
         dragon.setCreatedAt(Instant.now());
 
         when(modeloRepository.buscarActivos(null, null)).thenReturn(List.of(dragon));
-        when(modeloRepository.buscarActivos("dragon", "Decoracion")).thenReturn(List.of(dragon));
+        when(modeloRepository.buscarActivos("dragon", "decoracion")).thenReturn(List.of(dragon));
 
         assertThat(modeloService.listar("  ", "   ")).hasSize(1);
         List<ModeloResponse> filtered = modeloService.listar("  dragon ", " Decoracion ");
@@ -50,7 +50,7 @@ class ModeloServiceTest {
         assertThat(filtered).hasSize(1);
         assertThat(filtered.get(0).nombre()).isEqualTo("Dragon Articulado");
         verify(modeloRepository).buscarActivos(null, null);
-        verify(modeloRepository).buscarActivos("dragon", "Decoracion");
+        verify(modeloRepository).buscarActivos("dragon", "decoracion");
     }
 
     @Test

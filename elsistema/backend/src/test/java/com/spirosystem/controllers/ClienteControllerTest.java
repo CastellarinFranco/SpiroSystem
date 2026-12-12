@@ -3,6 +3,7 @@ package com.spirosystem.controllers;
 import com.spirosystem.dto.ClienteRequest;
 import com.spirosystem.dto.ClienteResponse;
 import com.spirosystem.dto.ClienteResumenResponse;
+import com.spirosystem.dto.PageResponse;
 import com.spirosystem.exceptions.ConflictException;
 import com.spirosystem.exceptions.GlobalExceptionHandler;
 import com.spirosystem.exceptions.ResourceNotFoundException;
@@ -185,5 +186,25 @@ class ClienteControllerTest {
         mockMvc.perform(delete("/api/v1/clientes/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void listarPaginadoForwardsPageAndFilterParams() throws Exception {
+        ClienteResumenResponse item = new ClienteResumenResponse(
+                1L, "Ana Gomez", "Anita", "3511112222", "@anita", Instant.parse("2026-12-10T10:00:00Z")
+        );
+        when(clienteService.listarPaginado(1, 10, "ana", null, null, "whatsapp", "az"))
+                .thenReturn(new PageResponse<>(List.of(item), 1, 10, 11, 2, false, true));
+
+        mockMvc.perform(get("/api/v1/clientes/paginado")
+                        .param("page", "1")
+                        .param("size", "10")
+                        .param("nombre", "ana")
+                        .param("canal", "whatsapp")
+                        .param("orden", "az"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nombreCompleto").value("Ana Gomez"))
+                .andExpect(jsonPath("$.totalElements").value(11))
+                .andExpect(jsonPath("$.totalPages").value(2));
     }
 }

@@ -69,6 +69,11 @@ describe('ClientePickerModal and ModeloPickerModal', () => {
       expect(within(dialog).getByText('Ana Gómez')).toBeInTheDocument();
     });
 
+    await user.type(within(dialog).getByPlaceholderText(/Buscar por nombre/i), 'gomez');
+    expect(within(dialog).getByText('Ana Gómez')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Toto')).not.toBeInTheDocument();
+    await user.clear(within(dialog).getByPlaceholderText(/Buscar por nombre/i));
+
     await user.type(within(dialog).getByPlaceholderText(/Buscar por nombre/i), 'Toto');
     expect(within(dialog).queryByText('Ana Gómez')).not.toBeInTheDocument();
     expect(within(dialog).getByText('Toto')).toBeInTheDocument();
@@ -151,6 +156,10 @@ describe('ClientePickerModal and ModeloPickerModal', () => {
     await waitFor(() => {
       expect(within(dialog).getByText('Dragón Articulado 25cm')).toBeInTheDocument();
     });
+
+    await user.type(within(dialog).getByPlaceholderText(/Buscar por nombre o categoría/i), 'dragon');
+    expect(within(dialog).getByText('Dragón Articulado 25cm')).toBeInTheDocument();
+    await user.clear(within(dialog).getByPlaceholderText(/Buscar por nombre o categoría/i));
 
     await user.click(within(dialog).getByRole('button', { name: '+ Nuevo modelo' }));
     expect(screen.queryByRole('dialog', { name: 'Buscar modelo' })).not.toBeInTheDocument();

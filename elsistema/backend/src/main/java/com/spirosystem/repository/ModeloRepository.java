@@ -17,13 +17,17 @@ public interface ModeloRepository extends JpaRepository<Modelo, Long> {
             WHERE m.activo = true
               AND (
                 :categoria IS NULL
-                OR LOWER(COALESCE(m.categoria, '')) = LOWER(:categoria)
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   = CAST(FUNCTION('translate', LOWER(:categoria), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
               )
               AND (
                 :q IS NULL
-                OR LOWER(m.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                OR LOWER(COALESCE(m.categoria, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                OR LOWER(COALESCE(m.notasTecnicas, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.nombre, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.notasTecnicas, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
               )
             ORDER BY LOWER(m.nombre) ASC, m.id ASC
             """)

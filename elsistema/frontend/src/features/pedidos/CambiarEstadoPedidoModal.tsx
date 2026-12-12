@@ -10,6 +10,7 @@ import type { MedioPagoIndividual, PedidoDetalle } from './types';
 export interface CambiarEstadoPedidoModalProps {
   open: boolean;
   pedido: PedidoDetalle | null;
+  initialAction?: PedidoTransitionAction | null;
   onClose: () => void;
   onUpdated: (updated: PedidoDetalle, message: string) => void;
 }
@@ -21,6 +22,8 @@ type ActionKey =
   | 'realizado'
   | 'volver-pendiente'
   | 'cancelar';
+
+export type PedidoTransitionAction = ActionKey;
 
 interface StateOption {
   key: ActionKey;
@@ -37,6 +40,7 @@ interface StateOption {
 export function CambiarEstadoPedidoModal({
   open,
   pedido,
+  initialAction = null,
   onClose,
   onUpdated,
 }: CambiarEstadoPedidoModalProps) {
@@ -49,14 +53,14 @@ export function CambiarEstadoPedidoModal({
 
   useEffect(() => {
     if (open) {
-      setSelectedAction(null);
+      setSelectedAction(initialAction ?? null);
       setMontoRaw('');
       setMedioPago('TRANSFERENCIA');
       setMotivo('');
       setError(null);
       setBusy(false);
     }
-  }, [open, pedido?.id]);
+  }, [open, pedido?.id, initialAction]);
 
   if (!pedido) {
     return null;
@@ -123,6 +127,13 @@ export function CambiarEstadoPedidoModal({
       title: 'Volver a Pendiente de impresión',
       desc: 'Si hubo que reimprimir alguna pieza antes de entregar.',
       badge: <StatusBadge status="PENDIENTE_IMPRESION" />,
+    });
+  } else if (pedido.estado === 'ENTREGADO' && tieneSaldo) {
+    options.push({
+      key: 'abono-total',
+      title: 'Abonó total',
+      desc: `Registra el saldo restante (${formatMoney(pedido.saldoPendiente)}) y deja el pedido saldado.`,
+      badge: <span className="spiro-status-badge spiro-status-badge--ok">Saldar</span>,
     });
   }
 
@@ -555,11 +566,15 @@ export function CambiarEstadoPedidoModal({
               className="spiro-btn spiro-btn--neutral"
               disabled={busy}
               onClick={() => {
+                if (initialAction && pedido.estado === 'ENTREGADO') {
+                  onClose();
+                  return;
+                }
                 setSelectedAction(null);
                 setError(null);
               }}
             >
-              Volver
+              {initialAction && pedido.estado === 'ENTREGADO' ? 'Cancelar' : 'Volver'}
             </button>
             <button
               type="button"

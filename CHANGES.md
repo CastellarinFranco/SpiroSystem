@@ -253,12 +253,11 @@ Paso │ Agente A (Backend Core)              │ Agente B (Backend Aux)        
   - `design-system/tokens.css`
 
 ### [C-10] `migracion-historica-sheets-csv`
-- **Estado**: `[ ]` pendiente
-- **Scope**: Importador CSV idempotente para migrar los ~70 pedidos históricos de Google Sheets
-  - `MigracionCsvService` y `MigracionController` (`POST /api/v1/migracion/pedidos-csv?dryRun=true|false`)
-  - Normalización de apodos/clientes, soporte de precios pendientes (`PONER PRECIO` / vacíos), detección de `medio_pago`, asignación automática de `excepcion_*` en histórico y omisión idempotente por `numero_pedido`
-  - `features/migracion/`: pantalla para subir CSV local en memoria de importación, revisar tabla de previsualización/advertencias (*dry-run*) y confirmar carga en Neon
-  - Tests: parser CSV con filas mixtas, previsualización sin escritura en *dry-run* y re-ejecución idempotente
+- **Estado**: `[x]` completado (archivado como `2026-12-12-migracion-historica-sheets-csv` — carga única directa en Neon)
+- **Scope**: Migración histórica única ejecutada directamente en PostgreSQL de Neon (`holy-base-93467426`) desde `PEDIDOS.xlsx` y `Para Imprimir/`, sin agregar pantalla ni endpoint permanente de importación en `elsistema/`
+  - `44` clientes únicos consolidados en `nombre_completo` (`Tía Tita`, `Cinthia`; `Ceci` vs `Cecilia Flores` y `Guada` vs `Guada Mendes` separados), sin teléfono/Instagram obligatorios
+  - `61` modelos limpios (Opción A) dados de alta con sus rutas locales reales en `C:\Users\Usuario\Desktop\espiro\para imprimir\...` (`.3mf`/`.stl`, sin `.gcode` ni versiones obsoletas)
+  - `69` pedidos (`55 ENTREGADO`, `10 CANCELADO`, `1 REALIZADO`, `1 PENDIENTE_IMPRESION`, `2 SOLICITADO`), `83` productos, `67` trabajos de impresión y `86` pagos con `0` desfasajes financieros (`SUM(pagos_pedido.monto) == pedidos.monto_pagado`)
 - **Dependencias**: `C-05`
 - **Governance**: ALTO
 - **Leer antes**:

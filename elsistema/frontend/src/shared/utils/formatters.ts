@@ -69,3 +69,14 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
   return false;
 }
+
+export function normalizeSearchText(value: string | null | undefined): string {
+  if (!value) {
+    return '';
+  }
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}

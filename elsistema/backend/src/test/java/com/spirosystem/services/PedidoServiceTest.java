@@ -11,8 +11,10 @@ import com.spirosystem.entities.Modelo;
 import com.spirosystem.entities.PagoPedido;
 import com.spirosystem.entities.Pedido;
 import com.spirosystem.entities.PedidoProducto;
+import com.spirosystem.entities.TrabajoImpresion;
 import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
+import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.MedioPago;
 import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
@@ -24,6 +26,7 @@ import com.spirosystem.repository.ModeloRepository;
 import com.spirosystem.repository.PagoPedidoRepository;
 import com.spirosystem.repository.PedidoProductoRepository;
 import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.repository.TrabajoImpresionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -61,6 +64,9 @@ class PedidoServiceTest {
 
     @Mock
     private PagoPedidoRepository pagoPedidoRepository;
+
+    @Mock
+    private TrabajoImpresionRepository trabajoImpresionRepository;
 
     @InjectMocks
     private PedidoService pedidoService;
@@ -608,5 +614,101 @@ class PedidoServiceTest {
         );
         assertThatThrownBy(() -> pedidoService.actualizar(80L, newItemWithDeletedModel))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void cancelarRejectsRealizadoOrder() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Ana").build();
+        Pedido realizado = Pedido.builder()
+                .id(90L)
+                .numeroPedido(190)
+                .cliente(cliente)
+                .estado(EstadoPedido.REALIZADO)
+                .build();
+
+        when(pedidoRepository.findByIdAndActivoTrue(90L)).thenReturn(Optional.of(realizado));
+
+        assertThatThrownBy(() -> pedidoService.cancelar(90L))
+                .isInstanceOf(BadRequestException.class);
+        verify(pedidoRepository, never()).save(any());
+    }
+
+    @Test
+    void crearAndEntregarAndCancelarSynchronizePrintJobs() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Tomi").build();
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(200);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
+            Pedido saved = inv.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(91L);
+            }
+            if (!saved.getProductos().isEmpty() && saved.getProductos().get(0).getId() == null) {
+                saved.getProductos().get(0).setId(910L);
+            }
+            return saved;
+        });
+
+        LocalDate base = LocalDate.of(2026, 12, 10);
+        PedidoRequest createReq = new PedidoRequest(
+                null, 1L, base, base, null,
+                new BigDecimal("5000.00"), null, new BigDecimal("10000.00"),
+                MedioPago.TRANSFERENCIA, EstadoPedido.PENDIENTE_IMPRESION,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Llavero", 1, new BigDecimal("10000.00"), null, null))
+        );
+        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(910L)).thenReturn(List.of());
+
+        pedidoService.crear(createReq);
+
+        ArgumentCaptor<TrabajoImpresion> createdJobCaptor = ArgumentCaptor.forClass(TrabajoImpresion.class);
+        verify(trabajoImpresionRepository).save(createdJobCaptor.capture());
+        assertThat(createdJobCaptor.getValue().getEstado()).isEqualTo(EstadoTrabajo.PENDIENTE);
+
+        // Entregar pedido en PENDIENTE_IMPRESION -> marca producto REALIZADO y trabajo IMPRESO
+        Pedido enProduccion = Pedido.builder()
+                .id(92L)
+                .numeroPedido(202)
+                .cliente(cliente)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("10000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prod = PedidoProducto.builder()
+                .id(920L)
+                .descripcionProducto("Mate")
+                .cantidad(1)
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        enProduccion.agregarProducto(prod);
+        TrabajoImpresion jobPendiente = TrabajoImpresion.builder()
+                .id(9200L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .build();
+
+        when(pedidoRepository.findByIdAndActivoTrue(92L)).thenReturn(Optional.of(enProduccion));
+        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(920L))
+                .thenReturn(List.of(jobPendiente));
+
+        PedidoResponse delivered = pedidoService.entregar(92L, new EntregarPedidoRequest(base.plusDays(3), false, null));
+        assertThat(delivered.estado()).isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.REALIZADO);
+        assertThat(jobPendiente.getEstado()).isEqualTo(EstadoTrabajo.IMPRESO);
+        assertThat(jobPendiente.getFechaFin()).isNotNull();
+
+        // Eliminar da de baja logica trabajos activos asociados
+        TrabajoImpresion jobActivoEliminar = TrabajoImpresion.builder()
+                .id(9201L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .build();
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(92L))
+                .thenReturn(List.of(jobActivoEliminar));
+
+        pedidoService.eliminar(92L);
+        assertThat(jobActivoEliminar.isActivo()).isFalse();
+        assertThat(jobActivoEliminar.getDeletedAt()).isNotNull();
+        verify(trabajoImpresionRepository).saveAll(List.of(jobActivoEliminar));
     }
 }

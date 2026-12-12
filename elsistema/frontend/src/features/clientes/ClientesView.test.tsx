@@ -2,6 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientesView } from './ClientesView';
+import { normalizeSearchText } from '../../shared/utils/formatters';
+import type { ClienteResumen } from './types';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -10,7 +12,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-const SAMPLE_CLIENTES = [
+const SAMPLE_CLIENTES: ClienteResumen[] = [
   {
     id: 1,
     nombreCompleto: 'Ana Gómez',
@@ -37,13 +39,67 @@ const SAMPLE_CLIENTES = [
   },
 ];
 
+function respondClientesPaginado(url: string, items: ClienteResumen[]) {
+  const parsed = new URL(url, 'http://localhost');
+  const page = Number(parsed.searchParams.get('page') ?? '0');
+  const size = Number(parsed.searchParams.get('size') ?? '10');
+  const nombre = normalizeSearchText(parsed.searchParams.get('nombre'));
+  const wa = normalizeSearchText(parsed.searchParams.get('whatsapp'));
+  const ig = normalizeSearchText(parsed.searchParams.get('instagram'));
+  const canal = parsed.searchParams.get('canal') ?? '';
+  const orden = parsed.searchParams.get('orden') ?? 'recientes';
+
+  const filtered = items.filter((c) => {
+    if (nombre && !normalizeSearchText(`${c.nombreCompleto ?? ''} ${c.apodo ?? ''}`).includes(nombre)) return false;
+    if (wa && !normalizeSearchText(c.whatsapp).includes(wa)) return false;
+    if (ig && !normalizeSearchText(c.instagram).includes(ig)) return false;
+    const hasWa = Boolean(c.whatsapp);
+    const hasIg = Boolean(c.instagram);
+    if (canal === 'whatsapp' && !hasWa) return false;
+    if (canal === 'instagram' && !hasIg) return false;
+    if (canal === 'ambos' && !(hasWa && hasIg)) return false;
+    if (canal === 'sin_contacto' && (hasWa || hasIg)) return false;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (orden === 'az') {
+      return (a.nombreCompleto ?? a.apodo ?? '').localeCompare(b.nombreCompleto ?? b.apodo ?? '', 'es');
+    }
+    if (orden === 'za') {
+      return (b.nombreCompleto ?? b.apodo ?? '').localeCompare(a.nombreCompleto ?? a.apodo ?? '', 'es');
+    }
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+
+  const start = page * size;
+  const content = sorted.slice(start, start + size);
+  const totalElements = sorted.length;
+  const totalPages = totalElements === 0 ? 0 : Math.ceil(totalElements / size);
+  return jsonResponse({
+    content,
+    page,
+    size,
+    totalElements,
+    totalPages,
+    first: page === 0,
+    last: page + 1 >= totalPages,
+  });
+}
+
 describe('ClientesView', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('starts at full width without detail panel, filters by WhatsApp/Instagram/channel, and clears filters', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(SAMPLE_CLIENTES));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, SAMPLE_CLIENTES);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
     const user = userEvent.setup();
 
     const { container } = render(<ClientesView />);
@@ -58,30 +114,30 @@ describe('ClientesView', () => {
 
     // Filter by WhatsApp
     await user.type(screen.getByLabelText('WhatsApp'), '612');
-    expect(screen.getByText('Mateo Ruiz')).toBeInTheDocument();
+    expect(await screen.findByText('Mateo Ruiz')).toBeInTheDocument();
     expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument();
-    expect(screen.getByText('Mostrando 1 de 3 clientes')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 1 de 1 clientes')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    expect(screen.getByText('Mostrando 3 de 3 clientes')).toBeInTheDocument();
+    expect(await screen.findByText('Mostrando 3 de 3 clientes')).toBeInTheDocument();
 
     // Filter by Instagram + channel yielding empty state
     await user.type(screen.getByLabelText('Instagram'), 'frida');
-    expect(screen.getByText('Frida')).toBeInTheDocument();
+    expect(await screen.findByText('Frida')).toBeInTheDocument();
     expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Canal de contacto'), 'whatsapp');
-    expect(screen.getByText('No encontramos clientes')).toBeInTheDocument();
+    expect(await screen.findByText('No encontramos clientes')).toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0]);
-    expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
+    expect(await screen.findByText('Ana Gómez')).toBeInTheDocument();
   });
 
   it('expands detail panel on selection with KPIs and orders, and collapses on close', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url === '/api/v1/clientes') {
-        return jsonResponse(SAMPLE_CLIENTES);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, SAMPLE_CLIENTES);
       }
       if (url === '/api/v1/clientes/1') {
         return jsonResponse({
@@ -157,28 +213,28 @@ describe('ClientesView', () => {
   });
 
   it('creates a nickname-only client via modal without DNI or email fields and handles Cancel/Save', async () => {
+    const listState = [...SAMPLE_CLIENTES];
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/clientes' && method === 'GET') {
-        return jsonResponse(SAMPLE_CLIENTES);
+      if (url.startsWith('/api/v1/clientes/paginado') && method === 'GET') {
+        return respondClientesPaginado(url, listState);
       }
       if (url === '/api/v1/clientes' && method === 'POST') {
-        return jsonResponse(
-          {
-            id: 4,
-            nombreCompleto: null,
-            apodo: 'Mauri',
-            whatsapp: null,
-            instagram: '@mauri3d',
-            notas: null,
-            cantidadPedidos: 0,
-            totalGastado: 0,
-            createdAt: '2026-12-11T15:00:00Z',
-            updatedAt: '2026-12-11T15:00:00Z',
-          },
-          201,
-        );
+        const created = {
+          id: 4,
+          nombreCompleto: null,
+          apodo: 'Mauri',
+          whatsapp: null,
+          instagram: '@mauri3d',
+          notas: null,
+          cantidadPedidos: 0,
+          totalGastado: 0,
+          createdAt: '2026-12-11T15:00:00Z',
+          updatedAt: '2026-12-11T15:00:00Z',
+        };
+        listState.unshift(created);
+        return jsonResponse(created, 201);
       }
       if (url === '/api/v1/clientes/4') {
         return jsonResponse({
@@ -239,11 +295,12 @@ describe('ClientesView', () => {
 
   it('discards edit modal draft on Cancel, keeps entered values on 409 conflict without raw HTTP codes, and saves edits on Guardar cambios', async () => {
     let putCalls = 0;
+    const listState = [...SAMPLE_CLIENTES];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/clientes' && method === 'GET') {
-        return jsonResponse(SAMPLE_CLIENTES);
+      if (url.startsWith('/api/v1/clientes/paginado') && method === 'GET') {
+        return respondClientesPaginado(url, listState);
       }
       if (url === '/api/v1/clientes/1' && method === 'GET') {
         return jsonResponse({
@@ -274,7 +331,7 @@ describe('ClientesView', () => {
             409,
           );
         }
-        return jsonResponse({
+        const updated = {
           id: 1,
           nombreCompleto: 'Ana Maria Gómez',
           apodo: 'Anita',
@@ -285,7 +342,9 @@ describe('ClientesView', () => {
           totalGastado: 20000,
           createdAt: '2026-12-10T10:00:00Z',
           updatedAt: '2026-12-11T18:00:00Z',
-        });
+        };
+        listState[0] = updated;
+        return jsonResponse(updated);
       }
       throw new Error(`Unexpected ${method} ${url}`);
     });
@@ -335,11 +394,12 @@ describe('ClientesView', () => {
 
   it('handles 409 delete conflict inside confirmation modal and deletes cleanly on 204', async () => {
     let deleteCount = 0;
+    let listState = [...SAMPLE_CLIENTES];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/clientes' && method === 'GET') {
-        return jsonResponse(SAMPLE_CLIENTES);
+      if (url.startsWith('/api/v1/clientes/paginado') && method === 'GET') {
+        return respondClientesPaginado(url, listState);
       }
       if (url === '/api/v1/clientes/1' && method === 'DELETE') {
         deleteCount++;
@@ -354,6 +414,7 @@ describe('ClientesView', () => {
       }
       if (url === '/api/v1/clientes/3' && method === 'DELETE') {
         deleteCount++;
+        listState = listState.filter((c) => c.id !== 3);
         return new Response(null, { status: 204 });
       }
       throw new Error(`Unexpected ${method} ${url}`);
@@ -386,5 +447,197 @@ describe('ClientesView', () => {
       expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
     });
     expect(deleteCount).toBe(2);
+  });
+
+  it('paginates clients by 10 via real backend pagination controls', async () => {
+    const manyClients: ClienteResumen[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: idx + 1,
+      nombreCompleto: `Cliente Pag ${String(idx + 1).padStart(2, '0')}`,
+      apodo: null,
+      whatsapp: null,
+      instagram: null,
+      createdAt: `2026-12-${String(12 - Math.floor(idx / 2)).padStart(2, '0')}T10:00:00Z`,
+    }));
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, manyClients);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ClientesView />);
+
+    expect(await screen.findByText('Mostrando 1–10 de 12 clientes')).toBeInTheDocument();
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(await screen.findByText('Mostrando 11–12 de 12 clientes')).toBeInTheDocument();
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/clientes/paginado?page=1&size=10'),
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
+  it('opens full read-only order detail modal when clicking a pedido row in Historial de pedidos', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, SAMPLE_CLIENTES);
+      }
+      if (url === '/api/v1/clientes/1') {
+        return jsonResponse({
+          id: 1,
+          nombreCompleto: 'Ana Gómez',
+          apodo: 'Anita',
+          whatsapp: '+54 9 351 444-5555',
+          instagram: '@anita.3d',
+          notas: null,
+          cantidadPedidos: 1,
+          totalGastado: 20000,
+          createdAt: '2026-12-10T10:00:00Z',
+          updatedAt: '2026-12-10T10:00:00Z',
+        });
+      }
+      if (url === '/api/v1/pedidos?clienteId=1') {
+        return jsonResponse([
+          {
+            id: 74,
+            numeroPedido: 74,
+            clienteId: 1,
+            clienteDisplay: 'Ana Gómez',
+            fechaSolicitado: '2026-12-10',
+            fechaEstimada: '2026-12-24',
+            montoSena: 10000,
+            montoPagado: 10000,
+            montoTotal: 20000,
+            saldoPendiente: 10000,
+            medioPago: 'TRANSFERENCIA',
+            estado: 'PENDIENTE_IMPRESION',
+            tieneExcepcion: false,
+            cantidadProductos: 1,
+          },
+        ]);
+      }
+      if (url === '/api/v1/pedidos/74') {
+        return jsonResponse({
+          id: 74,
+          numeroPedido: 74,
+          clienteId: 1,
+          clienteDisplay: 'Ana Gómez',
+          fechaSolicitado: '2026-12-10',
+          fechaSenado: '2026-12-10',
+          fechaEstimada: '2026-12-24',
+          fechaSaldado: null,
+          fechaEntregado: null,
+          montoSena: 10000,
+          montoPagado: 10000,
+          montoTotal: 20000,
+          saldoPendiente: 10000,
+          medioPago: 'TRANSFERENCIA',
+          estado: 'PENDIENTE_IMPRESION',
+          excepcionSena: false,
+          excepcionPlazo: false,
+          excepcionEntrega: false,
+          notasExcepcion: null,
+          notas: 'Color dorado seda',
+          productos: [
+            {
+              id: 101,
+              modeloId: 4,
+              modeloNombre: 'Dragón Articulado',
+              descripcionProducto: 'Dragón Articulado 25cm',
+              cantidad: 2,
+              precioUnitario: 10000,
+              subtotal: 20000,
+              rutaArchivoAjustado: null,
+              estadoProducto: 'PENDIENTE_IMPRESION',
+            },
+          ],
+          createdAt: '2026-12-10T10:00:00Z',
+          updatedAt: '2026-12-10T10:00:00Z',
+        });
+      }
+      if (url === '/api/v1/pedidos/74/pagos') {
+        return jsonResponse([
+          {
+            id: 501,
+            pedidoId: 74,
+            tipo: 'SENA',
+            monto: 10000,
+            medioPago: 'TRANSFERENCIA',
+            fechaPago: '2026-12-10',
+            observacion: 'Transferencia inicial',
+            pedidoMontoPagado: 10000,
+            pedidoSaldoPendiente: 10000,
+            pedidoMedioPago: 'TRANSFERENCIA',
+            pedidoFechaSaldado: null,
+            createdAt: '2026-12-10T10:00:00Z',
+          },
+        ]);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ClientesView />);
+
+    await screen.findByText('Ana Gómez');
+    await user.click(screen.getByText('Ana Gómez'));
+
+    const detail = screen.getByLabelText('Detalle del cliente seleccionado');
+    const orderCell = await within(detail).findByText('#74');
+    await user.click(orderCell.closest('tr') as HTMLElement);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Pedido #74' });
+    expect(await within(dialog).findByText('Dragón Articulado 25cm')).toBeInTheDocument();
+    expect(within(dialog).getByText('Modelo: Dragón Articulado')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cant\.: 2/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Color dorado seda')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Seña —/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/pedidos/74', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/pedidos/74/pagos', expect.anything());
+
+    await user.click(within(dialog).getByText('Cerrar'));
+    expect(screen.queryByRole('dialog', { name: 'Pedido #74' })).not.toBeInTheDocument();
+  });
+
+  it('finds clients with accents when searching without diacritics', async () => {
+    const tiaClients: ClienteResumen[] = [
+      {
+        id: 20,
+        nombreCompleto: 'Tía Sandra',
+        apodo: 'Tía',
+        whatsapp: null,
+        instagram: null,
+        createdAt: '2026-12-10T10:00:00Z',
+      },
+      ...SAMPLE_CLIENTES,
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, tiaClients);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ClientesView />);
+
+    expect(await screen.findByText('Tía Sandra')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await user.type(screen.getByLabelText('Nombre o apodo'), 'tia');
+
+    await waitFor(() => {
+      expect(screen.getByText('Tía Sandra')).toBeInTheDocument();
+      expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
+    });
   });
 });

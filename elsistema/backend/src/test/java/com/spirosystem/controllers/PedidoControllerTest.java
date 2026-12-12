@@ -2,6 +2,8 @@ package com.spirosystem.controllers;
 
 import com.spirosystem.dto.ActualizarEstadoProductoRequest;
 import com.spirosystem.dto.EntregarPedidoRequest;
+import com.spirosystem.dto.PageResponse;
+import com.spirosystem.dto.PedidoContadoresResponse;
 import com.spirosystem.dto.PedidoProductoResponse;
 import com.spirosystem.dto.PedidoRequest;
 import com.spirosystem.dto.PedidoResponse;
@@ -244,5 +246,36 @@ class PedidoControllerTest {
 
         mockMvc.perform(delete("/api/v1/pedidos/999"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listarPaginadoAndContadoresReturnPageAndSummary() throws Exception {
+        PedidoResumenResponse item = new PedidoResumenResponse(
+                10L, 71, 1L, "Frida",
+                LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 24),
+                new BigDecimal("5000.00"), new BigDecimal("5000.00"),
+                new BigDecimal("10000.00"), new BigDecimal("5000.00"),
+                MedioPago.TRANSFERENCIA, EstadoPedido.PENDIENTE_IMPRESION, false, 1
+        );
+        when(pedidoService.listarPaginado(0, 10, null, null, "frida", "POR_IMPRIMIR", "con_saldo", MedioPago.TRANSFERENCIA))
+                .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1, true, true));
+        when(pedidoService.obtenerContadores())
+                .thenReturn(new PedidoContadoresResponse(10, 2, 3, 4, 1, 1));
+
+        mockMvc.perform(get("/api/v1/pedidos/paginado")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("q", "frida")
+                        .param("filtro", "POR_IMPRIMIR")
+                        .param("saldo", "con_saldo")
+                        .param("medioPago", "TRANSFERENCIA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].numeroPedido").value(71))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/api/v1/pedidos/contadores"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.todos").value(10))
+                .andExpect(jsonPath("$.saldoPendiente").value(4));
     }
 }

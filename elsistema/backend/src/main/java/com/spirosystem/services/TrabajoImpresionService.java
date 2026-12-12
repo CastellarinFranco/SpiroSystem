@@ -65,16 +65,37 @@ public class TrabajoImpresionService {
         validateItemAndOrderEditable(producto, pedido);
 
         EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : EstadoTrabajo.PENDIENTE;
-        TrabajoImpresion trabajo = TrabajoImpresion.builder()
-                .pedidoProducto(producto)
-                .estado(targetEstado)
-                .tipoFilamento(trimToNull(request.tipoFilamento()))
-                .cantidadFilamentoG(request.cantidadFilamentoG())
-                .horasImpresion(request.horasImpresion())
-                .resultadoBitacora(request.resultadoBitacora())
-                .notasTecnicas(trimToNull(request.notasTecnicas()))
-                .urlFotoResultado(trimToNull(request.urlFotoResultado()))
-                .build();
+        List<TrabajoImpresion> existingJobs = trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(producto.getId());
+        TrabajoImpresion reusablePending = (existingJobs != null ? existingJobs : List.<TrabajoImpresion>of()).stream()
+                .filter(this::isBlankPendingPlaceholder)
+                .findFirst()
+                .orElse(null);
+
+        TrabajoImpresion trabajo;
+        if (reusablePending != null) {
+            trabajo = reusablePending;
+            trabajo.setEstado(targetEstado);
+            applyTechnicalFields(
+                    trabajo,
+                    request.tipoFilamento(),
+                    request.cantidadFilamentoG(),
+                    request.horasImpresion(),
+                    request.resultadoBitacora(),
+                    request.notasTecnicas(),
+                    request.urlFotoResultado()
+            );
+        } else {
+            trabajo = TrabajoImpresion.builder()
+                    .pedidoProducto(producto)
+                    .estado(targetEstado)
+                    .tipoFilamento(trimToNull(request.tipoFilamento()))
+                    .cantidadFilamentoG(request.cantidadFilamentoG())
+                    .horasImpresion(request.horasImpresion())
+                    .resultadoBitacora(request.resultadoBitacora())
+                    .notasTecnicas(trimToNull(request.notasTecnicas()))
+                    .urlFotoResultado(trimToNull(request.urlFotoResultado()))
+                    .build();
+        }
 
         applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
         sincronizarProductoYPedido(producto, pedido, targetEstado);
@@ -89,27 +110,36 @@ public class TrabajoImpresionService {
         TrabajoImpresion trabajo = findActiveTrabajo(id);
         PedidoProducto producto = trabajo.getPedidoProducto();
         Pedido pedido = producto.getPedido();
-        validateItemAndOrderEditable(producto, pedido);
+        if (producto.getEstadoProducto() == EstadoProducto.CANCELADO || pedido.getEstado() == EstadoPedido.CANCELADO) {
+            throw new BadRequestException("No se puede operar un trabajo en un pedido o producto cancelado");
+        }
 
         EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : trabajo.getEstado();
-        if (request.tipoFilamento() != null) {
-            trabajo.setTipoFilamento(trimToNull(request.tipoFilamento()));
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            if (targetEstado != trabajo.getEstado()) {
+                throw new BadRequestException("No se puede cambiar el estado de un trabajo de un pedido ya entregado");
+            }
+            applyTechnicalFields(
+                    trabajo,
+                    request.tipoFilamento(),
+                    request.cantidadFilamentoG(),
+                    request.horasImpresion(),
+                    request.resultadoBitacora(),
+                    request.notasTecnicas(),
+                    request.urlFotoResultado()
+            );
+            return toResponse(trabajoImpresionRepository.save(trabajo));
         }
-        if (request.cantidadFilamentoG() != null) {
-            trabajo.setCantidadFilamentoG(request.cantidadFilamentoG());
-        }
-        if (request.horasImpresion() != null) {
-            trabajo.setHorasImpresion(request.horasImpresion());
-        }
-        if (request.resultadoBitacora() != null) {
-            trabajo.setResultadoBitacora(request.resultadoBitacora());
-        }
-        if (request.notasTecnicas() != null) {
-            trabajo.setNotasTecnicas(trimToNull(request.notasTecnicas()));
-        }
-        if (request.urlFotoResultado() != null) {
-            trabajo.setUrlFotoResultado(trimToNull(request.urlFotoResultado()));
-        }
+
+        applyTechnicalFields(
+                trabajo,
+                request.tipoFilamento(),
+                request.cantidadFilamentoG(),
+                request.horasImpresion(),
+                request.resultadoBitacora(),
+                request.notasTecnicas(),
+                request.urlFotoResultado()
+        );
 
         trabajo.setEstado(targetEstado);
         applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
@@ -159,6 +189,47 @@ public class TrabajoImpresionService {
             throw new BadRequestException(
                     "No se puede operar un trabajo en un pedido en estado " + pedido.getEstado()
             );
+        }
+    }
+
+    private boolean isBlankPendingPlaceholder(TrabajoImpresion t) {
+        return t.getEstado() == EstadoTrabajo.PENDIENTE
+                && t.getFechaInicio() == null
+                && t.getFechaFin() == null
+                && t.getTipoFilamento() == null
+                && t.getCantidadFilamentoG() == null
+                && t.getHorasImpresion() == null
+                && t.getResultadoBitacora() == null
+                && t.getNotasTecnicas() == null
+                && t.getUrlFotoResultado() == null;
+    }
+
+    private void applyTechnicalFields(
+            TrabajoImpresion trabajo,
+            String tipoFilamento,
+            BigDecimal cantidadFilamentoG,
+            BigDecimal horasImpresion,
+            ResultadoBitacora resultadoBitacora,
+            String notasTecnicas,
+            String urlFotoResultado
+    ) {
+        if (tipoFilamento != null) {
+            trabajo.setTipoFilamento(trimToNull(tipoFilamento));
+        }
+        if (cantidadFilamentoG != null) {
+            trabajo.setCantidadFilamentoG(cantidadFilamentoG);
+        }
+        if (horasImpresion != null) {
+            trabajo.setHorasImpresion(horasImpresion);
+        }
+        if (resultadoBitacora != null) {
+            trabajo.setResultadoBitacora(resultadoBitacora);
+        }
+        if (notasTecnicas != null) {
+            trabajo.setNotasTecnicas(trimToNull(notasTecnicas));
+        }
+        if (urlFotoResultado != null) {
+            trabajo.setUrlFotoResultado(trimToNull(urlFotoResultado));
         }
     }
 

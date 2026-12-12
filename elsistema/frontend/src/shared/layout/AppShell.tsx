@@ -13,59 +13,19 @@ export type ModuleId =
   | 'clientes'
   | 'modelos'
   | 'trabajos'
-  | 'reportes'
-  | 'migracion';
+  | 'reportes';
 
 interface ModuleConfig {
   id: ModuleId;
   label: string;
-  description: string;
-  nextChange: string;
 }
 
 const MODULES: readonly ModuleConfig[] = [
-  {
-    id: 'pedidos',
-    label: 'Pedidos',
-    description:
-      'Seguimiento de pedidos multi-producto, cálculo editable de entrega a +14 días, señas separadas del total y excepciones manuales.',
-    nextChange: 'Backend C-04/C-05 listo · UI en C-08',
-  },
-  {
-    id: 'clientes',
-    label: 'Clientes',
-    description:
-      'Registro liviano por nombre o apodo con WhatsApp e Instagram opcionales, sin DNI ni correo.',
-    nextChange: 'Backend C-02 listo · UI en C-07',
-  },
-  {
-    id: 'modelos',
-    label: 'Modelos',
-    description:
-      'Biblioteca de diseños 3D con enlaces a MakerWorld o Cults3D, carpeta de publicidad en Drive, ruta local y bitácora técnica.',
-    nextChange: 'Backend C-03 listo · UI en C-07',
-  },
-  {
-    id: 'trabajos',
-    label: 'Trabajos',
-    description:
-      'Cola de impresión por producto en estados Pendiente de impresión, Imprimiendo e Impreso con notas técnicas opcionales.',
-    nextChange: 'C-06 / C-08',
-  },
-  {
-    id: 'reportes',
-    label: 'Reportes',
-    description:
-      'Consultas de clientes frecuentes, modelos más vendidos, trabajos pendientes y saldos adeudados.',
-    nextChange: 'C-09',
-  },
-  {
-    id: 'migracion',
-    label: 'Migración',
-    description:
-      'Importación idempotente con vista previa de los ~70 pedidos históricos desde Google Sheets en CSV.',
-    nextChange: 'C-10',
-  },
+  { id: 'pedidos', label: 'Pedidos' },
+  { id: 'clientes', label: 'Clientes' },
+  { id: 'modelos', label: 'Modelos' },
+  { id: 'trabajos', label: 'Trabajos' },
+  { id: 'reportes', label: 'Reportes' },
 ];
 
 type ConnectionState = 'checking' | 'up' | 'down';
@@ -137,9 +97,6 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
     };
   }, [healthRetryDelayMs, retryNonce]);
 
-  const currentModule =
-    MODULES.find((module) => module.id === activeModule) ?? MODULES[0];
-
   const statusText =
     connectionState === 'up'
       ? 'API conectada'
@@ -158,17 +115,22 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
     <div className="spiro-shell">
       <header className="spiro-topbar">
         <div className="spiro-topbar-inner">
-          <div className="spiro-brand">
+          <button
+            type="button"
+            className="spiro-brand spiro-brand-btn"
+            aria-label="SPIRO 3D — Ir a Pedidos"
+            onClick={() => setActiveModule('pedidos')}
+          >
             <img
               className="spiro-brand-logo"
               src="/assets/logo-wordmark-dark.jpg"
               alt="Logo de Spiro"
             />
             <div>
-              <strong className="spiro-brand-title">SpiroSystem</strong>
-              <span className="spiro-brand-subtitle">Taller de Impresión 3D</span>
+              <strong className="spiro-brand-title">SPIRO 3D</strong>
+              <span className="spiro-brand-subtitle">Emprendimiento de impresiones 3D</span>
             </div>
-          </div>
+          </button>
 
           <div className="spiro-api-status" role="status" aria-live="polite">
             <span className={`spiro-api-dot ${dotModifier}`} aria-hidden="true" />
@@ -215,38 +177,8 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
           <ModelosView />
         ) : activeModule === 'trabajos' ? (
           <TrabajosView />
-        ) : activeModule === 'reportes' ? (
-          <ReportesView />
         ) : (
-          <section className="spiro-panel" role="tabpanel" aria-label={currentModule.label}>
-            <div className="spiro-panel-header">
-              <div>
-                <h1 className="spiro-panel-title">{currentModule.label}</h1>
-                <p className="spiro-panel-desc">{currentModule.description}</p>
-              </div>
-              <div className="spiro-badge-row">
-                <span className="spiro-badge spiro-badge--warn">Solicitado</span>
-                <span className="spiro-badge spiro-badge--info">Pendiente de impresión</span>
-              </div>
-            </div>
-
-            <div className="spiro-module-grid">
-              <article className="spiro-module-card">
-                <h2>Base técnica lista</h2>
-                <p>
-                  Backend Spring Boot, esquema Flyway de 6 tablas con baja lógica y tokens visuales
-                  oficiales de Spiro inicializados en este repositorio.
-                </p>
-              </article>
-              <article className="spiro-module-card">
-                <h2>Próxima implementación</h2>
-                <p>
-                  Las pantallas y endpoints operativos de {currentModule.label} se habilitan en{' '}
-                  <strong>{currentModule.nextChange}</strong> según el roadmap.
-                </p>
-              </article>
-            </div>
-          </section>
+          <ReportesView />
         )}
       </main>
     </div>

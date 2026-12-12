@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { type PageResponse } from '../../shared/api/client';
 import { ConfirmDeleteModal } from '../../shared/components/ConfirmDeleteModal';
 import { CloseIcon, EditIcon, FilterIcon, PlusIcon, SearchIcon } from '../../shared/components/Icons';
+import { PaginationBar } from '../../shared/components/PaginationBar';
+import { DetailSkeleton, TableSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { useToast } from '../../shared/hooks/useToast';
 import {
@@ -12,9 +15,10 @@ import {
   ClienteFormModal,
   type ClienteFormInitialValues,
 } from './ClienteFormModal';
+import { ClientePedidoDetalleModal } from './ClientePedidoDetalleModal';
 import {
   eliminarCliente,
-  listarClientes,
+  listarClientesPaginados,
   listarPedidosPorCliente,
   obtenerCliente,
 } from './clientesApi';
@@ -34,7 +38,19 @@ interface ModalState {
   initialValues?: Partial<ClienteFormInitialValues>;
 }
 
+const PAGE_SIZE = 10;
+
 export function ClientesView() {
+  const [page, setPage] = useState(0);
+  const [pageData, setPageData] = useState<PageResponse<ClienteResumen>>({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+    first: true,
+    last: true,
+  });
   const [clientes, setClientes] = useState<ClienteResumen[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,6 +70,8 @@ export function ClientesView() {
   const [pedidos, setPedidos] = useState<PedidoResumenCliente[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [selectedPedidoResumen, setSelectedPedidoResumen] =
+    useState<PedidoResumenCliente | null>(null);
 
   // Modals & Toast
   const [formModal, setFormModal] = useState<ModalState>({ open: false, mode: 'create' });
@@ -68,9 +86,25 @@ export function ClientesView() {
     setLoading(true);
     setLoadError(null);
 
-    listarClientes(undefined, controller.signal)
-      .then((list) => {
-        setClientes(list);
+    listarClientesPaginados(
+      {
+        page,
+        size: PAGE_SIZE,
+        nombre: filtroNombre,
+        whatsapp: filtroWa,
+        instagram: filtroIg,
+        canal: filtroCanal,
+        orden,
+      },
+      controller.signal,
+    )
+      .then((res) => {
+        if (res.content.length === 0 && page > 0 && res.totalElements > 0) {
+          setPage((curr) => Math.max(0, curr - 1));
+          return;
+        }
+        setPageData(res);
+        setClientes(res.content);
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
@@ -87,9 +121,10 @@ export function ClientesView() {
     return () => {
       controller.abort();
     };
-  }, [reloadNonce]);
+  }, [page, filtroNombre, filtroWa, filtroIg, filtroCanal, orden, reloadNonce]);
 
   useEffect(() => {
+    setSelectedPedidoResumen(null);
     if (selectedId === null) {
       return;
     }
@@ -131,47 +166,10 @@ export function ClientesView() {
     return count;
   }, [filtroCanal, filtroIg, filtroNombre, filtroWa]);
 
-  const filteredClientes = useMemo(() => {
-    const qNombre = filtroNombre.trim().toLowerCase();
-    const qWa = filtroWa.trim().toLowerCase();
-    const qIg = filtroIg.trim().toLowerCase();
-
-    const matches = clientes.filter((c) => {
-      if (qNombre) {
-        const haystack = `${c.nombreCompleto ?? ''} ${c.apodo ?? ''}`.toLowerCase();
-        if (!haystack.includes(qNombre)) {
-          return false;
-        }
-      }
-      if (qWa && !(c.whatsapp ?? '').toLowerCase().includes(qWa)) {
-        return false;
-      }
-      if (qIg && !(c.instagram ?? '').toLowerCase().includes(qIg)) {
-        return false;
-      }
-      const hasWa = Boolean(c.whatsapp && c.whatsapp.trim().length > 0);
-      const hasIg = Boolean(c.instagram && c.instagram.trim().length > 0);
-      if (filtroCanal === 'whatsapp' && !hasWa) return false;
-      if (filtroCanal === 'instagram' && !hasIg) return false;
-      if (filtroCanal === 'ambos' && !(hasWa && hasIg)) return false;
-      if (filtroCanal === 'sin_contacto' && (hasWa || hasIg)) return false;
-      return true;
-    });
-
-    const sorted = [...matches];
-    sorted.sort((a, b) => {
-      if (orden === 'az') {
-        return getClienteDisplayName(a).localeCompare(getClienteDisplayName(b), 'es');
-      }
-      if (orden === 'za') {
-        return getClienteDisplayName(b).localeCompare(getClienteDisplayName(a), 'es');
-      }
-      return b.createdAt.localeCompare(a.createdAt);
-    });
-    return sorted;
-  }, [clientes, filtroCanal, filtroIg, filtroNombre, filtroWa, orden]);
+  const filteredClientes = clientes;
 
   const clearFilters = () => {
+    setPage(0);
     setFiltroNombre('');
     setFiltroWa('');
     setFiltroIg('');
@@ -227,6 +225,7 @@ export function ClientesView() {
     setDetail(saved);
     setSelectedId(saved.id);
     setFormModal({ open: false, mode: 'create' });
+    setReloadNonce((n) => n + 1);
     showToast(formModal.mode === 'edit' ? 'Cambios guardados en el cliente.' : 'Cliente agregado correctamente.');
   };
 
@@ -238,11 +237,11 @@ export function ClientesView() {
     setDeleteError(null);
     try {
       await eliminarCliente(deleteTarget.id);
-      setClientes((prev) => prev.filter((c) => c.id !== deleteTarget.id));
       if (selectedId === deleteTarget.id) {
         setSelectedId(null);
       }
       setDeleteTarget(null);
+      setReloadNonce((n) => n + 1);
       showToast('Cliente eliminado.');
     } catch (error: unknown) {
       setDeleteError(extractHumanErrorMessage(error, 'No se pudo eliminar el cliente.'));
@@ -314,7 +313,10 @@ export function ClientesView() {
                   type="search"
                   placeholder="Ej: Ana, Anita..."
                   value={filtroNombre}
-                  onChange={(e) => setFiltroNombre(e.target.value)}
+                  onChange={(e) => {
+                    setPage(0);
+                    setFiltroNombre(e.target.value);
+                  }}
                 />
               </div>
             </div>
@@ -327,7 +329,10 @@ export function ClientesView() {
                 type="search"
                 placeholder="Ej: 351 444..."
                 value={filtroWa}
-                onChange={(e) => setFiltroWa(e.target.value)}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroWa(e.target.value);
+                }}
               />
             </div>
 
@@ -339,7 +344,10 @@ export function ClientesView() {
                 type="search"
                 placeholder="Ej: @anita.3d"
                 value={filtroIg}
-                onChange={(e) => setFiltroIg(e.target.value)}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroIg(e.target.value);
+                }}
               />
             </div>
 
@@ -349,7 +357,10 @@ export function ClientesView() {
                 id="f-cliente-canal"
                 className="spiro-select"
                 value={filtroCanal}
-                onChange={(e) => setFiltroCanal(e.target.value as CanalContactoFiltro)}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroCanal(e.target.value as CanalContactoFiltro);
+                }}
               >
                 <option value="">Todos</option>
                 <option value="whatsapp">Con WhatsApp</option>
@@ -368,7 +379,10 @@ export function ClientesView() {
                   id="f-cliente-orden"
                   className="spiro-select spiro-select--compact"
                   value={orden}
-                  onChange={(e) => setOrden(e.target.value as ClienteOrden)}
+                  onChange={(e) => {
+                    setPage(0);
+                    setOrden(e.target.value as ClienteOrden);
+                  }}
                 >
                   <option value="recientes">Más recientes</option>
                   <option value="az">Nombre (A–Z)</option>
@@ -376,7 +390,7 @@ export function ClientesView() {
                 </select>
               </div>
               <span className="spiro-results-count">
-                {`Mostrando ${filteredClientes.length} de ${clientes.length} clientes`}
+                {`Mostrando ${filteredClientes.length} de ${pageData.totalElements} clientes`}
               </span>
             </div>
 
@@ -394,9 +408,7 @@ export function ClientesView() {
       <div className={`spiro-workspace-grid ${isSplit ? 'spiro-workspace-grid--split' : ''}`}>
         <div className="spiro-card">
           {loading ? (
-            <div className="spiro-clientes-loading" role="status">
-              Cargando clientes...
-            </div>
+            <TableSkeleton rows={6} columns={4} label="Cargando clientes..." />
           ) : loadError ? (
             <div className="spiro-clientes-error" role="alert">
               <span>{loadError}</span>
@@ -411,9 +423,9 @@ export function ClientesView() {
           ) : filteredClientes.length === 0 ? (
             <div className="spiro-empty-state">
               <SearchIcon size={28} />
-              <strong>{clientes.length === 0 ? 'Todavía no hay clientes' : 'No encontramos clientes'}</strong>
+              <strong>{activeFilterCount === 0 ? 'Todavía no hay clientes' : 'No encontramos clientes'}</strong>
               <span>
-                {clientes.length === 0
+                {activeFilterCount === 0
                   ? 'Agregá el primer cliente para empezar a registrar pedidos.'
                   : 'Probá ajustando los filtros de búsqueda.'}
               </span>
@@ -428,6 +440,7 @@ export function ClientesView() {
               )}
             </div>
           ) : (
+            <>
             <div className="spiro-table-wrap">
               <table className="spiro-table">
                 <thead>
@@ -506,6 +519,16 @@ export function ClientesView() {
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              page={page}
+              size={PAGE_SIZE}
+              totalElements={pageData.totalElements}
+              totalPages={pageData.totalPages}
+              loading={loading}
+              itemLabel="clientes"
+              onPageChange={setPage}
+            />
+            </>
           )}
         </div>
 
@@ -559,9 +582,7 @@ export function ClientesView() {
 
             <div className="spiro-card-body">
               {detailLoading ? (
-                <p className="spiro-secondary-meta" role="status">
-                  Cargando detalle del cliente...
-                </p>
+                <DetailSkeleton kpiCount={2} rows={3} label="Cargando detalle del cliente..." />
               ) : detailError ? (
                 <div className="spiro-alert" role="alert">
                   {detailError}
@@ -589,7 +610,16 @@ export function ClientesView() {
                     </p>
                   )}
 
-                  <h3 className="spiro-section-subtitle">Historial de pedidos</h3>
+                  <div className="spiro-historial-header">
+                    <h3 className="spiro-section-subtitle" style={{ margin: 0 }}>
+                      Historial de pedidos
+                    </h3>
+                    {pedidos.length > 0 && (
+                      <span className="spiro-secondary-meta" style={{ marginTop: 0 }}>
+                        Tocá un pedido para ver productos y pagos
+                      </span>
+                    )}
+                  </div>
                   {pedidos.length === 0 ? (
                     <p className="spiro-secondary-meta">
                       Este cliente todavía no tiene pedidos registrados.
@@ -603,21 +633,42 @@ export function ClientesView() {
                             <th>Entrega est.</th>
                             <th>Estado</th>
                             <th className="num">Total</th>
+                            <th className="actions-col" />
                           </tr>
                         </thead>
                         <tbody>
-                          {pedidos.map((pedido) => (
-                            <tr key={pedido.id}>
-                              <td className="num">
-                                <strong>#{pedido.numeroPedido ?? pedido.id}</strong>
-                              </td>
-                              <td className="num">{formatDateShort(pedido.fechaEstimada)}</td>
-                              <td>
-                                <StatusBadge status={pedido.estado} />
-                              </td>
-                              <td className="num">{formatMoney(pedido.montoTotal)}</td>
-                            </tr>
-                          ))}
+                          {pedidos.map((pedido) => {
+                            const displayNum = pedido.numeroPedido ?? pedido.id;
+                            return (
+                              <tr
+                                key={pedido.id}
+                                className="spiro-cliente-pedido-row"
+                                onClick={() => setSelectedPedidoResumen(pedido)}
+                              >
+                                <td className="num">
+                                  <strong>#{displayNum}</strong>
+                                </td>
+                                <td className="num">{formatDateShort(pedido.fechaEstimada)}</td>
+                                <td>
+                                  <StatusBadge status={pedido.estado} />
+                                </td>
+                                <td className="num">{formatMoney(pedido.montoTotal)}</td>
+                                <td className="actions-col">
+                                  <button
+                                    type="button"
+                                    className="spiro-btn spiro-btn--neutral spiro-btn--sm"
+                                    aria-label={`Ver detalle del pedido #${displayNum}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedPedidoResumen(pedido);
+                                    }}
+                                  >
+                                    Ver
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -648,6 +699,12 @@ export function ClientesView() {
           setDeleteError(null);
         }}
         onConfirm={() => void handleConfirmDelete()}
+      />
+
+      <ClientePedidoDetalleModal
+        open={selectedPedidoResumen !== null}
+        pedidoResumen={selectedPedidoResumen}
+        onClose={() => setSelectedPedidoResumen(null)}
       />
 
       {toastMessage && (

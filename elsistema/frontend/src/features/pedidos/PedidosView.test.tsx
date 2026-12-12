@@ -2,7 +2,83 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PagoPedido, PedidoDetalle, PedidoResumen } from './types';
+import { normalizeSearchText } from '../../shared/utils/formatters';
 import { PedidosView } from './PedidosView';
+
+function respondPedidosListOrCounters(
+  url: string,
+  details: Record<number, PedidoDetalle>,
+): Response | null {
+  if (url === '/api/v1/pedidos/contadores') {
+    const all = Object.values(details);
+    return new Response(
+      JSON.stringify({
+        todos: all.length,
+        enConsulta: all.filter((d) => d.estado === 'SOLICITADO').length,
+        porImprimir: all.filter((d) => d.estado === 'PENDIENTE_IMPRESION').length,
+        saldoPendiente: all.filter(
+          (d) => d.estado !== 'CANCELADO' && (d.montoTotal === null || d.montoPagado < d.montoTotal),
+        ).length,
+        entregasSemana: 0,
+        atrasados: 0,
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  if (url.startsWith('/api/v1/pedidos/paginado')) {
+    const parsed = new URL(url, 'http://localhost');
+    const page = Number(parsed.searchParams.get('page') ?? '0');
+    const size = Number(parsed.searchParams.get('size') ?? '10');
+    const filtro = parsed.searchParams.get('filtro') ?? '';
+    const estado = parsed.searchParams.get('estado') ?? '';
+    const q = normalizeSearchText(parsed.searchParams.get('q'));
+    const saldo = parsed.searchParams.get('saldo') ?? '';
+    const medioPago = parsed.searchParams.get('medioPago') ?? '';
+
+    const all = Object.values(details).sort((a, b) => b.numeroPedido - a.numeroPedido);
+    const filtered = all.filter((d) => {
+      if (estado && d.estado !== estado) return false;
+      if (filtro === 'EN_CONSULTA' && d.estado !== 'SOLICITADO') return false;
+      if (filtro === 'POR_IMPRIMIR' && d.estado !== 'PENDIENTE_IMPRESION') return false;
+      if (
+        filtro === 'SALDO_PENDIENTE' &&
+        (d.estado === 'CANCELADO' || (d.montoTotal !== null && d.montoPagado >= d.montoTotal))
+      ) {
+        return false;
+      }
+      if (saldo === 'con_saldo' && d.montoTotal !== null && d.montoPagado >= d.montoTotal) return false;
+      if (saldo === 'saldado' && (d.montoTotal === null || d.montoPagado < d.montoTotal)) return false;
+      if (medioPago && d.medioPago !== medioPago) return false;
+      if (
+        q &&
+        !normalizeSearchText(
+          `${d.numeroPedido} ${d.clienteDisplay} ${d.productos.map((p) => p.descripcionProducto).join(' ')}`,
+        ).includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    const start = page * size;
+    const content = filtered.slice(start, start + size).map(makeResumen);
+    const totalElements = filtered.length;
+    const totalPages = totalElements === 0 ? 0 : Math.ceil(totalElements / size);
+    return new Response(
+      JSON.stringify({
+        content,
+        page,
+        size,
+        totalElements,
+        totalPages,
+        first: page === 0,
+        last: page + 1 >= totalPages,
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  return null;
+}
 
 function makeResumen(detail: PedidoDetalle): PedidoResumen {
   return {
@@ -200,18 +276,9 @@ describe('PedidosView', () => {
     const { details, pagosByPedido } = createPedidosFixture();
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url === '/api/v1/pedidos') {
-        return new Response(JSON.stringify(Object.values(details).map(makeResumen)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (url === '/api/v1/pedidos?filtro=SALDO_PENDIENTE') {
-        const filtered = [details[74], details[75]].map(makeResumen);
-        return new Response(JSON.stringify(filtered), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      const pagedOrCounts = respondPedidosListOrCounters(url, details);
+      if (pagedOrCounts) {
+        return pagedOrCounts;
       }
       if (url === '/api/v1/pedidos/74') {
         return new Response(JSON.stringify(details[74]), {
@@ -245,7 +312,7 @@ describe('PedidosView', () => {
     await user.click(screen.getByRole('button', { name: /Con saldo pendiente/i }));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        '/api/v1/pedidos?filtro=SALDO_PENDIENTE',
+        '/api/v1/pedidos/paginado?page=0&size=10&filtro=SALDO_PENDIENTE',
         expect.objectContaining({ method: 'GET' }),
       );
     });
@@ -260,6 +327,7 @@ describe('PedidosView', () => {
     });
     expect(screen.getByRole('heading', { name: 'Pedido #74' })).toBeInTheDocument();
     expect(screen.getByText('Dragón Articulado 25cm')).toBeInTheDocument();
+    expect(screen.getByText(/Seña ·/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cerrar detalle' }));
     expect(workspace).not.toHaveClass('spiro-workspace-grid--split');
@@ -272,11 +340,11 @@ describe('PedidosView', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/pedidos' && method === 'GET') {
-        return new Response(JSON.stringify(Object.values(details).map(makeResumen)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) {
+          return pagedOrCounts;
+        }
       }
       if (url === '/api/v1/clientes' && method === 'GET') {
         return new Response(
@@ -457,11 +525,11 @@ describe('PedidosView', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/pedidos' && method === 'GET') {
-        return new Response(JSON.stringify(Object.values(details).map(makeResumen)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) {
+          return pagedOrCounts;
+        }
       }
       if (url === '/api/v1/pedidos/73' && method === 'GET') {
         return new Response(JSON.stringify(details[73]), {
@@ -571,11 +639,11 @@ describe('PedidosView', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/pedidos' && method === 'GET') {
-        return new Response(JSON.stringify(Object.values(details).map(makeResumen)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) {
+          return pagedOrCounts;
+        }
       }
       if (url === '/api/v1/pedidos/75' && method === 'GET') {
         return new Response(JSON.stringify(details[75]), {
@@ -713,11 +781,11 @@ describe('PedidosView', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (url === '/api/v1/pedidos' && method === 'GET') {
-        return new Response(JSON.stringify(Object.values(details).map(makeResumen)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) {
+          return pagedOrCounts;
+        }
       }
       if (url === '/api/v1/clientes' && method === 'GET') {
         return new Response(
@@ -870,7 +938,7 @@ describe('PedidosView', () => {
 
     // Close detail, update product status on #74
     await user.click(screen.getByRole('button', { name: 'Cerrar detalle' }));
-    const anaRow = screen.getAllByText('Ana Gómez')[0].closest('tr') as HTMLElement;
+    const anaRow = screen.getByText('#74').closest('tr') as HTMLElement;
     await user.click(within(anaRow).getByRole('button', { name: 'Ver' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Pedido #74' })).toBeInTheDocument();
@@ -910,5 +978,136 @@ describe('PedidosView', () => {
         expect.objectContaining({ method: 'PATCH' }),
       );
     });
+  });
+
+  it('allows quick Abonó total directly on ENTREGADO orders with pending balance and paginates by 10', async () => {
+    const details: Record<number, PedidoDetalle> = {};
+    for (let i = 1; i <= 12; i++) {
+      const num = 60 + i;
+      const isTarget = num === 72;
+      details[num] = {
+        id: num,
+        numeroPedido: num,
+        clienteId: 1,
+        clienteDisplay: isTarget ? 'Cinthia' : `Cliente ${i}`,
+        fechaSolicitado: `2026-09-${String(10 + i).padStart(2, '0')}`,
+        fechaSenado: null,
+        fechaEstimada: '2026-09-26',
+        fechaSaldado: isTarget ? null : '2026-09-26',
+        fechaEntregado: '2026-09-26',
+        montoSena: 0,
+        montoPagado: isTarget ? 0 : 10000,
+        montoTotal: isTarget ? 11000 : 10000,
+        saldoPendiente: isTarget ? 11000 : 0,
+        medioPago: isTarget ? null : 'EFECTIVO',
+        estado: 'ENTREGADO',
+        excepcionSena: true,
+        excepcionPlazo: false,
+        excepcionEntrega: isTarget,
+        notasExcepcion: isTarget ? 'Confirmada manualmente.' : null,
+        notas: null,
+        productos: [
+          {
+            id: num * 10,
+            modeloId: null,
+            modeloNombre: null,
+            descripcionProducto: isTarget ? 'decoraciones' : `Item ${i}`,
+            cantidad: 1,
+            precioUnitario: isTarget ? 11000 : 10000,
+            subtotal: isTarget ? 11000 : 10000,
+            rutaArchivoAjustado: null,
+            estadoProducto: 'REALIZADO',
+          },
+        ],
+        createdAt: '2026-09-12T10:00:00Z',
+        updatedAt: '2026-09-12T10:00:00Z',
+      };
+    }
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) {
+          return pagedOrCounts;
+        }
+      }
+      if (url === '/api/v1/pedidos/72' && method === 'GET') {
+        return new Response(JSON.stringify(details[72]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/pedidos/72/pagos' && method === 'GET') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/pedidos/72/pagos' && method === 'POST') {
+        details[72] = {
+          ...details[72],
+          montoPagado: 11000,
+          saldoPendiente: 0,
+          medioPago: 'EFECTIVO',
+          fechaSaldado: '2026-12-12',
+        };
+        return new Response(
+          JSON.stringify({
+            id: 501,
+            pedidoId: 72,
+            tipo: 'TOTAL',
+            monto: 11000,
+            medioPago: 'EFECTIVO',
+            fechaPago: '2026-12-12',
+            observacion: null,
+            pedidoMontoPagado: 11000,
+            pedidoSaldoPendiente: 0,
+            pedidoMedioPago: 'EFECTIVO',
+            pedidoFechaSaldado: '2026-12-12',
+            createdAt: '2026-12-12T10:00:00Z',
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+
+    expect(await screen.findByText('Mostrando 1–10 de 12 pedidos')).toBeInTheDocument();
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
+
+    const cinthiaRow = screen.getByText('Cinthia').closest('tr') as HTMLElement;
+    await user.click(within(cinthiaRow).getByRole('button', { name: 'Abonó total' }));
+
+    const modal = await screen.findByRole('dialog', { name: /Cambiar estado — Pedido #72/i });
+    expect(within(modal).getByText(/Confirmás que el cliente abonó el saldo restante/i)).toBeInTheDocument();
+    await user.selectOptions(within(modal).getByLabelText(/Medio de pago/i), 'EFECTIVO');
+    await user.click(within(modal).getByRole('button', { name: 'Confirmar pago total' }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/pedidos/72/pagos',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('"monto":11000'),
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      const updatedRow = screen.getByText('Cinthia').closest('tr') as HTMLElement;
+      expect(within(updatedRow).queryByRole('button', { name: 'Abonó total' })).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Mostrando 11–12 de 12 pedidos')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/pedidos/paginado?page=1&size=10',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

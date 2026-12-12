@@ -24,6 +24,8 @@ public interface TrabajoImpresionRepository extends JpaRepository<TrabajoImpresi
               AND (:estado IS NULL OR t.estado = :estado)
               AND (:pedidoId IS NULL OR p.id = :pedidoId)
               AND (:modeloId IS NULL OR m.id = :modeloId)
+              AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+              AND pp.estadoProducto <> com.spirosystem.enums.EstadoProducto.CANCELADO
             ORDER BY p.fechaEstimada ASC NULLS LAST, t.createdAt ASC, t.id ASC
             """)
     List<TrabajoImpresion> findActivosConFiltros(
@@ -68,4 +70,8 @@ public interface TrabajoImpresionRepository extends JpaRepository<TrabajoImpresi
             EstadoTrabajo estado,
             Long id
     );
+
+    List<TrabajoImpresion> findAllByPedidoProductoIdAndActivoTrue(Long pedidoProductoId);
+
+    List<TrabajoImpresion> findAllByPedidoProductoPedidoIdAndActivoTrue(Long pedidoId);
 }

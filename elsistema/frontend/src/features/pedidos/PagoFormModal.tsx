@@ -39,9 +39,18 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
     setError(null);
     setSubmitting(false);
     setPendingException(null);
-    setTipo(pedido.estado === 'SOLICITADO' ? 'SENA' : 'PARCIAL');
+    const hasPendingBalance = pedido.saldoPendiente !== null && pedido.saldoPendiente > 0;
+    if (pedido.estado === 'SOLICITADO') {
+      setTipo('SENA');
+      setMontoRaw('');
+    } else if (pedido.estado === 'ENTREGADO' && hasPendingBalance) {
+      setTipo(pedido.montoPagado === 0 ? 'TOTAL' : 'SALDO');
+      setMontoRaw(String(pedido.saldoPendiente));
+    } else {
+      setTipo('PARCIAL');
+      setMontoRaw('');
+    }
     setMedioPago('TRANSFERENCIA');
-    setMontoRaw('');
     setObservacion('');
   }, [open, pedido]);
 

@@ -3,16 +3,24 @@ package com.spirosystem.services;
 import com.spirosystem.dto.ClienteRequest;
 import com.spirosystem.dto.ClienteResponse;
 import com.spirosystem.dto.ClienteResumenResponse;
+import com.spirosystem.dto.PageResponse;
 import com.spirosystem.entities.Cliente;
+import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.ConflictException;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ClienteRepository;
+import com.spirosystem.utils.SearchNormalizer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Reglas comerciales y baja logica para el directorio liviano de clientes (RN-CL-01..04).
@@ -22,13 +30,50 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class ClienteService {
 
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Set<String> ALLOWED_CANALES = Set.of("whatsapp", "instagram", "ambos", "sin_contacto");
+
     private final ClienteRepository clienteRepository;
 
     public List<ClienteResumenResponse> listar(String q) {
-        String filtro = trimToNull(q);
+        String filtro = SearchNormalizer.normalizeForSearchOrNull(q);
         return clienteRepository.buscarActivos(filtro).stream()
                 .map(this::toResumenResponse)
                 .toList();
+    }
+
+    public PageResponse<ClienteResumenResponse> listarPaginado(
+            int page,
+            int size,
+            String nombre,
+            String whatsapp,
+            String instagram,
+            String canal,
+            String orden
+    ) {
+        if (page < 0) {
+            throw new BadRequestException("El numero de pagina no puede ser negativo");
+        }
+        if (size <= 0 || size > MAX_PAGE_SIZE) {
+            throw new BadRequestException("El tamano de pagina debe estar entre 1 y " + MAX_PAGE_SIZE);
+        }
+        String canalNorm = normalizeFilterLower(canal);
+        if (!canalNorm.isEmpty() && !ALLOWED_CANALES.contains(canalNorm)) {
+            throw new BadRequestException("Canal de contacto no soportado: " + canal);
+        }
+
+        String nombreNorm = SearchNormalizer.normalizeForSearch(nombre);
+        String waNorm = SearchNormalizer.normalizeForSearch(whatsapp);
+        String igNorm = SearchNormalizer.normalizeForSearch(instagram);
+        String ordenNorm = normalizeFilterLower(orden);
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Cliente> result = switch (ordenNorm) {
+            case "az" -> clienteRepository.buscarActivosPaginadosAz(nombreNorm, waNorm, igNorm, canalNorm, pageable);
+            case "za" -> clienteRepository.buscarActivosPaginadosZa(nombreNorm, waNorm, igNorm, canalNorm, pageable);
+            default -> clienteRepository.buscarActivosPaginadosRecientes(nombreNorm, waNorm, igNorm, canalNorm, pageable);
+        };
+        return PageResponse.from(result.map(this::toResumenResponse));
     }
 
     public ClienteResponse obtenerPorId(Long id) {
@@ -117,6 +162,11 @@ public class ClienteService {
                 trimToNull(request.instagram()),
                 trimToNull(request.notas())
         );
+    }
+
+    private String normalizeFilterLower(String value) {
+        String trimmed = trimToNull(value);
+        return trimmed != null ? trimmed.toLowerCase(Locale.ROOT) : "";
     }
 
     private String trimToNull(String value) {

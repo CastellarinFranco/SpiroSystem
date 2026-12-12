@@ -6,6 +6,7 @@ import type {
   PedidoDetalle,
   PedidoRequest,
   PedidoResumen,
+  TipoPago,
 } from './types';
 
 export function todayIso(): string {
@@ -42,6 +43,21 @@ export function formatMedioPagoLabel(medio: MedioPago | string | null | undefine
       return 'Mixto';
     default:
       return 'Sin pagos';
+  }
+}
+
+export function formatTipoPagoLabel(tipo: TipoPago | string): string {
+  switch (tipo) {
+    case 'SENA':
+      return 'Seña';
+    case 'PARCIAL':
+      return 'Pago parcial';
+    case 'SALDO':
+      return 'Saldo';
+    case 'TOTAL':
+      return 'Pago total';
+    default:
+      return tipo;
   }
 }
 

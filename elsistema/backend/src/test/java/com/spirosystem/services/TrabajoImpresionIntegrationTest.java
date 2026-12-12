@@ -93,6 +93,9 @@ class TrabajoImpresionIntegrationTest {
         Long prodDragonId = pedido.productos().get(0).id();
         Long prodExtraId = pedido.productos().get(1).id();
 
+        // 0. Pedido creado en PENDIENTE_IMPRESION ya genera trabajos PENDIENTE sin duplicarlos al iniciar manualmente
+        assertThat(trabajoImpresionService.listar(EstadoTrabajo.PENDIENTE, pedido.id(), null)).hasSize(2);
+
         // 1. Iniciar trabajo y reportar problema volviendo a PENDIENTE (sin FALLIDO)
         TrabajoImpresionResponse trabajo1 = trabajoImpresionService.crear(new TrabajoImpresionRequest(
                 prodDragonId,
@@ -142,6 +145,18 @@ class TrabajoImpresionIntegrationTest {
         ));
         assertThat(trabajo2.estadoPedido()).isEqualTo(EstadoPedido.REALIZADO);
         assertThat(pedidoService.obtenerPorId(pedido.id()).estado()).isEqualTo(EstadoPedido.REALIZADO);
+        assertThat(trabajoImpresionService.listar(null, pedido.id(), null)).hasSize(2);
+
+        // 2b. Cancelar un pedido en produccion da de baja sus trabajos de la cola operativa
+        PedidoResponse aCancelar = pedidoService.crear(new PedidoRequest(
+                null, cliente.getId(), baseDate, baseDate, null, new BigDecimal("5000.00"),
+                null, null, MedioPago.EFECTIVO, EstadoPedido.PENDIENTE_IMPRESION,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Item cancelable", 1, new BigDecimal("10000.00"), null, null))
+        ));
+        assertThat(trabajoImpresionService.listar(null, aCancelar.id(), null)).hasSize(1);
+        pedidoService.cancelar(aCancelar.id());
+        assertThat(trabajoImpresionService.listar(null, aCancelar.id(), null)).isEmpty();
 
         // 3. Bitacora consolidada del modelo
         List<BitacoraModeloEntryResponse> bitacora = trabajoImpresionService

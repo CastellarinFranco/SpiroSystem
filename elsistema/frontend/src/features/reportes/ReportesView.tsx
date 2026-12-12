@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DetailSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import {
   extractHumanErrorMessage,
@@ -50,10 +51,10 @@ function formatClienteContacto(c: ClienteFrecuente): string {
 }
 
 export function ReportesView() {
-  const initialDates = presetDates('30d');
+  const initialDates = presetDates('year');
 
   const [activeTab, setActiveTab] = useState<ReporteTabId>('clientes');
-  const [activePreset, setActivePreset] = useState<DatePresetId>('30d');
+  const [activePreset, setActivePreset] = useState<DatePresetId>('year');
   const [fechaDesde, setFechaDesde] = useState(initialDates.desde);
   const [fechaHasta, setFechaHasta] = useState(initialDates.hasta);
 
@@ -343,8 +344,8 @@ export function ReportesView() {
           </div>
         </section>
       ) : loading ? (
-        <section className="spiro-card">
-          <div className="spiro-reportes-state-msg">Cargando reportes...</div>
+        <section className="spiro-card" style={{ padding: 'var(--space-5)' }}>
+          <DetailSkeleton kpiCount={4} rows={4} label="Cargando reportes..." />
         </section>
       ) : (
         <>
@@ -574,7 +575,7 @@ export function ReportesView() {
                         <th className="num">Entrega est.</th>
                         <th className="num">Total</th>
                         <th className="num">Pagado</th>
-                        <th className="num">Saldo</th>
+                        <th className="num">Saldo adeudado</th>
                         <th>Observación</th>
                       </tr>
                     </thead>

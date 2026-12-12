@@ -8,7 +8,7 @@ describe('AppShell', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders official brand header, six modules, and connected API badge', async () => {
+  it('renders official brand header, five modules, and connected API badge', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/health')) {
@@ -16,6 +16,33 @@ describe('AppShell', () => {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
+      }
+      if (url.startsWith('/api/v1/pedidos/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 0,
+            enConsulta: 0,
+            porImprimir: 0,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
       }
       if (url.includes('/pedidos')) {
         return new Response(JSON.stringify([]), {
@@ -29,22 +56,51 @@ describe('AppShell', () => {
     render(<AppShell />);
 
     expect(screen.getByAltText('Logo de Spiro')).toBeInTheDocument();
-    expect(screen.getByText('SpiroSystem')).toBeInTheDocument();
+    expect(screen.getByText('SPIRO 3D')).toBeInTheDocument();
+    expect(screen.getByText('Emprendimiento de impresiones 3D')).toBeInTheDocument();
 
-    for (const label of ['Pedidos', 'Clientes', 'Modelos', 'Trabajos', 'Reportes', 'Migración']) {
+    for (const label of ['Pedidos', 'Clientes', 'Modelos', 'Trabajos', 'Reportes']) {
       expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
     }
+    expect(screen.queryByRole('tab', { name: 'Migración' })).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('API conectada')).toBeInTheDocument();
     });
   });
 
-  it('shows offline badge when health check fails and renders Pedidos, Clientes, Modelos, Trabajos, and placeholders on tab switch', async () => {
+  it('shows offline badge when health check fails and renders Pedidos, Clientes, Modelos, Trabajos, and Reportes on tab switch', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/health')) {
         throw new Error('Network error');
+      }
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 0,
+            enConsulta: 0,
+            porImprimir: 0,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/paginado') || url.includes('/clientes/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
       }
       if (
         url.includes('/pedidos') ||
@@ -88,16 +144,43 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('tab', { name: 'Reportes' }));
     expect(screen.getByRole('heading', { name: 'Reportes' })).toBeInTheDocument();
     expect(screen.getByText('Facturación del período')).toBeInTheDocument();
+    expect(screen.queryByText(/Base técnica lista/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Migración' }));
-    expect(screen.getByRole('heading', { name: 'Migración' })).toBeInTheDocument();
-    expect(screen.getByText(/Base técnica lista/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /SPIRO 3D — Ir a Pedidos/i }));
+    expect(screen.getByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
   });
 
   it('shows checking state initially, retries once automatically, and supports manual retry on DOWN', async () => {
     let healthAttempt = 0;
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
+      if (url.startsWith('/api/v1/pedidos/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 0,
+            enConsulta: 0,
+            porImprimir: 0,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       if (url.includes('/pedidos')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -132,6 +215,33 @@ describe('AppShell', () => {
     let secondAttempt = 0;
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
+      if (url.startsWith('/api/v1/pedidos/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 0,
+            enConsulta: 0,
+            porImprimir: 0,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       if (url.includes('/pedidos')) {
         return new Response(JSON.stringify([]), {
           status: 200,

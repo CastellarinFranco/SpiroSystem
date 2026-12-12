@@ -7,11 +7,11 @@ Provides the initial React, TypeScript, and Vite application shell styled with S
 ## Requirements
 
 ### Requirement: Official Spiro brand shell and navigation
-The frontend SHALL render a responsive `AppShell` displaying Spiro's official header (`#4C182E` background, `#F0BB31` accent bar, official logo asset) and navigation items for `Pedidos`, `Clientes`, `Modelos`, `Trabajos`, `Reportes`, and `Migración`.
+The frontend SHALL render a responsive `AppShell` displaying Spiro's official header (`#4C182E` background, `#F0BB31` accent bar, official logo asset) and navigation items for `Pedidos`, `Clientes`, `Modelos`, `Trabajos`, and `Reportes`.
 
 #### Scenario: Operator navigates between workspace sections
 - **WHEN** the application loads on desktop or mobile viewports
-- **THEN** all six operational module tabs are accessible without horizontal overflow and switching tabs updates the active workspace panel
+- **THEN** all five operational module tabs are accessible without horizontal overflow and switching tabs updates the active workspace panel
 
 ### Requirement: Design token compliance without emojis
 The frontend SHALL import the approved palette and typography rules from `design-system/tokens.css`, avoid `any` types in strict TypeScript, and contain zero emoji characters in UI markup.

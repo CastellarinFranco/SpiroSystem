@@ -3,6 +3,7 @@ package com.spirosystem.controllers;
 import com.spirosystem.dto.ClienteRequest;
 import com.spirosystem.dto.ClienteResponse;
 import com.spirosystem.dto.ClienteResumenResponse;
+import com.spirosystem.dto.PageResponse;
 import com.spirosystem.services.ClienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,21 @@ public class ClienteController {
     @GetMapping
     public ResponseEntity<List<ClienteResumenResponse>> listar(@RequestParam(required = false) String q) {
         return ResponseEntity.ok(clienteService.listar(q));
+    }
+
+    @GetMapping("/paginado")
+    public ResponseEntity<PageResponse<ClienteResumenResponse>> listarPaginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String nombre,
+            @RequestParam(required = false) String whatsapp,
+            @RequestParam(required = false) String instagram,
+            @RequestParam(required = false) String canal,
+            @RequestParam(defaultValue = "recientes") String orden
+    ) {
+        return ResponseEntity.ok(
+                clienteService.listarPaginado(page, size, nombre, whatsapp, instagram, canal, orden)
+        );
     }
 
     @GetMapping("/{id}")

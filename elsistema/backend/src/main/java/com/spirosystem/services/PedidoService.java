@@ -2,6 +2,8 @@ package com.spirosystem.services;
 
 import com.spirosystem.dto.ActualizarEstadoProductoRequest;
 import com.spirosystem.dto.EntregarPedidoRequest;
+import com.spirosystem.dto.PageResponse;
+import com.spirosystem.dto.PedidoContadoresResponse;
 import com.spirosystem.dto.PedidoProductoRequest;
 import com.spirosystem.dto.PedidoProductoResponse;
 import com.spirosystem.dto.PedidoRequest;
@@ -12,8 +14,10 @@ import com.spirosystem.entities.Modelo;
 import com.spirosystem.entities.PagoPedido;
 import com.spirosystem.entities.Pedido;
 import com.spirosystem.entities.PedidoProducto;
+import com.spirosystem.entities.TrabajoImpresion;
 import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
+import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.MedioPago;
 import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
@@ -25,11 +29,16 @@ import com.spirosystem.repository.ModeloRepository;
 import com.spirosystem.repository.PagoPedidoRepository;
 import com.spirosystem.repository.PedidoProductoRepository;
 import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.repository.TrabajoImpresionRepository;
+import com.spirosystem.utils.SearchNormalizer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
@@ -52,12 +61,18 @@ public class PedidoService {
     private static final long DEFAULT_ESTIMATED_DAYS = 14L;
     private static final long MIN_DELIVERY_DAYS = 7L;
     private static final long MAX_DELIVERY_DAYS = 30L;
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Set<String> ALLOWED_QUICK_FILTERS = Set.of(
+            "EN_CONSULTA", "POR_IMPRIMIR", "SALDO_PENDIENTE", "ENTREGAS_SEMANA", "ATRASADOS"
+    );
+    private static final Set<String> ALLOWED_SALDO_FILTERS = Set.of("con_saldo", "saldado");
 
     private final PedidoRepository pedidoRepository;
     private final PedidoProductoRepository pedidoProductoRepository;
     private final PagoPedidoRepository pagoPedidoRepository;
     private final ClienteRepository clienteRepository;
     private final ModeloRepository modeloRepository;
+    private final TrabajoImpresionRepository trabajoImpresionRepository;
 
     public List<PedidoResumenResponse> listar(EstadoPedido estado, Long clienteId, String q, String filtro) {
         String normalizedQuery = trimToNull(q);
@@ -71,6 +86,85 @@ public class PedidoService {
                 .filter(p -> matchesQuickFilter(p, normalizedFiltro, hoy))
                 .map(this::toResumenResponse)
                 .toList();
+    }
+
+    public PageResponse<PedidoResumenResponse> listarPaginado(
+            int page,
+            int size,
+            EstadoPedido estado,
+            Long clienteId,
+            String q,
+            String filtro,
+            String saldo,
+            MedioPago medioPago
+    ) {
+        if (page < 0) {
+            throw new BadRequestException("El numero de pagina no puede ser negativo");
+        }
+        if (size <= 0 || size > MAX_PAGE_SIZE) {
+            throw new BadRequestException("El tamano de pagina debe estar entre 1 y " + MAX_PAGE_SIZE);
+        }
+
+        String normalizedFiltro = trimToNull(filtro);
+        String filtroUpper = normalizedFiltro != null ? normalizedFiltro.toUpperCase(Locale.ROOT) : "";
+        if (!filtroUpper.isEmpty() && !ALLOWED_QUICK_FILTERS.contains(filtroUpper)) {
+            throw new BadRequestException("Filtro rapido no soportado: " + filtro);
+        }
+
+        String normalizedSaldo = trimToNull(saldo);
+        String saldoLower = normalizedSaldo != null ? normalizedSaldo.toLowerCase(Locale.ROOT) : "";
+        if (!saldoLower.isEmpty() && !ALLOWED_SALDO_FILTERS.contains(saldoLower)) {
+            throw new BadRequestException("Filtro de saldo no soportado: " + saldo);
+        }
+
+        String qLower = SearchNormalizer.normalizeForSearch(q);
+        LocalDate hoy = LocalDate.now();
+
+        Page<Long> idPage = pedidoRepository.findIdsActivosPaginados(
+                estado,
+                clienteId,
+                medioPago,
+                saldoLower,
+                filtroUpper,
+                qLower,
+                hoy,
+                hoy.plusDays(7),
+                PageRequest.of(page, size)
+        );
+        if (idPage.isEmpty()) {
+            return new PageResponse<>(
+                    List.of(),
+                    idPage.getNumber(),
+                    idPage.getSize(),
+                    idPage.getTotalElements(),
+                    idPage.getTotalPages(),
+                    idPage.isFirst(),
+                    idPage.isLast()
+            );
+        }
+
+        Map<Long, Pedido> byId = pedidoRepository.findAllByIdsWithClienteAndProductos(idPage.getContent()).stream()
+                .collect(Collectors.toMap(Pedido::getId, Function.identity()));
+        List<PedidoResumenResponse> content = idPage.getContent().stream()
+                .map(byId::get)
+                .filter(p -> p != null)
+                .map(this::toResumenResponse)
+                .toList();
+
+        return new PageResponse<>(
+                content,
+                idPage.getNumber(),
+                idPage.getSize(),
+                idPage.getTotalElements(),
+                idPage.getTotalPages(),
+                idPage.isFirst(),
+                idPage.isLast()
+        );
+    }
+
+    public PedidoContadoresResponse obtenerContadores() {
+        LocalDate hoy = LocalDate.now();
+        return pedidoRepository.obtenerContadoresActivos(hoy, hoy.plusDays(7));
     }
 
     public PedidoResponse obtenerPorId(Long id) {
@@ -92,6 +186,7 @@ public class PedidoService {
         if (initialPaymentPlan != null) {
             persistirPagosIniciales(saved, initialPaymentPlan);
         }
+        syncTrabajosForPedido(saved);
         return toDetailResponse(saved);
     }
 
@@ -112,7 +207,9 @@ public class PedidoService {
         pedido.setCliente(cliente);
 
         applyRequestToPedido(pedido, request, false);
-        return toDetailResponse(pedidoRepository.save(pedido));
+        Pedido saved = pedidoRepository.save(pedido);
+        syncTrabajosForPedido(saved);
+        return toDetailResponse(saved);
     }
 
     @Transactional
@@ -132,7 +229,9 @@ public class PedidoService {
         producto.setEstadoProducto(request.estadoProducto());
         maybePromoteOrderToRealizado(pedido);
 
-        return toDetailResponse(pedidoRepository.save(pedido));
+        Pedido saved = pedidoRepository.save(pedido);
+        syncTrabajosForPedido(saved);
+        return toDetailResponse(saved);
     }
 
     @Transactional
@@ -155,15 +254,22 @@ public class PedidoService {
         if (request != null && trimToNull(request.notasExcepcion()) != null) {
             pedido.setNotasExcepcion(trimToNull(request.notasExcepcion()));
         }
+        for (PedidoProducto producto : pedido.getProductos()) {
+            if (producto.isActivo() && producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
+                producto.setEstadoProducto(EstadoProducto.REALIZADO);
+            }
+        }
 
-        return toDetailResponse(pedidoRepository.save(pedido));
+        Pedido saved = pedidoRepository.save(pedido);
+        syncTrabajosForPedido(saved);
+        return toDetailResponse(saved);
     }
 
     @Transactional
     public PedidoResponse cancelar(Long id) {
         Pedido pedido = findActivePedido(id);
-        if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
-            throw new BadRequestException("No se puede cancelar un pedido ya entregado");
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO || pedido.getEstado() == EstadoPedido.REALIZADO) {
+            throw new BadRequestException("No se puede cancelar un pedido en estado " + pedido.getEstado());
         }
 
         pedido.setEstado(EstadoPedido.CANCELADO);
@@ -172,7 +278,9 @@ public class PedidoService {
                 producto.setEstadoProducto(EstadoProducto.CANCELADO);
             }
         }
-        return toDetailResponse(pedidoRepository.save(pedido));
+        Pedido saved = pedidoRepository.save(pedido);
+        syncTrabajosForPedido(saved);
+        return toDetailResponse(saved);
     }
 
     @Transactional
@@ -186,9 +294,15 @@ public class PedidoService {
                 producto.markDeleted();
             }
         }
+        List<TrabajoImpresion> trabajosActivos = trabajoImpresionRepository
+                .findAllByPedidoProductoPedidoIdAndActivoTrue(id);
+        if (trabajosActivos != null && !trabajosActivos.isEmpty()) {
+            trabajosActivos.forEach(TrabajoImpresion::markDeleted);
+            trabajoImpresionRepository.saveAll(trabajosActivos);
+        }
         List<PagoPedido> pagosActivos = pagoPedidoRepository
                 .findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(id);
-        if (!pagosActivos.isEmpty()) {
+        if (pagosActivos != null && !pagosActivos.isEmpty()) {
             pagosActivos.forEach(PagoPedido::markDeleted);
             pagoPedidoRepository.saveAll(pagosActivos);
         }
@@ -523,21 +637,118 @@ public class PedidoService {
         }
     }
 
+    private void syncTrabajosForPedido(Pedido pedido) {
+        for (PedidoProducto producto : pedido.getProductos()) {
+            List<TrabajoImpresion> encontrados = producto.getId() != null
+                    ? trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(producto.getId())
+                    : List.of();
+            List<TrabajoImpresion> activos = encontrados != null ? encontrados : List.of();
+
+            if (!producto.isActivo()
+                    || producto.getEstadoProducto() == EstadoProducto.CANCELADO
+                    || pedido.getEstado() == EstadoPedido.CANCELADO) {
+                if (!activos.isEmpty()) {
+                    activos.forEach(TrabajoImpresion::markDeleted);
+                    trabajoImpresionRepository.saveAll(activos);
+                }
+                continue;
+            }
+
+            switch (producto.getEstadoProducto()) {
+                case PENDIENTE_IMPRESION -> syncItemTrabajosAsPendiente(producto, activos);
+                case IMPRIMIENDO -> syncItemTrabajosAsImprimiendo(producto, activos);
+                case REALIZADO -> syncItemTrabajosAsImpreso(activos);
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void syncItemTrabajosAsPendiente(PedidoProducto producto, List<TrabajoImpresion> activos) {
+        if (activos.isEmpty()) {
+            trabajoImpresionRepository.save(TrabajoImpresion.builder()
+                    .pedidoProducto(producto)
+                    .estado(EstadoTrabajo.PENDIENTE)
+                    .build());
+            return;
+        }
+        boolean changed = false;
+        for (TrabajoImpresion t : activos) {
+            if (t.getEstado() != EstadoTrabajo.PENDIENTE) {
+                t.setEstado(EstadoTrabajo.PENDIENTE);
+                t.setFechaFin(null);
+                changed = true;
+            }
+        }
+        if (changed) {
+            trabajoImpresionRepository.saveAll(activos);
+        }
+    }
+
+    private void syncItemTrabajosAsImprimiendo(PedidoProducto producto, List<TrabajoImpresion> activos) {
+        Instant now = Instant.now();
+        if (activos.isEmpty()) {
+            trabajoImpresionRepository.save(TrabajoImpresion.builder()
+                    .pedidoProducto(producto)
+                    .estado(EstadoTrabajo.IMPRIMIENDO)
+                    .fechaInicio(now)
+                    .build());
+            return;
+        }
+        boolean changed = false;
+        for (TrabajoImpresion t : activos) {
+            if (t.getEstado() != EstadoTrabajo.IMPRIMIENDO) {
+                t.setEstado(EstadoTrabajo.IMPRIMIENDO);
+                if (t.getFechaInicio() == null) {
+                    t.setFechaInicio(now);
+                }
+                t.setFechaFin(null);
+                changed = true;
+            }
+        }
+        if (changed) {
+            trabajoImpresionRepository.saveAll(activos);
+        }
+    }
+
+    private void syncItemTrabajosAsImpreso(List<TrabajoImpresion> activos) {
+        if (activos.isEmpty()) {
+            return;
+        }
+        Instant now = Instant.now();
+        boolean changed = false;
+        for (TrabajoImpresion t : activos) {
+            if (t.getEstado() != EstadoTrabajo.IMPRESO) {
+                t.setEstado(EstadoTrabajo.IMPRESO);
+                if (t.getFechaInicio() == null) {
+                    t.setFechaInicio(now);
+                }
+                if (t.getFechaFin() == null) {
+                    t.setFechaFin(now);
+                }
+                changed = true;
+            }
+        }
+        if (changed) {
+            trabajoImpresionRepository.saveAll(activos);
+        }
+    }
+
     private boolean matchesSearch(Pedido p, String q) {
-        if (q == null) {
+        String normalized = SearchNormalizer.normalizeForSearch(q);
+        if (normalized.isEmpty()) {
             return true;
         }
-        String lower = q.toLowerCase(Locale.ROOT);
-        if (String.valueOf(p.getNumeroPedido()).contains(lower)) {
+        if (String.valueOf(p.getNumeroPedido()).contains(normalized)) {
             return true;
         }
         Cliente c = p.getCliente();
-        if (containsIgnoreCase(c.getNombreCompleto(), lower) || containsIgnoreCase(c.getApodo(), lower)) {
+        if (containsNormalized(c.getNombreCompleto(), normalized) || containsNormalized(c.getApodo(), normalized)) {
             return true;
         }
         return p.getProductos().stream()
                 .filter(PedidoProducto::isActivo)
-                .anyMatch(prod -> containsIgnoreCase(prod.getDescripcionProducto(), lower));
+                .anyMatch(prod -> containsNormalized(prod.getDescripcionProducto(), normalized));
     }
 
     private boolean matchesQuickFilter(Pedido p, String filtro, LocalDate hoy) {
@@ -688,8 +899,8 @@ public class PedidoService {
         return value != null ? value : BigDecimal.ZERO;
     }
 
-    private boolean containsIgnoreCase(String text, String lowerTerm) {
-        return text != null && text.toLowerCase(Locale.ROOT).contains(lowerTerm);
+    private boolean containsNormalized(String text, String normalizedTerm) {
+        return text != null && SearchNormalizer.normalizeForSearch(text).contains(normalizedTerm);
     }
 
     private String trimToNull(String value) {

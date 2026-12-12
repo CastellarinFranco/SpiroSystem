@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { type PageResponse } from '../../shared/api/client';
 import { ConfirmDeleteModal } from '../../shared/components/ConfirmDeleteModal';
 import { CloseIcon, EditIcon, FilterIcon, PlusIcon, SearchIcon } from '../../shared/components/Icons';
+import { PaginationBar } from '../../shared/components/PaginationBar';
+import { DetailSkeleton, TableSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { useToast } from '../../shared/hooks/useToast';
 import {
@@ -8,13 +11,13 @@ import {
   formatDateShort,
   formatMoney,
 } from '../../shared/utils/formatters';
-import { CambiarEstadoPedidoModal } from './CambiarEstadoPedidoModal';
+import { CambiarEstadoPedidoModal, type PedidoTransitionAction } from './CambiarEstadoPedidoModal';
 import { EntregarPedidoModal } from './EntregarPedidoModal';
 import { PagoFormModal } from './PagoFormModal';
 import {
   formatMedioPagoLabel,
+  formatTipoPagoLabel,
   isPedidoAtrasado,
-  matchesQuickFilterClient,
 } from './pedidoHelpers';
 import { PedidoFormView } from './PedidoFormView';
 import {
@@ -22,18 +25,23 @@ import {
   anularPago,
   eliminarPedido,
   listarPagos,
-  listarPedidos,
+  listarPedidosPaginados,
+  obtenerContadoresPedidos,
   obtenerPedido,
 } from './pedidosApi';
 import type {
   EstadoPedido,
   EstadoProducto,
   FiltroRapidoPedido,
+  MedioPago,
   PagoPedido,
+  PedidoContadores,
   PedidoDetalle,
   PedidoResumen,
 } from './types';
 import './PedidosView.css';
+
+const PAGE_SIZE = 10;
 
 const QUICK_FILTER_DEFS: ReadonlyArray<{ key: FiltroRapidoPedido; label: string }> = [
   { key: 'ALL', label: 'Todos' },
@@ -46,9 +54,38 @@ const QUICK_FILTER_DEFS: ReadonlyArray<{ key: FiltroRapidoPedido; label: string 
 
 type SaldoFiltro = '' | 'con_saldo' | 'saldado';
 
+function canQuickSettleDelivered(p: {
+  estado: EstadoPedido;
+  montoTotal: number | null;
+  saldoPendiente: number | null;
+}): boolean {
+  return (
+    p.estado === 'ENTREGADO' &&
+    p.montoTotal !== null &&
+    p.saldoPendiente !== null &&
+    p.saldoPendiente > 0
+  );
+}
+
 export function PedidosView() {
-  const [pedidos, setPedidos] = useState<PedidoResumen[]>([]);
-  const [allPedidosForCounts, setAllPedidosForCounts] = useState<PedidoResumen[]>([]);
+  const [page, setPage] = useState(0);
+  const [pageData, setPageData] = useState<PageResponse<PedidoResumen>>({
+    content: [],
+    page: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+    first: true,
+    last: true,
+  });
+  const [contadores, setContadores] = useState<PedidoContadores>({
+    todos: 0,
+    enConsulta: 0,
+    porImprimir: 0,
+    saldoPendiente: 0,
+    entregasSemana: 0,
+    atrasados: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -58,7 +95,7 @@ export function PedidosView() {
   const [filtroQ, setFiltroQ] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<EstadoPedido | ''>('');
   const [filtroSaldo, setFiltroSaldo] = useState<SaldoFiltro>('');
-  const [filtroMedio, setFiltroMedio] = useState('');
+  const [filtroMedio, setFiltroMedio] = useState<MedioPago | ''>('');
   const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
 
   // Selection & Detail
@@ -78,6 +115,8 @@ export function PedidosView() {
 
   // Modals
   const [cambiarEstadoTarget, setCambiarEstadoTarget] = useState<PedidoDetalle | null>(null);
+  const [cambiarEstadoInitialAction, setCambiarEstadoInitialAction] =
+    useState<PedidoTransitionAction | null>(null);
   const [entregarTarget, setEntregarTarget] = useState<PedidoDetalle | null>(null);
   const [pagoTarget, setPagoTarget] = useState<PedidoDetalle | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PedidoDetalle | null>(null);
@@ -87,25 +126,33 @@ export function PedidosView() {
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
   const { toastMessage, showToast } = useToast();
 
-  // Keep full list counts when viewing ALL without backend filters
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
 
-    listarPedidos(
-      {
-        ...(quickFilter !== 'ALL' ? { filtro: quickFilter } : {}),
-        ...(filtroEstado ? { estado: filtroEstado } : {}),
-        ...(filtroQ.trim() ? { q: filtroQ.trim() } : {}),
-      },
-      controller.signal,
-    )
-      .then((list) => {
-        setPedidos(list);
-        if (quickFilter === 'ALL' && !filtroEstado && !filtroQ.trim()) {
-          setAllPedidosForCounts(list);
+    Promise.all([
+      listarPedidosPaginados(
+        {
+          page,
+          size: PAGE_SIZE,
+          ...(quickFilter !== 'ALL' ? { filtro: quickFilter } : {}),
+          ...(filtroEstado ? { estado: filtroEstado } : {}),
+          ...(filtroQ.trim() ? { q: filtroQ.trim() } : {}),
+          ...(filtroSaldo ? { saldo: filtroSaldo } : {}),
+          ...(filtroMedio ? { medioPago: filtroMedio } : {}),
+        },
+        controller.signal,
+      ),
+      obtenerContadoresPedidos(controller.signal),
+    ])
+      .then(([paged, counts]) => {
+        if (paged.content.length === 0 && page > 0 && paged.totalElements > 0) {
+          setPage((curr) => Math.max(0, curr - 1));
+          return;
         }
+        setPageData(paged);
+        setContadores(counts);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -122,7 +169,7 @@ export function PedidosView() {
     return () => {
       controller.abort();
     };
-  }, [quickFilter, filtroEstado, filtroQ, reloadNonce]);
+  }, [page, quickFilter, filtroEstado, filtroQ, filtroSaldo, filtroMedio, reloadNonce]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -161,46 +208,16 @@ export function PedidosView() {
     };
   }, [selectedId, detailNonce]);
 
-  const visiblePedidos = useMemo(() => {
-    return pedidos.filter((p) => {
-      if (
-        filtroSaldo === 'con_saldo' &&
-        !(p.montoTotal === null || p.montoPagado < p.montoTotal)
-      ) {
-        return false;
-      }
-      if (
-        filtroSaldo === 'saldado' &&
-        !(p.montoTotal !== null && p.montoPagado >= p.montoTotal)
-      ) {
-        return false;
-      }
-      if (filtroMedio && p.medioPago !== filtroMedio) {
-        return false;
-      }
-      return true;
-    });
-  }, [pedidos, filtroSaldo, filtroMedio]);
+  const visiblePedidos = pageData.content;
 
-  const quickCounts = useMemo(() => {
-    const base = allPedidosForCounts.length > 0 ? allPedidosForCounts : pedidos;
-    const map: Record<FiltroRapidoPedido, number> = {
-      ALL: base.length,
-      EN_CONSULTA: 0,
-      POR_IMPRIMIR: 0,
-      SALDO_PENDIENTE: 0,
-      ENTREGAS_SEMANA: 0,
-      ATRASADOS: 0,
-    };
-    for (const item of base) {
-      for (const def of QUICK_FILTER_DEFS) {
-        if (def.key !== 'ALL' && matchesQuickFilterClient(item, def.key)) {
-          map[def.key] += 1;
-        }
-      }
-    }
-    return map;
-  }, [allPedidosForCounts, pedidos]);
+  const quickCounts: Record<FiltroRapidoPedido, number> = {
+    ALL: contadores.todos,
+    EN_CONSULTA: contadores.enConsulta,
+    POR_IMPRIMIR: contadores.porImprimir,
+    SALDO_PENDIENTE: contadores.saldoPendiente,
+    ENTREGAS_SEMANA: contadores.entregasSemana,
+    ATRASADOS: contadores.atrasados,
+  };
 
   const activeFiltersCount =
     (filtroQ.trim() ? 1 : 0) +
@@ -339,7 +356,10 @@ export function PedidosView() {
               key={pill.key}
               type="button"
               className={`spiro-quick-pill ${active ? 'spiro-quick-pill--active' : ''}`}
-              onClick={() => setQuickFilter(pill.key)}
+              onClick={() => {
+                setPage(0);
+                setQuickFilter(pill.key);
+              }}
             >
               <span>{pill.label}</span>
               <span className="spiro-pill-count">{quickCounts[pill.key]}</span>
@@ -376,7 +396,10 @@ export function PedidosView() {
                   type="search"
                   placeholder="N°, cliente o producto..."
                   value={filtroQ}
-                  onChange={(e) => setFiltroQ(e.target.value)}
+                  onChange={(e) => {
+                    setPage(0);
+                    setFiltroQ(e.target.value);
+                  }}
                 />
               </div>
             </div>
@@ -387,7 +410,10 @@ export function PedidosView() {
                 id="f-p-estado"
                 className="spiro-select"
                 value={filtroEstado}
-                onChange={(e) => setFiltroEstado(e.target.value as EstadoPedido | '')}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroEstado(e.target.value as EstadoPedido | '');
+                }}
               >
                 <option value="">Todos</option>
                 <option value="SOLICITADO">Solicitado</option>
@@ -404,7 +430,10 @@ export function PedidosView() {
                 id="f-p-saldo"
                 className="spiro-select"
                 value={filtroSaldo}
-                onChange={(e) => setFiltroSaldo(e.target.value as SaldoFiltro)}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroSaldo(e.target.value as SaldoFiltro);
+                }}
               >
                 <option value="">Todos</option>
                 <option value="con_saldo">Con saldo pendiente</option>
@@ -418,7 +447,10 @@ export function PedidosView() {
                 id="f-p-medio"
                 className="spiro-select"
                 value={filtroMedio}
-                onChange={(e) => setFiltroMedio(e.target.value)}
+                onChange={(e) => {
+                  setPage(0);
+                  setFiltroMedio(e.target.value as MedioPago | '');
+                }}
               >
                 <option value="">Todos</option>
                 <option value="EFECTIVO">Efectivo</option>
@@ -430,12 +462,13 @@ export function PedidosView() {
 
           <div className="spiro-filters-footer">
             <span className="spiro-results-count">
-              Mostrando {visiblePedidos.length} de {pedidos.length} pedidos
+              Mostrando {visiblePedidos.length} de {pageData.totalElements} pedidos
             </span>
             <button
               type="button"
               className="spiro-btn spiro-btn--ghost spiro-btn--sm"
               onClick={() => {
+                setPage(0);
                 setQuickFilter('ALL');
                 setFiltroQ('');
                 setFiltroEstado('');
@@ -455,7 +488,7 @@ export function PedidosView() {
       >
         <div className="spiro-card">
           {loading ? (
-            <div className="spiro-pedidos-state-msg">Cargando pedidos...</div>
+            <TableSkeleton rows={6} columns={5} label="Cargando pedidos..." />
           ) : loadError ? (
             <div className="spiro-pedidos-state-msg">
               <p>{loadError}</p>
@@ -482,7 +515,7 @@ export function PedidosView() {
                     <th className="num">Entrega est.</th>
                     <th className="num spiro-hide-on-split">Seña</th>
                     <th className="num">Total</th>
-                    <th className="num spiro-hide-on-split">Saldo</th>
+                    <th className="num spiro-hide-on-split">Saldo adeudado</th>
                     <th>Estado</th>
                     <th className="spiro-entregado-cell spiro-hide-on-split">Entregado</th>
                     <th className="actions-col spiro-hide-on-split">Acciones</th>
@@ -569,15 +602,30 @@ export function PedidosView() {
                             >
                               Ver
                             </button>
+                            {canQuickSettleDelivered(p) && (
+                              <button
+                                type="button"
+                                className="spiro-btn spiro-btn--gold spiro-btn--sm"
+                                onClick={() =>
+                                  void openOrderForAction(p.id, (loaded) => {
+                                    setCambiarEstadoInitialAction('abono-total');
+                                    setCambiarEstadoTarget(loaded);
+                                  })
+                                }
+                              >
+                                Abonó total
+                              </button>
+                            )}
                             {!closed && (
                               <>
                                 <button
                                   type="button"
                                   className="spiro-btn spiro-btn--gold spiro-btn--sm"
                                   onClick={() =>
-                                    void openOrderForAction(p.id, (loaded) =>
-                                      setCambiarEstadoTarget(loaded),
-                                    )
+                                    void openOrderForAction(p.id, (loaded) => {
+                                      setCambiarEstadoInitialAction(null);
+                                      setCambiarEstadoTarget(loaded);
+                                    })
                                   }
                                 >
                                   Cambiar estado
@@ -607,6 +655,17 @@ export function PedidosView() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!loading && !loadError && (
+            <PaginationBar
+              page={page}
+              size={PAGE_SIZE}
+              totalElements={pageData.totalElements}
+              totalPages={pageData.totalPages}
+              loading={loading}
+              itemLabel="pedidos"
+              onPageChange={setPage}
+            />
           )}
         </div>
 
@@ -644,12 +703,28 @@ export function PedidosView() {
                   </label>
                 )}
 
+                {detail && canQuickSettleDelivered(detail) && (
+                  <button
+                    type="button"
+                    className="spiro-btn spiro-btn--gold spiro-btn--sm"
+                    onClick={() => {
+                      setCambiarEstadoInitialAction('abono-total');
+                      setCambiarEstadoTarget(detail);
+                    }}
+                  >
+                    Abonó total
+                  </button>
+                )}
+
                 {detail && !detailClosed && (
                   <>
                     <button
                       type="button"
                       className="spiro-btn spiro-btn--gold spiro-btn--sm"
-                      onClick={() => setCambiarEstadoTarget(detail)}
+                      onClick={() => {
+                        setCambiarEstadoInitialAction(null);
+                        setCambiarEstadoTarget(detail);
+                      }}
                     >
                       Cambiar estado
                     </button>
@@ -696,7 +771,7 @@ export function PedidosView() {
 
             <div className="spiro-card-body">
               {detailLoading ? (
-                <p className="spiro-secondary-meta">Cargando detalle...</p>
+                <DetailSkeleton kpiCount={4} rows={3} label="Cargando detalle del pedido..." />
               ) : detailError ? (
                 <div className="spiro-alert" role="alert">
                   {detailError}
@@ -717,7 +792,7 @@ export function PedidosView() {
                       <span className="spiro-kpi-value">{formatMoney(detail.montoPagado)}</span>
                     </div>
                     <div className="spiro-kpi-box">
-                      <span className="spiro-kpi-label">Saldo</span>
+                      <span className="spiro-kpi-label">Saldo adeudado</span>
                       <span className="spiro-kpi-value">
                         {detail.montoTotal === null
                           ? 'A cotizar'
@@ -805,7 +880,7 @@ export function PedidosView() {
                         <div className="spiro-detail-item-row">
                           <div>
                             <strong>
-                              {pg.tipo} · {formatMoney(pg.monto)}
+                              {formatTipoPagoLabel(pg.tipo)} · {formatMoney(pg.monto)}
                             </strong>
                             <span className="spiro-secondary-meta">
                               {formatMedioPagoLabel(pg.medioPago)} · {formatDateShort(pg.fechaPago)}
@@ -834,9 +909,14 @@ export function PedidosView() {
       <CambiarEstadoPedidoModal
         open={cambiarEstadoTarget !== null}
         pedido={cambiarEstadoTarget}
-        onClose={() => setCambiarEstadoTarget(null)}
+        initialAction={cambiarEstadoInitialAction}
+        onClose={() => {
+          setCambiarEstadoTarget(null);
+          setCambiarEstadoInitialAction(null);
+        }}
         onUpdated={(updated, msg) => {
           setCambiarEstadoTarget(null);
+          setCambiarEstadoInitialAction(null);
           refreshAll(updated.id);
           showToast(msg);
         }}

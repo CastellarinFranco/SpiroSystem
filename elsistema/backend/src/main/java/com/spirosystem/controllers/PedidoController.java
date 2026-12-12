@@ -2,10 +2,13 @@ package com.spirosystem.controllers;
 
 import com.spirosystem.dto.ActualizarEstadoProductoRequest;
 import com.spirosystem.dto.EntregarPedidoRequest;
+import com.spirosystem.dto.PageResponse;
+import com.spirosystem.dto.PedidoContadoresResponse;
 import com.spirosystem.dto.PedidoRequest;
 import com.spirosystem.dto.PedidoResponse;
 import com.spirosystem.dto.PedidoResumenResponse;
 import com.spirosystem.enums.EstadoPedido;
+import com.spirosystem.enums.MedioPago;
 import com.spirosystem.services.PedidoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +45,27 @@ public class PedidoController {
             @RequestParam(required = false) String filtro
     ) {
         return ResponseEntity.ok(pedidoService.listar(estado, clienteId, q, filtro));
+    }
+
+    @GetMapping("/paginado")
+    public ResponseEntity<PageResponse<PedidoResumenResponse>> listarPaginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) EstadoPedido estado,
+            @RequestParam(required = false) Long clienteId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String filtro,
+            @RequestParam(required = false) String saldo,
+            @RequestParam(required = false) MedioPago medioPago
+    ) {
+        return ResponseEntity.ok(
+                pedidoService.listarPaginado(page, size, estado, clienteId, q, filtro, saldo, medioPago)
+        );
+    }
+
+    @GetMapping("/contadores")
+    public ResponseEntity<PedidoContadoresResponse> obtenerContadores() {
+        return ResponseEntity.ok(pedidoService.obtenerContadores());
     }
 
     @GetMapping("/{id}")

@@ -5,6 +5,7 @@ import com.spirosystem.dto.ModeloResponse;
 import com.spirosystem.entities.Modelo;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ModeloRepository;
+import com.spirosystem.utils.SearchNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +23,10 @@ public class ModeloService {
     private final ModeloRepository modeloRepository;
 
     public List<ModeloResponse> listar(String q, String categoria) {
-        return modeloRepository.buscarActivos(trimToNull(q), trimToNull(categoria)).stream()
+        return modeloRepository.buscarActivos(
+                        SearchNormalizer.normalizeForSearchOrNull(q),
+                        SearchNormalizer.normalizeForSearchOrNull(categoria)
+                ).stream()
                 .map(this::toResponse)
                 .toList();
     }

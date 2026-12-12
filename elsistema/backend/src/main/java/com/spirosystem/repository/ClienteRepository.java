@@ -1,6 +1,8 @@
 package com.spirosystem.repository;
 
 import com.spirosystem.entities.Cliente;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,10 +20,14 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             WHERE c.activo = true
               AND (
                 :q IS NULL
-                OR LOWER(COALESCE(c.nombreCompleto, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                OR LOWER(COALESCE(c.apodo, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                OR LOWER(COALESCE(c.whatsapp, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                OR LOWER(COALESCE(c.instagram, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
               )
             ORDER BY LOWER(COALESCE(NULLIF(c.nombreCompleto, ''), c.apodo)) ASC, c.id ASC
             """)
@@ -53,6 +59,87 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
               AND estado <> 'CANCELADO'
             """, nativeQuery = true)
     ClientePedidosResumen obtenerResumenPedidos(@Param("clienteId") Long clienteId);
+
+    @Query("""
+            SELECT c FROM Cliente c
+            WHERE c.activo = true
+              AND (
+                :nombre = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+              )
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (
+                :canal = ''
+                OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')
+                OR (:canal = 'instagram' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'ambos' AND TRIM(COALESCE(c.whatsapp, '')) <> '' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'sin_contacto' AND TRIM(COALESCE(c.whatsapp, '')) = '' AND TRIM(COALESCE(c.instagram, '')) = '')
+              )
+            ORDER BY c.createdAt DESC, c.id DESC
+            """)
+    Page<Cliente> buscarActivosPaginadosRecientes(
+            @Param("nombre") String nombre,
+            @Param("wa") String whatsapp,
+            @Param("ig") String instagram,
+            @Param("canal") String canal,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT c FROM Cliente c
+            WHERE c.activo = true
+              AND (
+                :nombre = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+              )
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (
+                :canal = ''
+                OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')
+                OR (:canal = 'instagram' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'ambos' AND TRIM(COALESCE(c.whatsapp, '')) <> '' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'sin_contacto' AND TRIM(COALESCE(c.whatsapp, '')) = '' AND TRIM(COALESCE(c.instagram, '')) = '')
+              )
+            ORDER BY LOWER(COALESCE(NULLIF(c.nombreCompleto, ''), c.apodo)) ASC, c.id ASC
+            """)
+    Page<Cliente> buscarActivosPaginadosAz(
+            @Param("nombre") String nombre,
+            @Param("wa") String whatsapp,
+            @Param("ig") String instagram,
+            @Param("canal") String canal,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT c FROM Cliente c
+            WHERE c.activo = true
+              AND (
+                :nombre = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+              )
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (
+                :canal = ''
+                OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')
+                OR (:canal = 'instagram' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'ambos' AND TRIM(COALESCE(c.whatsapp, '')) <> '' AND TRIM(COALESCE(c.instagram, '')) <> '')
+                OR (:canal = 'sin_contacto' AND TRIM(COALESCE(c.whatsapp, '')) = '' AND TRIM(COALESCE(c.instagram, '')) = '')
+              )
+            ORDER BY LOWER(COALESCE(NULLIF(c.nombreCompleto, ''), c.apodo)) DESC, c.id DESC
+            """)
+    Page<Cliente> buscarActivosPaginadosZa(
+            @Param("nombre") String nombre,
+            @Param("wa") String whatsapp,
+            @Param("ig") String instagram,
+            @Param("canal") String canal,
+            Pageable pageable
+    );
 
     interface ClientePedidosResumen {
         Long getCantidadPedidos();

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ModeloFormModal } from '../../features/modelos/ModeloFormModal';
 import { listarModelos } from '../../features/modelos/modelosApi';
 import type { Modelo } from '../../features/modelos/types';
-import { extractHumanErrorMessage } from '../utils/formatters';
+import { extractHumanErrorMessage, normalizeSearchText } from '../utils/formatters';
 import { PlusIcon, SearchIcon } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { TableSkeleton } from './Skeleton';
 
 export interface ModeloPickerModalProps {
   open: boolean;
@@ -54,12 +55,12 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
   }, [open]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearchText(query);
     if (!q) {
       return modelos;
     }
     return modelos.filter((m) => {
-      const hay = [m.nombre, m.categoria].filter(Boolean).join(' ').toLowerCase();
+      const hay = normalizeSearchText([m.nombre, m.categoria].filter(Boolean).join(' '));
       return hay.includes(q);
     });
   }, [modelos, query]);
@@ -104,7 +105,7 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
           )}
 
           {loading ? (
-            <p className="spiro-secondary-meta">Cargando modelos...</p>
+            <TableSkeleton rows={4} columns={3} compact label="Cargando modelos..." />
           ) : filtered.length === 0 ? (
             <div className="spiro-empty-state">
               <strong>Sin modelos coincidentes</strong>

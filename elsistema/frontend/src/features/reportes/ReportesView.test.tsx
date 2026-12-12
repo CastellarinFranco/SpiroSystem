@@ -149,6 +149,7 @@ describe('ReportesView', () => {
       expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('button', { name: 'Este año' })).toHaveClass('spiro-btn--preset-active');
     expect(screen.getByTestId('kpi-facturacion')).toHaveTextContent('$ 126.000,00');
     expect(screen.getByTestId('kpi-saldos')).toHaveTextContent('$ 18.000,00');
     expect(screen.getByTestId('kpi-pendientes')).toHaveTextContent('2');

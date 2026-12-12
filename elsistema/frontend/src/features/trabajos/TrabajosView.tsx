@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CloseIcon, EditIcon, FilterIcon, SearchIcon } from '../../shared/components/Icons';
+import { ListSkeleton, TableSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { useToast } from '../../shared/hooks/useToast';
-import { extractHumanErrorMessage, formatDateShort } from '../../shared/utils/formatters';
+import { extractHumanErrorMessage, formatDateShort, normalizeSearchText } from '../../shared/utils/formatters';
 import { obtenerBitacoraModelo } from '../modelos/modelosApi';
 import type { BitacoraModeloEntry } from '../modelos/types';
 import { TrabajoTechModal } from './TrabajoTechModal';
@@ -10,18 +11,34 @@ import { actualizarTrabajo, listarTrabajos } from './trabajosApi';
 import type { EstadoTrabajo, TrabajoImpresion } from './types';
 import './TrabajosView.css';
 
-function compareByFechaEstimadaAsc(a: TrabajoImpresion, b: TrabajoImpresion): number {
+const ESTADO_TRABAJO_PRIORITY: Record<EstadoTrabajo, number> = {
+  IMPRIMIENDO: 0,
+  PENDIENTE: 1,
+  IMPRESO: 2,
+};
+
+function compareTrabajosByPriority(a: TrabajoImpresion, b: TrabajoImpresion): number {
+  const prioDiff = ESTADO_TRABAJO_PRIORITY[a.estado] - ESTADO_TRABAJO_PRIORITY[b.estado];
+  if (prioDiff !== 0) {
+    return prioDiff;
+  }
+  const isFinished = a.estado === 'IMPRESO';
   if (a.fechaEstimada && b.fechaEstimada) {
     const cmp = a.fechaEstimada.localeCompare(b.fechaEstimada);
     if (cmp !== 0) {
-      return cmp;
+      return isFinished ? -cmp : cmp;
     }
   } else if (a.fechaEstimada) {
     return -1;
   } else if (b.fechaEstimada) {
     return 1;
   }
-  return (a.numeroPedido ?? a.pedidoId) - (b.numeroPedido ?? b.pedidoId);
+  const numDiff = (a.numeroPedido ?? a.pedidoId) - (b.numeroPedido ?? b.pedidoId);
+  return isFinished ? -numDiff : numDiff;
+}
+
+function isPedidoCerrado(trabajo: TrabajoImpresion): boolean {
+  return trabajo.estadoPedido === 'ENTREGADO' || trabajo.estadoPedido === 'CANCELADO';
 }
 
 export function TrabajosView() {
@@ -78,28 +95,28 @@ export function TrabajosView() {
   }, [reloadNonce]);
 
   const sortedAndFiltered = useMemo(() => {
-    const q = filtroQ.trim().toLowerCase();
+    const q = normalizeSearchText(filtroQ);
     return [...trabajos]
       .filter((t) => {
         if (filtroEstado && t.estado !== filtroEstado) {
           return false;
         }
         if (q) {
-          const hay = [
-            t.numeroPedido !== null ? String(t.numeroPedido) : '',
-            t.clienteDisplay,
-            t.descripcionProducto,
-            t.modeloNombre ?? '',
-          ]
-            .join(' ')
-            .toLowerCase();
+          const hay = normalizeSearchText(
+            [
+              t.numeroPedido !== null ? String(t.numeroPedido) : '',
+              t.clienteDisplay,
+              t.descripcionProducto,
+              t.modeloNombre ?? '',
+            ].join(' '),
+          );
           if (!hay.includes(q)) {
             return false;
           }
         }
         return true;
       })
-      .sort(compareByFechaEstimadaAsc);
+      .sort(compareTrabajosByPriority);
   }, [trabajos, filtroQ, filtroEstado]);
 
   const selected = useMemo(
@@ -222,7 +239,7 @@ export function TrabajosView() {
 
             <div className="spiro-field">
               <span className="spiro-secondary-meta" style={{ margin: 0 }}>
-                Ordenado por fecha estimada de entrega
+                Ordenado por prioridad (en curso y pendientes primero)
               </span>
             </div>
           </div>
@@ -251,7 +268,7 @@ export function TrabajosView() {
       >
         <div className="spiro-card">
           {loading ? (
-            <div className="spiro-trabajos-state-msg">Cargando cola de trabajos...</div>
+            <TableSkeleton rows={6} columns={5} label="Cargando cola de trabajos..." />
           ) : loadError ? (
             <div className="spiro-trabajos-state-msg">
               <p>{loadError}</p>
@@ -309,7 +326,15 @@ export function TrabajosView() {
                           className="actions-col spiro-hide-on-split"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {t.estado === 'PENDIENTE' ? (
+                          {isPedidoCerrado(t) || t.estado === 'IMPRESO' ? (
+                            <button
+                              type="button"
+                              className="spiro-btn spiro-btn--neutral spiro-btn--sm"
+                              onClick={() => setSelectedId(t.id)}
+                            >
+                              Ver
+                            </button>
+                          ) : t.estado === 'PENDIENTE' ? (
                             <button
                               type="button"
                               className="spiro-btn spiro-btn--neutral spiro-btn--sm"
@@ -318,7 +343,7 @@ export function TrabajosView() {
                             >
                               Iniciar
                             </button>
-                          ) : t.estado === 'IMPRIMIENDO' ? (
+                          ) : (
                             <button
                               type="button"
                               className="spiro-btn spiro-btn--gold spiro-btn--sm"
@@ -326,14 +351,6 @@ export function TrabajosView() {
                               onClick={() => void handleStateChange(t.id, 'IMPRESO')}
                             >
                               Marcar impreso
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="spiro-btn spiro-btn--neutral spiro-btn--sm"
-                              onClick={() => setSelectedId(t.id)}
-                            >
-                              Ver
                             </button>
                           )}
                         </td>
@@ -390,11 +407,20 @@ export function TrabajosView() {
 
             {selected && (
               <div className="spiro-card-body">
+                {isPedidoCerrado(selected) && (
+                  <p className="spiro-secondary-meta" style={{ marginTop: 0, marginBottom: 'var(--space-3)' }}>
+                    Pedido concluido: los cambios de estado están bloqueados, pero podés editar el registro técnico.
+                  </p>
+                )}
                 <div className="spiro-trabajos-actions-bar">
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--neutral spiro-btn--sm"
-                    disabled={stateBusyId === selected.id || selected.estado === 'PENDIENTE'}
+                    disabled={
+                      isPedidoCerrado(selected) ||
+                      stateBusyId === selected.id ||
+                      selected.estado === 'PENDIENTE'
+                    }
                     onClick={() => void handleStateChange(selected.id, 'PENDIENTE')}
                   >
                     Volver a pendiente
@@ -402,7 +428,11 @@ export function TrabajosView() {
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--wine spiro-btn--sm"
-                    disabled={stateBusyId === selected.id || selected.estado === 'IMPRIMIENDO'}
+                    disabled={
+                      isPedidoCerrado(selected) ||
+                      stateBusyId === selected.id ||
+                      selected.estado === 'IMPRIMIENDO'
+                    }
                     onClick={() => void handleStateChange(selected.id, 'IMPRIMIENDO')}
                   >
                     Iniciar impresión
@@ -410,7 +440,11 @@ export function TrabajosView() {
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--gold spiro-btn--sm"
-                    disabled={stateBusyId === selected.id || selected.estado === 'IMPRESO'}
+                    disabled={
+                      isPedidoCerrado(selected) ||
+                      stateBusyId === selected.id ||
+                      selected.estado === 'IMPRESO'
+                    }
                     onClick={() => void handleStateChange(selected.id, 'IMPRESO')}
                   >
                     Marcar impreso
@@ -441,7 +475,7 @@ export function TrabajosView() {
                     Este ítem no tiene un modelo de biblioteca vinculado.
                   </p>
                 ) : bitacoraLoading ? (
-                  <p className="spiro-secondary-meta">Cargando bitácora...</p>
+                  <ListSkeleton rows={3} label="Cargando bitácora..." />
                 ) : bitacoraError ? (
                   <div className="spiro-alert" role="alert">
                     {bitacoraError}

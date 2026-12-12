@@ -10,6 +10,8 @@ import {
   entregarPedido,
   listarPagos,
   listarPedidos,
+  listarPedidosPaginados,
+  obtenerContadoresPedidos,
   obtenerPedido,
   registrarPago,
 } from './pedidosApi';
@@ -322,7 +324,7 @@ describe('pedidosApi', () => {
       requiresExceptionConfirmation: true,
     } satisfies Partial<ApiError>);
 
-    await expect(
+      await expect(
       crearPedido({
         clienteId: 1,
         numeroPedido: 74,
@@ -333,5 +335,58 @@ describe('pedidosApi', () => {
       status: 409,
       message: 'Número duplicado',
     } satisfies Partial<ApiError>);
+  });
+
+  it('fetches paginated orders and quick counters', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            content: [],
+            page: 1,
+            size: 10,
+            totalElements: 12,
+            totalPages: 2,
+            first: false,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            todos: 12,
+            enConsulta: 2,
+            porImprimir: 3,
+            saldoPendiente: 4,
+            entregasSemana: 1,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    const pageRes = await listarPedidosPaginados({
+      page: 1,
+      size: 10,
+      saldo: 'con_saldo',
+      medioPago: 'TRANSFERENCIA',
+    });
+    expect(pageRes.totalElements).toBe(12);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/pedidos/paginado?page=1&size=10&saldo=con_saldo&medioPago=TRANSFERENCIA',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    const counts = await obtenerContadoresPedidos();
+    expect(counts.saldoPendiente).toBe(4);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/pedidos/contadores',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

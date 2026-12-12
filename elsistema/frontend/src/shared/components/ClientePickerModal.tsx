@@ -6,9 +6,10 @@ import {
   type ClienteResumen,
   getClienteDisplayName,
 } from '../../features/clientes/types';
-import { extractHumanErrorMessage } from '../utils/formatters';
+import { extractHumanErrorMessage, normalizeSearchText } from '../utils/formatters';
 import { PlusIcon, SearchIcon } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { TableSkeleton } from './Skeleton';
 
 export type ClientePickerSelection = Pick<
   ClienteResumen,
@@ -63,15 +64,14 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
   }, [open]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearchText(query);
     if (!q) {
       return clientes;
     }
     return clientes.filter((c) => {
-      const hay = [c.nombreCompleto, c.apodo, c.whatsapp, c.instagram]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
+      const hay = normalizeSearchText(
+        [c.nombreCompleto, c.apodo, c.whatsapp, c.instagram].filter(Boolean).join(' '),
+      );
       return hay.includes(q);
     });
   }, [clientes, query]);
@@ -122,7 +122,7 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
           )}
 
           {loading ? (
-            <p className="spiro-secondary-meta">Cargando clientes...</p>
+            <TableSkeleton rows={4} columns={3} compact label="Cargando clientes..." />
           ) : filtered.length === 0 ? (
             <div className="spiro-empty-state">
               <strong>Sin clientes coincidentes</strong>

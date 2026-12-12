@@ -113,7 +113,7 @@ describe('TrabajosView', () => {
     vi.restoreAllMocks();
   });
 
-  it('sorts jobs ascending by fechaEstimada, filters by text and state, and runs quick row actions', async () => {
+  it('sorts active jobs before finished jobs, filters by text and state, and runs quick row actions', async () => {
     const { trabajos, bitacoraByModelo } = createTrabajosFixture();
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -152,11 +152,11 @@ describe('TrabajosView', () => {
     const workspace = screen.getByTestId('trabajos-workspace');
     expect(workspace).not.toHaveClass('spiro-workspace-grid--split');
 
-    // Sorted by fechaEstimada ascending, nulls last: #73 (2026-12-10), #74 (2026-12-24), #76 (null)
+    // Sorted by operational priority: IMPRIMIENDO (#76), PENDIENTE (#74), IMPRESO (#73)
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows[0]).toHaveTextContent('#73');
+    expect(rows[0]).toHaveTextContent('#76');
     expect(rows[1]).toHaveTextContent('#74');
-    expect(rows[2]).toHaveTextContent('#76');
+    expect(rows[2]).toHaveTextContent('#73');
 
     // Filter by state PENDIENTE
     await user.selectOptions(screen.getByLabelText('Estado'), 'PENDIENTE');
@@ -298,5 +298,47 @@ describe('TrabajosView', () => {
     // Close detail
     await user.click(within(detailPanel).getByRole('button', { name: 'Cerrar detalle' }));
     expect(workspace).not.toHaveClass('spiro-workspace-grid--split');
+  });
+
+  it('locks state transitions on ENTREGADO orders while keeping technical log editable', async () => {
+    const { trabajos } = createTrabajosFixture();
+    trabajos[1] = {
+      ...trabajos[1],
+      estadoPedido: 'ENTREGADO',
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/trabajos-impresion') {
+        return new Response(JSON.stringify(trabajos), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/modelos/5/bitacora') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<TrabajosView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('#73')).toBeInTheDocument();
+    });
+
+    const deliveredRow = screen.getByText('#73').closest('tr') as HTMLElement;
+    await user.click(deliveredRow);
+
+    const detailPanel = screen.getByLabelText('Detalle del trabajo');
+    expect(within(detailPanel).getByText(/Pedido concluido/i)).toBeInTheDocument();
+    expect(within(detailPanel).getByRole('button', { name: 'Volver a pendiente' })).toBeDisabled();
+    expect(within(detailPanel).getByRole('button', { name: 'Iniciar impresión' })).toBeDisabled();
+    expect(within(detailPanel).getByRole('button', { name: 'Marcar impreso' })).toBeDisabled();
+    expect(within(detailPanel).getByRole('button', { name: 'Editar registro' })).toBeEnabled();
   });
 });

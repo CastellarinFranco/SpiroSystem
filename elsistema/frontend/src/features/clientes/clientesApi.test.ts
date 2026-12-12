@@ -5,6 +5,7 @@ import {
   crearCliente,
   eliminarCliente,
   listarClientes,
+  listarClientesPaginados,
   listarPedidosPorCliente,
   obtenerCliente,
 } from './clientesApi';
@@ -104,5 +105,32 @@ describe('clientesApi', () => {
       status: 409,
       message: 'Ya existe un cliente activo con ese WhatsApp',
     } satisfies Partial<ApiError>);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          content: [],
+          page: 1,
+          size: 10,
+          totalElements: 14,
+          totalPages: 2,
+          first: false,
+          last: true,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const paged = await listarClientesPaginados({
+      page: 1,
+      size: 10,
+      nombre: 'ana',
+      canal: 'whatsapp',
+      orden: 'az',
+    });
+    expect(paged.totalElements).toBe(14);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/v1/clientes/paginado?page=1&size=10&nombre=ana&canal=whatsapp&orden=az',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

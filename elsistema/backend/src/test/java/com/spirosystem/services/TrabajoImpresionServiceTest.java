@@ -245,4 +245,34 @@ class TrabajoImpresionServiceTest {
         assertThatThrownBy(() -> trabajoImpresionService.listarBitacoraPorModelo(999L, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void actualizarOnEntregadoOrderAllowsTechnicalFieldsButBlocksStateChange() {
+        Pedido entregado = buildPedido(EstadoPedido.ENTREGADO, EstadoProducto.REALIZADO);
+        PedidoProducto prod = entregado.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(505L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRESO)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(505L)).thenReturn(Optional.of(trabajo));
+
+        // Intentar cambiar estado en pedido entregado falla
+        assertThatThrownBy(() -> trabajoImpresionService.actualizar(505L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
+        ))).isInstanceOf(BadRequestException.class);
+
+        // Editar solo campos tecnicos manteniendo IMPRESO funciona
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+        TrabajoImpresionResponse updated = trabajoImpresionService.actualizar(505L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, "PLA Blanco", new BigDecimal("45.00"), new BigDecimal("2.00"),
+                ResultadoBitacora.BIEN, "Nota post-entrega", null, null, null
+        ));
+
+        assertThat(updated.estado()).isEqualTo(EstadoTrabajo.IMPRESO);
+        assertThat(updated.tipoFilamento()).isEqualTo("PLA Blanco");
+        assertThat(updated.notasTecnicas()).isEqualTo("Nota post-entrega");
+        assertThat(entregado.getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+    }
 }

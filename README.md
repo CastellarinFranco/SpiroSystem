@@ -35,7 +35,7 @@ Esa dispersión generaba riesgo de inconsistencias en señas/saldos y pérdida d
    - Estados permitidos: `PENDIENTE`, `IMPRIMIENDO` e `IMPRESO` (sin estado `FALLIDO` ni trabajos huérfanos fuera de pedido; si falla una impresión, el trabajo sigue pendiente para reimprimir y guarda la observación en la bitácora).
 6. **Reportes y migración histórica**:
    - Reportes de clientes frecuentes, modelos más vendidos, pendientes de impresión y saldos pendientes.
-   - Importador CSV idempotente (con *dry-run*) para migrar los ~70 pedidos históricos desde Google Sheets.
+   - Carga histórica única ejecutada directamente en Neon (`clientes`, `modelos`, `pedidos`, `pedido_productos`, `pagos_pedido` y `trabajos_impresion`) a partir de la planilla operativa y la carpeta de modelos 3D, sin pantalla adicional de migración.
 7. **Baja lógica universal e integridad referencial**:
    - Ninguna entidad se elimina físicamente de la base (`activo = FALSE`, `deleted_at`) y todas las llaves foráneas mantienen `ON DELETE RESTRICT`.
 
@@ -167,4 +167,4 @@ npm run build
   - `[x]` `C-07 clientes-y-modelos-frontend` (Pantallas React de Clientes, Modelos 3D y bitácora técnica)
   - `[x]` `C-08 pedidos-pagos-y-trabajos-frontend` (Pantallas React de Pedidos, Pagos/Excepciones y Cola de Trabajos)
   - `[x]` `C-09 reportes-operativos-y-comerciales` (API REST `/api/v1/reportes` y tablero React operativo/comercial)
-  - `[ ]` `C-10 migracion-historica-sheets-csv` (Pendiente — Fase 5)
+  - `[x]` `C-10 migracion-historica-sheets-csv` (Migración histórica única directa en Neon: 44 clientes, 61 modelos, 69 pedidos, 83 ítems, 86 pagos y 67 trabajos, sin UI/endpoint extra)

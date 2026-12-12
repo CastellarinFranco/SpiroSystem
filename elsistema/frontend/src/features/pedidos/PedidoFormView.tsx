@@ -148,11 +148,12 @@ export function PedidoFormView({
   }, [isEdit, initialOrder]);
 
   const computedTotal: number | null = (() => {
-    if (items.length === 0) {
+    const activeItems = items.filter((item) => item.estadoProducto !== 'CANCELADO');
+    if (activeItems.length === 0) {
       return 0;
     }
     let sum = 0;
-    for (const item of items) {
+    for (const item of activeItems) {
       const trimmed = item.precioUnitarioRaw.trim();
       if (!trimmed) {
         return null;
