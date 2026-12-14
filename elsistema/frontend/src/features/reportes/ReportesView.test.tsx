@@ -532,4 +532,148 @@ describe('ReportesView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/posterior/i);
     expect(screen.queryByRole('region', { name: 'Clientes que más pagaron' })).not.toBeInTheDocument();
   });
+
+  describe('client drill-down', () => {
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    function mockDrillDownApi() {
+      return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.startsWith('/api/v1/reportes/clientes-frecuentes')) return json(CLIENTES_FIXTURE);
+        if (url.startsWith('/api/v1/reportes/modelos-mas-vendidos')) return json(MODELOS_FIXTURE);
+        if (url === '/api/v1/reportes/pendientes-impresion') return json([]);
+        if (url === '/api/v1/reportes/saldos-pendientes') return json([]);
+        if (url === '/api/v1/clientes/1') {
+          return json({
+            id: 1,
+            nombreCompleto: 'Ana Gómez',
+            apodo: 'Anita',
+            whatsapp: '+54 9 351 444-5555',
+            instagram: '@anita.3d',
+            notas: 'Prefiere colores mate',
+            cantidadPedidos: 1,
+            totalGastado: 20000,
+            createdAt: '2026-12-10T10:00:00Z',
+            updatedAt: '2026-12-10T10:00:00Z',
+          });
+        }
+        if (url === '/api/v1/pedidos?clienteId=1') {
+          return json([
+            {
+              id: 74,
+              numeroPedido: 74,
+              clienteId: 1,
+              clienteDisplay: 'Ana Gómez',
+              fechaSolicitado: '2026-12-10',
+              fechaEstimada: '2026-12-24',
+              montoSena: 10000,
+              montoPagado: 10000,
+              montoTotal: 20000,
+              saldoPendiente: 10000,
+              medioPago: 'TRANSFERENCIA',
+              estado: 'PENDIENTE_IMPRESION',
+              tieneExcepcion: false,
+              cantidadProductos: 1,
+            },
+          ]);
+        }
+        if (url === '/api/v1/pedidos/74') {
+          return json({
+            id: 74,
+            numeroPedido: 74,
+            clienteId: 1,
+            clienteDisplay: 'Ana Gómez',
+            fechaSolicitado: '2026-12-10',
+            fechaSenado: '2026-12-10',
+            fechaEstimada: '2026-12-24',
+            fechaSaldado: null,
+            fechaEntregado: null,
+            montoSena: 10000,
+            montoPagado: 10000,
+            montoTotal: 20000,
+            saldoPendiente: 10000,
+            medioPago: 'TRANSFERENCIA',
+            estado: 'PENDIENTE_IMPRESION',
+            excepcionSena: false,
+            excepcionPlazo: false,
+            excepcionEntrega: false,
+            notasExcepcion: null,
+            notas: 'Color dorado seda',
+            productos: [
+              {
+                id: 101,
+                modeloId: 4,
+                modeloNombre: 'Dragón Articulado',
+                descripcionProducto: 'Dragón Articulado 25cm',
+                cantidad: 2,
+                precioUnitario: 10000,
+                subtotal: 20000,
+                rutaArchivoAjustado: null,
+                estadoProducto: 'PENDIENTE_IMPRESION',
+              },
+            ],
+            createdAt: '2026-12-10T10:00:00Z',
+            updatedAt: '2026-12-10T10:00:00Z',
+          });
+        }
+        if (url === '/api/v1/pedidos/74/pagos') return json([]);
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+    }
+
+    it('opens the client detail from Clientes frecuentes with KPIs, notes, orders and order detail on top', async () => {
+      const fetchMock = mockDrillDownApi();
+      const user = userEvent.setup();
+      render(<ReportesView />);
+
+      await user.click(await screen.findByText('Ana Gómez'));
+
+      const clientDialog = await screen.findByRole('dialog', { name: 'Ana Gómez' });
+      expect(await within(clientDialog).findByText('#74')).toBeInTheDocument();
+      expect(within(clientDialog).getByText('Pedidos realizados')).toBeInTheDocument();
+      expect(within(clientDialog).getByText('Total histórico')).toBeInTheDocument();
+      expect(within(clientDialog).getByText('Total histórico').nextElementSibling).toHaveTextContent(
+        '$ 20.000,00',
+      );
+      expect(within(clientDialog).getByText('Prefiere colores mate')).toBeInTheDocument();
+      expect(within(clientDialog).getByText(/Apodo: Anita/)).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/clientes/1', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/pedidos?clienteId=1', expect.anything());
+
+      await user.click(within(clientDialog).getByText('#74').closest('tr') as HTMLElement);
+      const orderDialog = await screen.findByRole('dialog', { name: 'Pedido #74' });
+      expect(await within(orderDialog).findByText('Dragón Articulado 25cm')).toBeInTheDocument();
+
+      await user.click(within(orderDialog).getByText('Cerrar'));
+      expect(screen.queryByRole('dialog', { name: 'Pedido #74' })).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Ana Gómez' })).toBeInTheDocument();
+
+      await user.click(within(screen.getByRole('dialog', { name: 'Ana Gómez' })).getByText('Cerrar'));
+      expect(screen.queryByRole('dialog', { name: 'Ana Gómez' })).not.toBeInTheDocument();
+    });
+
+    it('opens the client detail from Clientes que más pagaron and shows load errors inline', async () => {
+      mockDrillDownApi();
+      const user = userEvent.setup();
+      render(<ReportesView />);
+
+      await screen.findByText('Ana Gómez');
+      await user.click(screen.getByRole('tab', { name: /Clientes que más pagaron/i }));
+      const section = screen.getByRole('region', { name: 'Clientes que más pagaron' });
+      await user.click(within(section).getByText('Ana Gómez'));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Ana Gómez' });
+      expect(await within(dialog).findByText('#74')).toBeInTheDocument();
+      await user.click(within(dialog).getByText('Cerrar'));
+
+      // Second client has no mocked detail endpoint -> inline error, no crash
+      await user.click(within(section).getByText('Valentina Torres'));
+      const errorDialog = await screen.findByRole('dialog', { name: 'Valentina Torres' });
+      expect(await within(errorDialog).findByRole('alert')).toBeInTheDocument();
+    });
+  });
 });

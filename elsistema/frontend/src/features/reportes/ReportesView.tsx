@@ -6,6 +6,7 @@ import {
   formatDateShort,
   formatMoney,
 } from '../../shared/utils/formatters';
+import { ClienteDetalleModal } from '../clientes/ClienteDetalleModal';
 import { addDaysIso, todayIso } from '../pedidos/pedidoHelpers';
 import {
   obtenerClientesFrecuentes,
@@ -68,6 +69,7 @@ export function ReportesView() {
   const [opsError, setOpsError] = useState<string | null>(null);
   const [commercialError, setCommercialError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [selectedCliente, setSelectedCliente] = useState<ClienteFrecuente | null>(null);
 
   const dateValidationError = useMemo(() => {
     if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
@@ -432,7 +434,11 @@ export function ReportesView() {
                       {clientes.map((c, idx) => {
                         const pct = Math.round((Number(c.montoTotalFacturado || 0) / maxFacturado) * 100);
                         return (
-                          <tr key={c.clienteId}>
+                          <tr
+                            key={c.clienteId}
+                            className="spiro-row-selectable"
+                            onClick={() => setSelectedCliente(c)}
+                          >
                             <td>
                               <span className={`spiro-rank-num ${idx === 0 ? 'spiro-rank-num--top' : ''}`}>
                                 {idx + 1}
@@ -499,7 +505,11 @@ export function ReportesView() {
                       {clientesMasPagaron.map((c, idx) => {
                         const pct = Math.round((Number(c.montoTotalPagado || 0) / maxPagado) * 100);
                         return (
-                          <tr key={c.clienteId}>
+                          <tr
+                            key={c.clienteId}
+                            className="spiro-row-selectable"
+                            onClick={() => setSelectedCliente(c)}
+                          >
                             <td>
                               <span className={`spiro-rank-num ${idx === 0 ? 'spiro-rank-num--top' : ''}`}>
                                 {idx + 1}
@@ -745,6 +755,13 @@ export function ReportesView() {
           )}
         </>
       )}
+
+      <ClienteDetalleModal
+        open={selectedCliente !== null}
+        clienteId={selectedCliente?.clienteId ?? null}
+        fallbackName={selectedCliente?.clienteDisplay}
+        onClose={() => setSelectedCliente(null)}
+      />
     </section>
   );
 }
