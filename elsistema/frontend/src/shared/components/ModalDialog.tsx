@@ -7,6 +7,7 @@ export interface ModalDialogProps {
   title: string;
   size?: 'sm' | 'md' | 'lg';
   headerContent?: ReactNode;
+  disableClose?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -26,6 +27,7 @@ export function ModalDialog({
   title,
   size = 'md',
   headerContent,
+  disableClose = false,
   onClose,
   children,
 }: ModalDialogProps) {
@@ -46,7 +48,7 @@ export function ModalDialog({
   }, [open]);
 
   const requestClose = useCallback(() => {
-    if (!open || closing) {
+    if (disableClose || !open || closing) {
       return;
     }
     if (prefersInstantClose()) {
@@ -59,7 +61,7 @@ export function ModalDialog({
       setClosing(false);
       onClose();
     }, 160);
-  }, [closing, onClose, open]);
+  }, [closing, disableClose, onClose, open]);
 
   useEffect(() => {
     if (!open) {
@@ -109,6 +111,7 @@ export function ModalDialog({
             type="button"
             className="spiro-btn-icon"
             aria-label="Cerrar"
+            disabled={disableClose}
             onClick={requestClose}
           >
             <CloseIcon />

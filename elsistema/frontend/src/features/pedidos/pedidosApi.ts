@@ -9,6 +9,7 @@ import type {
   PagoPedidoRequest,
   PedidoContadores,
   PedidoDetalle,
+  PedidoOrden,
   PedidoRequest,
   PedidoResumen,
 } from './types';
@@ -25,6 +26,7 @@ export interface ListarPedidosPaginadosParams extends ListarPedidosParams {
   size?: number;
   saldo?: '' | 'con_saldo' | 'saldado';
   medioPago?: MedioPago | '';
+  orden?: PedidoOrden;
 }
 
 export function listarPedidos(
@@ -77,6 +79,9 @@ export function listarPedidosPaginados(
   }
   if (params.medioPago) {
     search.set('medioPago', params.medioPago);
+  }
+  if (params.orden) {
+    search.set('orden', params.orden);
   }
   return apiRequest<PageResponse<PedidoResumen>>(`/pedidos/paginado?${search.toString()}`, {
     method: 'GET',

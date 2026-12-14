@@ -56,10 +56,11 @@ public class PedidoController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String filtro,
             @RequestParam(required = false) String saldo,
-            @RequestParam(required = false) MedioPago medioPago
+            @RequestParam(required = false) MedioPago medioPago,
+            @RequestParam(defaultValue = "fecha_desc") String orden
     ) {
         return ResponseEntity.ok(
-                pedidoService.listarPaginado(page, size, estado, clienteId, q, filtro, saldo, medioPago)
+                pedidoService.listarPaginado(page, size, estado, clienteId, q, filtro, saldo, medioPago, orden)
         );
     }
 
@@ -98,7 +99,7 @@ public class PedidoController {
     @PatchMapping("/{id}/entregar")
     public ResponseEntity<PedidoResponse> entregar(
             @PathVariable Long id,
-            @RequestBody(required = false) EntregarPedidoRequest request
+            @Valid @RequestBody(required = false) EntregarPedidoRequest request
     ) {
         return ResponseEntity.ok(pedidoService.entregar(id, request));
     }

@@ -49,6 +49,6 @@ public record PedidoRequest(
         String notas,
 
         @NotEmpty(message = "El pedido debe incluir al menos un producto")
-        List<@Valid PedidoProductoRequest> productos
+        List<@NotNull(message = "Cada producto del pedido es obligatorio") @Valid PedidoProductoRequest> productos
 ) {
 }

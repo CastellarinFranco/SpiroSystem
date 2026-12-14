@@ -275,4 +275,80 @@ class TrabajoImpresionServiceTest {
         assertThat(updated.notasTecnicas()).isEqualTo("Nota post-entrega");
         assertThat(entregado.getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
     }
+
+    @Test
+    void actualizarToPendienteOrImprimiendoDegradesRealizadoOrderAndClearsFieldsExplicitly() {
+        Pedido realizado = buildPedido(EstadoPedido.REALIZADO, EstadoProducto.REALIZADO);
+        PedidoProducto prod = realizado.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(506L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRESO)
+                .tipoFilamento("PETG")
+                .cantidadFilamentoG(new BigDecimal("120.00"))
+                .horasImpresion(new BigDecimal("4.50"))
+                .resultadoBitacora(ResultadoBitacora.BIEN)
+                .notasTecnicas("Con soporte")
+                .urlFotoResultado("https://example.com/foto.png")
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(506L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrabajoImpresionResponse reverted = trabajoImpresionService.actualizar(506L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRIMIENDO,
+                "",
+                null,
+                null,
+                null,
+                "   ",
+                "",
+                null,
+                null,
+                true,
+                true,
+                true
+        ));
+
+        assertThat(realizado.getEstado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.IMPRIMIENDO);
+        assertThat(reverted.tipoFilamento()).isNull();
+        assertThat(reverted.cantidadFilamentoG()).isNull();
+        assertThat(reverted.horasImpresion()).isNull();
+        assertThat(reverted.resultadoBitacora()).isNull();
+        assertThat(reverted.notasTecnicas()).isNull();
+        assertThat(reverted.urlFotoResultado()).isNull();
+    }
+
+    @Test
+    void updatingNotesOnImpresoPreservesFechaFinAndDeletingImpresoRevertsRealizadoProductAndOrder() {
+        Instant originalFin = Instant.parse("2026-12-10T16:30:00Z");
+        Pedido realizado = buildPedido(EstadoPedido.REALIZADO, EstadoProducto.REALIZADO);
+        PedidoProducto prod = realizado.getProductos().get(0);
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(507L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRESO)
+                .fechaInicio(Instant.parse("2026-12-10T12:00:00Z"))
+                .fechaFin(originalFin)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(507L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrabajoImpresionResponse editedNotes = trabajoImpresionService.actualizar(507L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, "PLA+", null, null, ResultadoBitacora.BIEN, "Nota posterior", null, null, null
+        ));
+        assertThat(editedNotes.fechaFin()).isEqualTo(originalFin);
+
+        // Eliminar el unico trabajo IMPRESO de un producto REALIZADO revierte producto y pedido a PENDIENTE_IMPRESION
+        when(trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
+                100L, EstadoTrabajo.IMPRESO, 507L
+        )).thenReturn(false);
+
+        trabajoImpresionService.eliminar(507L);
+        assertThat(trabajo.isActivo()).isFalse();
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+        assertThat(realizado.getEstado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+    }
 }

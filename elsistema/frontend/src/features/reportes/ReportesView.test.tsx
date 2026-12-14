@@ -180,6 +180,13 @@ describe('ReportesView', () => {
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-20' } });
     expect(screen.getByRole('alert')).toHaveTextContent(/posterior/i);
     expect(fetchMock.mock.calls.length).toBe(callsBeforeInvalid);
+    expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument();
+
+    // Restore valid Desde so Modelos tab renders cleanly
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+    await waitFor(() => {
+      expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
+    });
 
     // Tab: Modelos más vendidos
     await user.click(screen.getByRole('tab', { name: /Modelos más vendidos/i }));
@@ -226,6 +233,82 @@ describe('ReportesView', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Sin clientes registrados en este período/i)).toBeInTheDocument();
+    });
+  });
+
+  it('keeps operational tabs working when commercial endpoints fail, clears error on date change, and shows commercial skeleton while loading', async () => {
+    let failCommercial = true;
+    let resolveDelayedCommercial: ((res: Response) => void) | null = null;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/reportes/pendientes-impresion') {
+        return new Response(JSON.stringify(PENDIENTES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/saldos-pendientes') {
+        return new Response(JSON.stringify(SALDOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/reportes/clientes-frecuentes')) {
+        if (failCommercial) {
+          throw new Error('Commercial timeout');
+        }
+        if (url === '/api/v1/reportes/clientes-frecuentes') {
+          return await new Promise<Response>((resolve) => {
+            resolveDelayedCommercial = resolve;
+          });
+        }
+        return new Response(JSON.stringify(CLIENTES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/reportes/modelos-mas-vendidos')) {
+        if (failCommercial) {
+          throw new Error('Commercial timeout');
+        }
+        return new Response(JSON.stringify(MODELOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ReportesView />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Commercial timeout/i)).toBeInTheDocument();
+    });
+
+    // Operational tabs must still render data cleanly despite commercial error
+    await user.click(screen.getByRole('tab', { name: /Pendientes de impresión/i }));
+    expect(screen.queryByText(/Commercial timeout/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Organizador Escritorio Modular')).toBeInTheDocument();
+
+    // Switch back to Clientes and change preset -> clears commercial error & displays loading skeleton
+    await user.click(screen.getByRole('tab', { name: /Clientes frecuentes/i }));
+    failCommercial = false;
+    await user.click(screen.getByRole('button', { name: 'Todo el histórico' }));
+
+    expect(screen.queryByText(/Commercial timeout/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Cargando reportes...')).toBeInTheDocument();
+
+    (resolveDelayedCommercial as ((res: Response) => void) | null)?.(
+      new Response(JSON.stringify(CLIENTES_FIXTURE), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
     });
   });
 });

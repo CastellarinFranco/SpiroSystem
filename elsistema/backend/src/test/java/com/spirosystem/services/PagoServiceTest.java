@@ -291,4 +291,55 @@ class PagoServiceTest {
         assertThat(pedido.getMedioPago()).isNull();
         assertThat(pedido.getFechaEstimada()).isNull();
     }
+
+    @Test
+    void anularRejectsCreatingDebtOnEntregadoOrderWithoutExcepcionAndAllowsWithExcepcionOrOverpay() {
+        Pedido entregadoSinExc = buildPedido(40L, new BigDecimal("10000.00"), EstadoPedido.ENTREGADO);
+        entregadoSinExc.setMontoPagado(new BigDecimal("10000.00"));
+        entregadoSinExc.setExcepcionEntrega(false);
+        PagoPedido pagoEntregado = PagoPedido.builder()
+                .id(41L).pedido(entregadoSinExc).tipo(TipoPago.TOTAL)
+                .monto(new BigDecimal("10000.00")).medioPago(MedioPago.EFECTIVO)
+                .fechaPago(LocalDate.of(2026, 12, 12)).build();
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(40L)).thenReturn(Optional.of(entregadoSinExc));
+        when(pagoPedidoRepository.findByIdAndPedidoIdAndActivoTrue(41L, 40L)).thenReturn(Optional.of(pagoEntregado));
+        when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(40L))
+                .thenReturn(List.of(pagoEntregado));
+
+        assertThatThrownBy(() -> pagoService.anular(40L, 41L))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(pagoEntregado.isActivo()).isTrue();
+        verify(pagoPedidoRepository, never()).save(pagoEntregado);
+
+        // Con excepcionEntrega=true si permite anular
+        entregadoSinExc.setExcepcionEntrega(true);
+        when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(40L))
+                .thenReturn(List.of());
+
+        pagoService.anular(40L, 41L);
+        assertThat(pagoEntregado.isActivo()).isFalse();
+        assertThat(entregadoSinExc.getMontoPagado()).isEqualByComparingTo("0.00");
+
+        // Sobrepago en pedido ENTREGADO sin excepcionEntrega permite anular excedente si sigue cubriendo montoTotal
+        Pedido entregadoSobrepago = buildPedido(41L, new BigDecimal("10000.00"), EstadoPedido.ENTREGADO);
+        entregadoSobrepago.setMontoPagado(new BigDecimal("12000.00"));
+        entregadoSobrepago.setExcepcionEntrega(false);
+        PagoPedido pagoBase = PagoPedido.builder()
+                .id(42L).pedido(entregadoSobrepago).tipo(TipoPago.TOTAL)
+                .monto(new BigDecimal("10000.00")).medioPago(MedioPago.EFECTIVO)
+                .fechaPago(LocalDate.of(2026, 12, 12)).build();
+        PagoPedido pagoExtra = PagoPedido.builder()
+                .id(43L).pedido(entregadoSobrepago).tipo(TipoPago.SALDO)
+                .monto(new BigDecimal("2000.00")).medioPago(MedioPago.EFECTIVO)
+                .fechaPago(LocalDate.of(2026, 12, 13)).build();
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(41L)).thenReturn(Optional.of(entregadoSobrepago));
+        when(pagoPedidoRepository.findByIdAndPedidoIdAndActivoTrue(43L, 41L)).thenReturn(Optional.of(pagoExtra));
+        when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(41L))
+                .thenReturn(List.of(pagoBase, pagoExtra), List.of(pagoBase));
+
+        pagoService.anular(41L, 43L);
+        assertThat(pagoExtra.isActivo()).isFalse();
+        assertThat(entregadoSobrepago.getMontoPagado()).isEqualByComparingTo("10000.00");
+    }
 }

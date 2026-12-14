@@ -19,15 +19,11 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             SELECT c FROM Cliente c
             WHERE c.activo = true
               AND (
-                :q IS NULL
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                :q = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
               )
             ORDER BY LOWER(COALESCE(NULLIF(c.nombreCompleto, ''), c.apodo)) ASC, c.id ASC
             """)
@@ -46,13 +42,16 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             FROM pedidos
             WHERE cliente_id = :clienteId
               AND activo = TRUE
-              AND estado NOT IN ('ENTREGADO', 'CANCELADO')
+              AND (
+                estado NOT IN ('ENTREGADO', 'CANCELADO')
+                OR (estado = 'ENTREGADO' AND (monto_total IS NULL OR monto_pagado < monto_total))
+              )
             """, nativeQuery = true)
     long countPedidosActivosEnCurso(@Param("clienteId") Long clienteId);
 
     @Query(value = """
-            SELECT COUNT(id) AS cantidadPedidos,
-                   COALESCE(SUM(monto_total), 0) AS totalGastado
+            SELECT COUNT(id) AS "cantidadPedidos",
+                   COALESCE(SUM(monto_total), 0) AS "totalGastado"
             FROM pedidos
             WHERE cliente_id = :clienteId
               AND activo = TRUE
@@ -65,11 +64,11 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             WHERE c.activo = true
               AND (
                 :nombre = ''
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
               )
-              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
-              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :wa, '%') ESCAPE '!')
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :ig, '%') ESCAPE '!')
               AND (
                 :canal = ''
                 OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')
@@ -92,11 +91,11 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             WHERE c.activo = true
               AND (
                 :nombre = ''
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
               )
-              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
-              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :wa, '%') ESCAPE '!')
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :ig, '%') ESCAPE '!')
               AND (
                 :canal = ''
                 OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')
@@ -119,11 +118,11 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
             WHERE c.activo = true
               AND (
                 :nombre = ''
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :nombre, '%')
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :nombre, '%') ESCAPE '!'
               )
-              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :wa, '%'))
-              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :ig, '%'))
+              AND (:wa = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.whatsapp, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :wa, '%') ESCAPE '!')
+              AND (:ig = '' OR CAST(FUNCTION('translate', LOWER(COALESCE(c.instagram, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :ig, '%') ESCAPE '!')
               AND (
                 :canal = ''
                 OR (:canal = 'whatsapp' AND TRIM(COALESCE(c.whatsapp, '')) <> '')

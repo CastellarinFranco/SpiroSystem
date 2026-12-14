@@ -82,7 +82,10 @@ public class TrabajoImpresionService {
                     request.horasImpresion(),
                     request.resultadoBitacora(),
                     request.notasTecnicas(),
-                    request.urlFotoResultado()
+                    request.urlFotoResultado(),
+                    false,
+                    false,
+                    false
             );
         } else {
             trabajo = TrabajoImpresion.builder()
@@ -126,7 +129,10 @@ public class TrabajoImpresionService {
                     request.horasImpresion(),
                     request.resultadoBitacora(),
                     request.notasTecnicas(),
-                    request.urlFotoResultado()
+                    request.urlFotoResultado(),
+                    Boolean.TRUE.equals(request.limpiarCantidadFilamentoG()),
+                    Boolean.TRUE.equals(request.limpiarHorasImpresion()),
+                    Boolean.TRUE.equals(request.limpiarResultadoBitacora())
             );
             return toResponse(trabajoImpresionRepository.save(trabajo));
         }
@@ -138,7 +144,10 @@ public class TrabajoImpresionService {
                 request.horasImpresion(),
                 request.resultadoBitacora(),
                 request.notasTecnicas(),
-                request.urlFotoResultado()
+                request.urlFotoResultado(),
+                Boolean.TRUE.equals(request.limpiarCantidadFilamentoG()),
+                Boolean.TRUE.equals(request.limpiarHorasImpresion()),
+                Boolean.TRUE.equals(request.limpiarResultadoBitacora())
         );
 
         trabajo.setEstado(targetEstado);
@@ -154,9 +163,14 @@ public class TrabajoImpresionService {
     public void eliminar(Long id) {
         TrabajoImpresion trabajo = findActiveTrabajo(id);
         PedidoProducto producto = trabajo.getPedidoProducto();
+        Pedido pedido = producto.getPedido();
 
         trabajo.markDeleted();
         trabajoImpresionRepository.save(trabajo);
+
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO || pedido.getEstado() == EstadoPedido.CANCELADO) {
+            return;
+        }
 
         if (producto.getEstadoProducto() == EstadoProducto.IMPRIMIENDO
                 && !trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
@@ -164,6 +178,16 @@ public class TrabajoImpresionService {
         )) {
             producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
             pedidoProductoRepository.save(producto);
+        } else if (producto.getEstadoProducto() == EstadoProducto.REALIZADO
+                && !trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
+                producto.getId(), EstadoTrabajo.IMPRESO, id
+        )) {
+            producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+            pedidoProductoRepository.save(producto);
+            if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+                pedidoRepository.save(pedido);
+            }
         }
     }
 
@@ -211,18 +235,27 @@ public class TrabajoImpresionService {
             BigDecimal horasImpresion,
             ResultadoBitacora resultadoBitacora,
             String notasTecnicas,
-            String urlFotoResultado
+            String urlFotoResultado,
+            boolean limpiarCantidadFilamentoG,
+            boolean limpiarHorasImpresion,
+            boolean limpiarResultadoBitacora
     ) {
         if (tipoFilamento != null) {
             trabajo.setTipoFilamento(trimToNull(tipoFilamento));
         }
-        if (cantidadFilamentoG != null) {
+        if (limpiarCantidadFilamentoG) {
+            trabajo.setCantidadFilamentoG(null);
+        } else if (cantidadFilamentoG != null) {
             trabajo.setCantidadFilamentoG(cantidadFilamentoG);
         }
-        if (horasImpresion != null) {
+        if (limpiarHorasImpresion) {
+            trabajo.setHorasImpresion(null);
+        } else if (horasImpresion != null) {
             trabajo.setHorasImpresion(horasImpresion);
         }
-        if (resultadoBitacora != null) {
+        if (limpiarResultadoBitacora) {
+            trabajo.setResultadoBitacora(null);
+        } else if (resultadoBitacora != null) {
             trabajo.setResultadoBitacora(resultadoBitacora);
         }
         if (notasTecnicas != null) {
@@ -254,7 +287,11 @@ public class TrabajoImpresionService {
                 if (trabajo.getFechaInicio() == null) {
                     trabajo.setFechaInicio(Instant.now());
                 }
-                trabajo.setFechaFin(requestedEnd != null ? requestedEnd : Instant.now());
+                if (requestedEnd != null) {
+                    trabajo.setFechaFin(requestedEnd);
+                } else if (trabajo.getFechaFin() == null) {
+                    trabajo.setFechaFin(Instant.now());
+                }
             }
         }
     }
@@ -265,8 +302,16 @@ public class TrabajoImpresionService {
                 if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
                     producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
                 }
+                if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                    pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+                }
             }
-            case IMPRIMIENDO -> producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
+            case IMPRIMIENDO -> {
+                producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
+                if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                    pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+                }
+            }
             case IMPRESO -> {
                 producto.setEstadoProducto(EstadoProducto.REALIZADO);
                 maybePromoteOrderToRealizado(pedido);

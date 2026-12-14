@@ -9,7 +9,7 @@ import { ClienteFormModal } from '../clientes/ClienteFormModal';
 import { type ClienteDetalle, getClienteDisplayName } from '../clientes/types';
 import type { Modelo } from '../modelos/types';
 import { ExceptionConfirmModal } from './ExceptionConfirmModal';
-import { plus14DaysIso, todayIso } from './pedidoHelpers';
+import { mergeExceptionNotes, plus14DaysIso, roundMoney, todayIso } from './pedidoHelpers';
 import { actualizarPedido, crearPedido } from './pedidosApi';
 import type {
   EstadoPedido,
@@ -67,9 +67,21 @@ function emptyDraftItem(): DraftItem {
   };
 }
 
-function parseCantidad(raw: string): number {
-  const num = Math.floor(Number(raw));
-  return Number.isFinite(num) && num >= 1 ? num : 0;
+function parseStrictCantidad(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return 0;
+  }
+  const num = Number(trimmed);
+  return Number.isSafeInteger(num) && num >= 1 ? num : 0;
+}
+
+function isValidOptionalDecimalPrice(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return true;
+  }
+  return /^\d+(\.\d{1,2})?$/.test(trimmed);
 }
 
 /**
@@ -126,10 +138,7 @@ export function PedidoFormView({
           estadoProducto: prod.estadoProducto,
         })),
       );
-      setFechaEstimada(
-        initialOrder.fechaEstimada ??
-          plus14DaysIso(initialOrder.fechaSenado ?? initialOrder.fechaSolicitado),
-      );
+      setFechaEstimada(initialOrder.fechaEstimada ?? '');
       setNotas(initialOrder.notas ?? '');
       setAbonoSena(false);
       setAbonoTotal(false);
@@ -150,7 +159,7 @@ export function PedidoFormView({
   const computedTotal: number | null = (() => {
     const activeItems = items.filter((item) => item.estadoProducto !== 'CANCELADO');
     if (activeItems.length === 0) {
-      return 0;
+      return isEdit && initialOrder ? initialOrder.montoTotal : null;
     }
     let sum = 0;
     for (const item of activeItems) {
@@ -158,12 +167,15 @@ export function PedidoFormView({
       if (!trimmed) {
         return null;
       }
+      if (!isValidOptionalDecimalPrice(trimmed)) {
+        return null;
+      }
       const price = Number(trimmed);
       if (Number.isNaN(price) || price < 0) {
         return null;
       }
-      const qty = Math.max(1, parseCantidad(item.cantidadRaw));
-      sum += price * qty;
+      const qty = Math.max(1, parseStrictCantidad(item.cantidadRaw));
+      sum = roundMoney(sum + roundMoney(price * qty));
     }
     return sum;
   })();
@@ -202,7 +214,7 @@ export function PedidoFormView({
     if (Number.isNaN(val) || val <= 0) {
       return 'Ingresá una seña mayor a cero.';
     }
-    if (computedTotal !== null && val > computedTotal) {
+    if (computedTotal !== null && roundMoney(val) > computedTotal) {
       return `La seña no puede superar el total del pedido (${formatMoney(computedTotal)}).`;
     }
     return null;
@@ -289,8 +301,12 @@ export function PedidoFormView({
       setError('Completá la descripción de cada producto.');
       return;
     }
-    if (items.some((it) => parseCantidad(it.cantidadRaw) < 1)) {
-      setError('La cantidad de cada producto debe ser al menos 1.');
+    if (items.some((it) => parseStrictCantidad(it.cantidadRaw) < 1)) {
+      setError('La cantidad de cada producto debe ser un número entero mayor o igual a 1.');
+      return;
+    }
+    if (items.some((it) => !isValidOptionalDecimalPrice(it.precioUnitarioRaw))) {
+      setError('El precio unitario debe ser un importe positivo con hasta 2 decimales.');
       return;
     }
 
@@ -310,8 +326,8 @@ export function PedidoFormView({
         setError(senaError);
         return;
       }
-      montoSena = parsedSena;
-      montoPagado = parsedSena;
+      montoSena = roundMoney(parsedSena);
+      montoPagado = roundMoney(parsedSena);
       effectiveMedioPago = medioPago;
       fechaSenado = todayIso();
     } else if (!isEdit && abonoTotal) {
@@ -320,9 +336,9 @@ export function PedidoFormView({
         return;
       }
       montoSena = 0;
-      montoPagado = computedTotal;
+      montoPagado = roundMoney(computedTotal);
       effectiveMedioPago = medioPago;
-      fechaSenado = todayIso();
+      fechaSenado = null;
     }
 
     const payload: PedidoRequest = {
@@ -353,9 +369,9 @@ export function PedidoFormView({
         ...(item.id ? { id: item.id } : {}),
         modeloId: item.modeloId,
         descripcionProducto: item.descripcionProducto.trim(),
-        cantidad: parseCantidad(item.cantidadRaw),
+        cantidad: parseStrictCantidad(item.cantidadRaw),
         precioUnitario: item.precioUnitarioRaw.trim()
-          ? Number(item.precioUnitarioRaw.trim())
+          ? roundMoney(Number(item.precioUnitarioRaw.trim()))
           : null,
         rutaArchivoAjustado: item.rutaArchivoAjustado,
         ...(isEdit && item.estadoProducto ? { estadoProducto: item.estadoProducto } : {}),
@@ -369,9 +385,7 @@ export function PedidoFormView({
     if (!pendingException) {
       return;
     }
-    const mergedNotes = [pendingException.payload.notasExcepcion, notasExc]
-      .filter((part): part is string => Boolean(part && part.trim()))
-      .join(' · ');
+    const mergedNotes = mergeExceptionNotes(pendingException.payload.notasExcepcion, notasExc);
     const nextPayload: PedidoRequest = {
       ...pendingException.payload,
       [pendingException.field]: true,
@@ -440,7 +454,7 @@ export function PedidoFormView({
                 onClick={() => setQuickClientOpen(true)}
               >
                 <PlusIcon size={14} />
-                + Nuevo cliente
+                Nuevo cliente
               </button>
             </div>
           </div>
@@ -464,20 +478,26 @@ export function PedidoFormView({
           {items.map((item, idx) => {
             const trimmedPrice = item.precioUnitarioRaw.trim();
             const parsedPrice = trimmedPrice ? Number(trimmedPrice) : null;
-            const effectiveQty = Math.max(1, parseCantidad(item.cantidadRaw));
+            const effectiveQty = Math.max(1, parseStrictCantidad(item.cantidadRaw));
             const subtotal =
-              parsedPrice !== null && !Number.isNaN(parsedPrice)
+              parsedPrice !== null && !Number.isNaN(parsedPrice) && parsedPrice >= 0
                 ? formatMoney(parsedPrice * effectiveQty)
                 : 'A cotizar';
+            const isItemCanceled = item.estadoProducto === 'CANCELADO';
 
             return (
-              <div key={item.key} className="spiro-item-editor-row">
+              <div
+                key={item.key}
+                className="spiro-item-editor-row"
+                style={isItemCanceled ? { opacity: 0.7 } : undefined}
+              >
                 <div className="spiro-field">
                   <label htmlFor={`item-desc-${item.key}`}>Producto / descripción *</label>
                   <input
                     id={`item-desc-${item.key}`}
                     className="spiro-input"
                     type="text"
+                    maxLength={200}
                     placeholder="Ej: Dragón Articulado 25cm"
                     value={item.descripcionProducto}
                     onChange={(e) => {
@@ -490,6 +510,7 @@ export function PedidoFormView({
                     }}
                   />
                   <div className="spiro-item-model-row">
+                    {isItemCanceled && <StatusBadge status="CANCELADO" />}
                     {item.modeloNombre ? (
                       <span className="spiro-model-chip">
                         Modelo: {item.modeloNombre}
@@ -684,7 +705,7 @@ export function PedidoFormView({
                           disabled={!canAbonoTotal}
                           onClick={() => {
                             if (computedTotal !== null && computedTotal > 0) {
-                              setSenaRaw(String(Number((computedTotal * 0.5).toFixed(2))));
+                              setSenaRaw(String(Math.ceil(computedTotal * 50) / 100));
                             }
                           }}
                         >

@@ -38,4 +38,7 @@ export interface ActualizarTrabajoImpresionRequest {
   urlFotoResultado?: string | null;
   fechaInicio?: string | null;
   fechaFin?: string | null;
+  limpiarCantidadFilamentoG?: boolean;
+  limpiarHorasImpresion?: boolean;
+  limpiarResultadoBitacora?: boolean;
 }

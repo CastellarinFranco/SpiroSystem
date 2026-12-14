@@ -22,4 +22,10 @@ class SearchNormalizerTest {
         assertThat(SearchNormalizer.normalizeForSearchOrNull("  \t ")).isNull();
         assertThat(SearchNormalizer.normalizeForSearchOrNull("Dragón")).isEqualTo("dragon");
     }
+
+    @Test
+    void normalizeForLikeEscapesWildcardsAndBang() {
+        assertThat(SearchNormalizer.normalizeForLike("  100%_off! ")).isEqualTo("100!%!_off!!");
+        assertThat(SearchNormalizer.normalizeForLike(null)).isEmpty();
+    }
 }

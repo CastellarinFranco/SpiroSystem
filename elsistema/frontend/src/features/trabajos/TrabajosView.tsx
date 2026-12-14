@@ -61,7 +61,7 @@ export function TrabajosView() {
 
   // Tech modal
   const [techModalOpen, setTechModalOpen] = useState(false);
-  const [stateBusyId, setStateBusyId] = useState<number | null>(null);
+  const [busyIds, setBusyIds] = useState<Record<number, boolean>>({});
 
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
   const { toastMessage, showToast } = useToast();
@@ -133,6 +133,7 @@ export function TrabajosView() {
     }
 
     const controller = new AbortController();
+    setBitacora([]);
     setBitacoraLoading(true);
     setBitacoraError(null);
 
@@ -168,7 +169,7 @@ export function TrabajosView() {
   }, [isSplit]);
 
   const handleStateChange = async (trabajoId: number, nextEstado: EstadoTrabajo) => {
-    setStateBusyId(trabajoId);
+    setBusyIds((prev) => ({ ...prev, [trabajoId]: true }));
     try {
       const updated = await actualizarTrabajo(trabajoId, { estado: nextEstado });
       setTrabajos((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
@@ -177,7 +178,11 @@ export function TrabajosView() {
     } catch (err: unknown) {
       showToast(extractHumanErrorMessage(err, 'No se pudo actualizar el estado del trabajo.'));
     } finally {
-      setStateBusyId(null);
+      setBusyIds((prev) => {
+        const next = { ...prev };
+        delete next[trabajoId];
+        return next;
+      });
     }
   };
 
@@ -301,7 +306,7 @@ export function TrabajosView() {
                 <tbody>
                   {sortedAndFiltered.map((t) => {
                     const isRowSelected = t.id === selectedId;
-                    const busy = stateBusyId === t.id;
+                    const busy = Boolean(busyIds[t.id]);
                     return (
                       <tr
                         key={t.id}
@@ -418,7 +423,7 @@ export function TrabajosView() {
                     className="spiro-btn spiro-btn--neutral spiro-btn--sm"
                     disabled={
                       isPedidoCerrado(selected) ||
-                      stateBusyId === selected.id ||
+                      Boolean(busyIds[selected.id]) ||
                       selected.estado === 'PENDIENTE'
                     }
                     onClick={() => void handleStateChange(selected.id, 'PENDIENTE')}
@@ -430,7 +435,7 @@ export function TrabajosView() {
                     className="spiro-btn spiro-btn--wine spiro-btn--sm"
                     disabled={
                       isPedidoCerrado(selected) ||
-                      stateBusyId === selected.id ||
+                      Boolean(busyIds[selected.id]) ||
                       selected.estado === 'IMPRIMIENDO'
                     }
                     onClick={() => void handleStateChange(selected.id, 'IMPRIMIENDO')}
@@ -442,7 +447,7 @@ export function TrabajosView() {
                     className="spiro-btn spiro-btn--gold spiro-btn--sm"
                     disabled={
                       isPedidoCerrado(selected) ||
-                      stateBusyId === selected.id ||
+                      Boolean(busyIds[selected.id]) ||
                       selected.estado === 'IMPRESO'
                     }
                     onClick={() => void handleStateChange(selected.id, 'IMPRESO')}
@@ -492,7 +497,11 @@ export function TrabajosView() {
                           Pedido #{entry.numeroPedido ?? entry.pedidoId} · {entry.clienteDisplay} ·{' '}
                           {formatDateShort(entry.fechaFin ?? entry.createdAt)}
                         </span>
-                        <StatusBadge status={entry.resultadoBitacora} />
+                        {entry.resultadoBitacora ? (
+                          <StatusBadge status={entry.resultadoBitacora} />
+                        ) : (
+                          <span className="spiro-secondary-meta">Sin evaluar</span>
+                        )}
                       </div>
                       <p className="spiro-trabajo-bitacora-note">
                         {entry.notasTecnicas ?? 'Sin notas técnicas.'}

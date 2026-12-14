@@ -257,7 +257,7 @@ class PedidoControllerTest {
                 new BigDecimal("10000.00"), new BigDecimal("5000.00"),
                 MedioPago.TRANSFERENCIA, EstadoPedido.PENDIENTE_IMPRESION, false, 1
         );
-        when(pedidoService.listarPaginado(0, 10, null, null, "frida", "POR_IMPRIMIR", "con_saldo", MedioPago.TRANSFERENCIA))
+        when(pedidoService.listarPaginado(0, 10, null, null, "frida", "POR_IMPRIMIR", "con_saldo", MedioPago.TRANSFERENCIA, "fecha_desc"))
                 .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1, true, true));
         when(pedidoService.obtenerContadores())
                 .thenReturn(new PedidoContadoresResponse(10, 2, 3, 4, 1, 1));
@@ -277,5 +277,29 @@ class PedidoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.todos").value(10))
                 .andExpect(jsonPath("$.saldoPendiente").value(4));
+    }
+
+    @Test
+    void listarPaginadoForwardsOrdenParam() throws Exception {
+        PedidoResumenResponse item = new PedidoResumenResponse(
+                10L, 71, 1L, "Frida",
+                LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 24),
+                new BigDecimal("5000.00"), new BigDecimal("5000.00"),
+                new BigDecimal("10000.00"), new BigDecimal("5000.00"),
+                MedioPago.TRANSFERENCIA, EstadoPedido.PENDIENTE_IMPRESION, false, 1
+        );
+        when(pedidoService.listarPaginado(0, 10, null, null, "frida", "POR_IMPRIMIR", "con_saldo", MedioPago.TRANSFERENCIA, "monto_desc"))
+                .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1, true, true));
+
+        mockMvc.perform(get("/api/v1/pedidos/paginado")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("q", "frida")
+                        .param("filtro", "POR_IMPRIMIR")
+                        .param("saldo", "con_saldo")
+                        .param("medioPago", "TRANSFERENCIA")
+                        .param("orden", "monto_desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].numeroPedido").value(71));
     }
 }

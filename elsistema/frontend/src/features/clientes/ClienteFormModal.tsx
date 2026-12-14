@@ -105,7 +105,7 @@ export function ClienteFormModal({
         : 'Guardar cliente';
 
   return (
-    <ModalDialog open={open} title={title} onClose={onClose}>
+    <ModalDialog open={open} title={title} disableClose={submitting} onClose={onClose}>
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="spiro-modal-body">
           {error && (
@@ -120,6 +120,7 @@ export function ClienteFormModal({
                 id="cliente-nombre"
                 className="spiro-input"
                 type="text"
+                maxLength={120}
                 placeholder="Ej: Ana Gómez"
                 value={draft.nombreCompleto}
                 onChange={(e) => setDraft((prev) => ({ ...prev, nombreCompleto: e.target.value }))}
@@ -132,6 +133,7 @@ export function ClienteFormModal({
                 id="cliente-apodo"
                 className="spiro-input"
                 type="text"
+                maxLength={80}
                 placeholder="Ej: Anita"
                 value={draft.apodo}
                 onChange={(e) => setDraft((prev) => ({ ...prev, apodo: e.target.value }))}
@@ -144,6 +146,7 @@ export function ClienteFormModal({
                 id="cliente-wa"
                 className="spiro-input"
                 type="text"
+                maxLength={40}
                 placeholder="Ej: +54 9 351 444-5555"
                 value={draft.whatsapp}
                 onChange={(e) => setDraft((prev) => ({ ...prev, whatsapp: e.target.value }))}
@@ -156,6 +159,7 @@ export function ClienteFormModal({
                 id="cliente-ig"
                 className="spiro-input"
                 type="text"
+                maxLength={80}
                 placeholder="Ej: @anita.3d"
                 value={draft.instagram}
                 onChange={(e) => setDraft((prev) => ({ ...prev, instagram: e.target.value }))}

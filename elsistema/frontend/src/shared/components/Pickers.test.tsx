@@ -83,10 +83,10 @@ describe('ClientePickerModal and ModeloPickerModal', () => {
       expect.objectContaining({ id: 2, apodo: 'Toto' }),
     );
 
-    // Inline "+ Nuevo cliente" closes picker and opens ClienteFormModal without stacking
+    // Inline "Nuevo cliente" closes picker and opens ClienteFormModal without stacking
     rerender(<ClientePickerModal open onClose={onClose} onSelect={onSelect} />);
     const pickerAgain = await screen.findByRole('dialog', { name: 'Buscar cliente' });
-    await user.click(within(pickerAgain).getByRole('button', { name: '+ Nuevo cliente' }));
+    await user.click(within(pickerAgain).getByRole('button', { name: 'Nuevo cliente' }));
 
     expect(screen.queryByRole('dialog', { name: 'Buscar cliente' })).not.toBeInTheDocument();
     const createDialog = await screen.findByRole('dialog', { name: 'Nuevo cliente' });
@@ -161,7 +161,7 @@ describe('ClientePickerModal and ModeloPickerModal', () => {
     expect(within(dialog).getByText('Dragón Articulado 25cm')).toBeInTheDocument();
     await user.clear(within(dialog).getByPlaceholderText(/Buscar por nombre o categoría/i));
 
-    await user.click(within(dialog).getByRole('button', { name: '+ Nuevo modelo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Nuevo modelo' }));
     expect(screen.queryByRole('dialog', { name: 'Buscar modelo' })).not.toBeInTheDocument();
 
     const createDialog = await screen.findByRole('dialog', { name: 'Nuevo modelo' });
@@ -173,5 +173,41 @@ describe('ClientePickerModal and ModeloPickerModal', () => {
         expect.objectContaining({ id: 12, nombre: 'Mate Imperial Spiro' }),
       );
     });
+  });
+
+  it('clears stale picker items when reopening fails', async () => {
+    let failLoad = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes')) {
+        if (failLoad) {
+          throw new Error('Failed to fetch');
+        }
+        return new Response(
+          JSON.stringify([
+            {
+              id: 1,
+              nombreCompleto: 'Ana Gómez',
+              apodo: null,
+              whatsapp: null,
+              instagram: null,
+              createdAt: '2026-12-01T10:00:00Z',
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const { rerender } = render(<ClientePickerModal open onClose={vi.fn()} onSelect={vi.fn()} />);
+    expect(await screen.findByText('Ana Gómez')).toBeInTheDocument();
+
+    failLoad = true;
+    rerender(<ClientePickerModal open={false} onClose={vi.fn()} onSelect={vi.fn()} />);
+    rerender(<ClientePickerModal open onClose={vi.fn()} onSelect={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument();
   });
 });

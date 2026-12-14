@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -84,5 +85,17 @@ class PedidoRequestValidationTest {
                 List.of(invalidPriceItem)
         );
         assertThat(validator.validate(invalidAmounts)).hasSize(4);
+    }
+
+    @Test
+    void rejectsNullElementInsideProductosList() {
+        PedidoRequest withNullElement = new PedidoRequest(
+                null, 1L, null, null, null,
+                null, null, null,
+                null, EstadoPedido.SOLICITADO,
+                null, null, null, null, null,
+                Arrays.asList((PedidoProductoRequest) null)
+        );
+        assertThat(validator.validate(withNullElement)).isNotEmpty();
     }
 }

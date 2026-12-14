@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Modelo } from './types';
 import { ModelosView } from './ModelosView';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -166,27 +167,27 @@ describe('ModelosView', () => {
 
   it('creates a name-only model, validates invalid URLs, discards cancelled edits, and deletes cleanly', async () => {
     let putCalls = 0;
+    const modelList: Modelo[] = [...SAMPLE_MODELOS];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (url === '/api/v1/modelos' && method === 'GET') {
-        return jsonResponse(SAMPLE_MODELOS);
+        return jsonResponse(modelList);
       }
       if (url === '/api/v1/modelos' && method === 'POST') {
-        return jsonResponse(
-          {
-            id: 3,
-            nombre: 'Llavero F1',
-            categoria: null,
-            urlOrigen: null,
-            rutaArchivoLocal: null,
-            urlPublicidadDrive: null,
-            notasTecnicas: null,
-            createdAt: '2026-12-11T17:00:00Z',
-            updatedAt: '2026-12-11T17:00:00Z',
-          },
-          201,
-        );
+        const created = {
+          id: 3,
+          nombre: 'Llavero F1',
+          categoria: null,
+          urlOrigen: null,
+          rutaArchivoLocal: null,
+          urlPublicidadDrive: null,
+          notasTecnicas: null,
+          createdAt: '2026-12-11T17:00:00Z',
+          updatedAt: '2026-12-11T17:00:00Z',
+        };
+        modelList.push(created);
+        return jsonResponse(created, 201);
       }
       if (url === '/api/v1/modelos/3/bitacora') {
         return jsonResponse([]);
@@ -239,5 +240,97 @@ describe('ModelosView', () => {
     await waitFor(() => {
       expect(screen.queryByText('Mate Imperial Spiro')).not.toBeInTheDocument();
     });
+  });
+
+  it('renders Sin evaluar instead of an empty StatusBadge when bitacora resultadoBitacora is null', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/modelos') {
+        return jsonResponse(SAMPLE_MODELOS);
+      }
+      if (url === '/api/v1/modelos/1/bitacora') {
+        return jsonResponse([
+          {
+            trabajoId: 99,
+            pedidoId: 88,
+            numeroPedido: 88,
+            pedidoProductoId: 199,
+            descripcionProducto: 'Dragón prueba',
+            clienteDisplay: 'Carlos',
+            estado: 'PENDIENTE',
+            resultadoBitacora: null,
+            tipoFilamento: null,
+            cantidadFilamentoG: null,
+            horasImpresion: null,
+            notasTecnicas: 'Pendiente de evaluación.',
+            urlFotoResultado: null,
+            fechaInicio: null,
+            fechaFin: null,
+            createdAt: '2026-12-12T10:00:00Z',
+          },
+        ]);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ModelosView />);
+
+    await screen.findByText('Dragón Articulado 25cm');
+    await user.click(screen.getByText('Dragón Articulado 25cm'));
+
+    const detail = screen.getByLabelText('Detalle del modelo');
+    expect(await within(detail).findByText('Sin evaluar')).toBeInTheDocument();
+  });
+
+  it('does not show Copiada on clipboard failure, renders Ver foto link, and hides detail when resource filter excludes selected', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/modelos') {
+        return jsonResponse(SAMPLE_MODELOS);
+      }
+      if (url === '/api/v1/modelos/2/bitacora') {
+        return jsonResponse([
+          {
+            trabajoId: 100,
+            pedidoId: 89,
+            numeroPedido: 89,
+            pedidoProductoId: 200,
+            descripcionProducto: 'Mate Imperial Spiro',
+            clienteDisplay: 'Ana Gómez',
+            estado: 'IMPRESO',
+            resultadoBitacora: 'BIEN',
+            tipoFilamento: 'PLA Negro',
+            cantidadFilamentoG: 95,
+            horasImpresion: 4,
+            notasTecnicas: 'Terminación brillante.',
+            urlFotoResultado: 'https://drive.google.com/foto-mate.jpg',
+            fechaInicio: '2026-12-12T08:00:00Z',
+            fechaFin: '2026-12-12T12:00:00Z',
+            createdAt: '2026-12-12T08:00:00Z',
+          },
+        ]);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Clipboard denied'));
+
+    const user = userEvent.setup();
+    const { container } = render(<ModelosView />);
+
+    await screen.findByText('Mate Imperial Spiro');
+    const copyBtns = screen.getAllByRole('button', { name: 'Copiar ruta' });
+    await user.click(copyBtns[1]);
+    expect(screen.queryByText('Copiada')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('Mate Imperial Spiro'));
+    const detail = screen.getByLabelText('Detalle del modelo');
+    const fotoLink = await within(detail).findByRole('link', { name: /Ver foto/i });
+    expect(fotoLink).toHaveAttribute('href', 'https://drive.google.com/foto-mate.jpg');
+    expect(fotoLink).toHaveAttribute('target', '_blank');
+
+    // Filter by 'origen' excludes model #2 (urlOrigen: null) -> detail panel must close
+    await user.selectOptions(screen.getByLabelText('Recursos'), 'origen');
+    expect(container.querySelector('.spiro-workspace-grid--split')).not.toBeInTheDocument();
   });
 });

@@ -63,8 +63,10 @@ export function ReportesView() {
   const [pendientes, setPendientes] = useState<PendienteImpresionItem[]>([]);
   const [saldos, setSaldos] = useState<SaldoPendientePedido[]>([]);
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [opsLoading, setOpsLoading] = useState(true);
+  const [commercialLoading, setCommercialLoading] = useState(true);
+  const [opsError, setOpsError] = useState<string | null>(null);
+  const [commercialError, setCommercialError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const dateValidationError = useMemo(() => {
@@ -77,8 +79,8 @@ export function ReportesView() {
   // Initial + manual refresh of operational lists
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setLoadError(null);
+    setOpsLoading(true);
+    setOpsError(null);
 
     Promise.all([
       obtenerPendientesImpresion(controller.signal),
@@ -92,11 +94,11 @@ export function ReportesView() {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
-        setLoadError(extractHumanErrorMessage(err, 'No se pudieron cargar los reportes.'));
+        setOpsError(extractHumanErrorMessage(err, 'No se pudieron cargar los reportes operativos.'));
       })
       .finally(() => {
         if (!controller.signal.aborted) {
-          setLoading(false);
+          setOpsLoading(false);
         }
       });
 
@@ -111,6 +113,8 @@ export function ReportesView() {
       return;
     }
     const controller = new AbortController();
+    setCommercialLoading(true);
+    setCommercialError(null);
     const filters = {
       ...(fechaDesde ? { fechaDesde } : {}),
       ...(fechaHasta ? { fechaHasta } : {}),
@@ -128,7 +132,12 @@ export function ReportesView() {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
-        setLoadError(extractHumanErrorMessage(err, 'No se pudieron cargar los reportes.'));
+        setCommercialError(extractHumanErrorMessage(err, 'No se pudieron cargar los reportes comerciales.'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCommercialLoading(false);
+        }
       });
 
     return () => {
@@ -166,6 +175,8 @@ export function ReportesView() {
   };
 
   const isCommercialTab = activeTab === 'clientes' || activeTab === 'modelos';
+  const activeError = isCommercialTab ? commercialError : opsError;
+  const activeLoading = isCommercialTab ? commercialLoading : opsLoading;
 
   return (
     <section aria-label="Reportes">
@@ -189,7 +200,7 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card">
           <span className="spiro-reportes-kpi-label">Facturación del período</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-facturacion">
-            {formatMoney(totalFacturacion)}
+            {commercialLoading ? '—' : formatMoney(totalFacturacion)}
           </span>
           <span className="spiro-reportes-kpi-meta">Sobre pedidos activos del período</span>
         </article>
@@ -197,17 +208,17 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--gold">
           <span className="spiro-reportes-kpi-label">Saldos por cobrar</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-saldos">
-            {formatMoney(totalSaldos)}
+            {opsLoading ? '—' : formatMoney(totalSaldos)}
           </span>
           <span className="spiro-reportes-kpi-meta">
-            {saldos.length} pedido(s) con saldo o a cotizar
+            {opsLoading ? 'Cargando...' : `${saldos.length} pedido(s) con saldo o a cotizar`}
           </span>
         </article>
 
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--info">
           <span className="spiro-reportes-kpi-label">Ítems por imprimir</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-pendientes">
-            {pendientes.length}
+            {opsLoading ? '—' : pendientes.length}
           </span>
           <span className="spiro-reportes-kpi-meta">Ordenados por fecha estimada</span>
         </article>
@@ -215,7 +226,7 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--danger">
           <span className="spiro-reportes-kpi-label">Ítems atrasados</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-atrasados">
-            {atrasadosCount}
+            {opsLoading ? '—' : atrasadosCount}
           </span>
           <span className="spiro-reportes-kpi-meta">Con entrega vencida hoy</span>
         </article>
@@ -330,10 +341,16 @@ export function ReportesView() {
         </section>
       )}
 
-      {loadError ? (
+      {isCommercialTab && dateValidationError ? (
         <section className="spiro-card">
           <div className="spiro-reportes-state-msg">
-            <p>{loadError}</p>
+            <p>Corregí el rango de fechas para visualizar los reportes comerciales.</p>
+          </div>
+        </section>
+      ) : activeError ? (
+        <section className="spiro-card">
+          <div className="spiro-reportes-state-msg">
+            <p>{activeError}</p>
             <button
               type="button"
               className="spiro-btn spiro-btn--neutral spiro-btn--sm"
@@ -343,7 +360,7 @@ export function ReportesView() {
             </button>
           </div>
         </section>
-      ) : loading ? (
+      ) : activeLoading ? (
         <section className="spiro-card" style={{ padding: 'var(--space-5)' }}>
           <DetailSkeleton kpiCount={4} rows={4} label="Cargando reportes..." />
         </section>

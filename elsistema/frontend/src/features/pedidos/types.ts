@@ -23,6 +23,14 @@ export type FiltroRapidoPedido =
   | 'ENTREGAS_SEMANA'
   | 'ATRASADOS';
 
+export type PedidoOrden =
+  | 'fecha_desc'
+  | 'fecha_asc'
+  | 'entrega_asc'
+  | 'monto_desc'
+  | 'monto_asc'
+  | 'estado';
+
 export interface PedidoResumen {
   id: number;
   numeroPedido: number;

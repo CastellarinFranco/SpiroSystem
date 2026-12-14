@@ -11,6 +11,7 @@ import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.PagoPedidoRepository;
 import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.utils.BusinessTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +53,7 @@ public class PagoService {
         }
 
         LocalDate fechaSenadoAnterior = pedido.getFechaSenado();
-        LocalDate fechaPago = request.fechaPago() != null ? request.fechaPago() : LocalDate.now();
+        LocalDate fechaPago = request.fechaPago() != null ? request.fechaPago() : BusinessTime.today();
         PagoPedido pago = PagoPedido.builder()
                 .pedido(pedido)
                 .tipo(request.tipo())
@@ -75,6 +76,21 @@ public class PagoService {
         }
         PagoPedido pago = pagoPedidoRepository.findByIdAndPedidoIdAndActivoTrue(pagoId, pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago activo no encontrado con id: " + pagoId));
+
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO
+                && !pedido.isExcepcionEntrega()
+                && pedido.getMontoTotal() != null) {
+            BigDecimal restanteSinEstePago = pagoPedidoRepository
+                    .findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(pedidoId).stream()
+                    .filter(p -> !pagoId.equals(p.getId()))
+                    .map(PagoPedido::getMonto)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (restanteSinEstePago.compareTo(pedido.getMontoTotal()) < 0) {
+                throw new BadRequestException(
+                        "No se puede anular un pago que dejaria saldo pendiente en un pedido ya entregado sin excepcion de entrega"
+                );
+            }
+        }
 
         LocalDate fechaSenadoAnterior = pedido.getFechaSenado();
         pago.markDeleted();
@@ -108,7 +124,7 @@ public class PagoService {
             fechaSaldado = activos.stream()
                     .map(PagoPedido::getFechaPago)
                     .max(LocalDate::compareTo)
-                    .orElse(LocalDate.now());
+                    .orElse(BusinessTime.today());
         }
 
         pedido.setMontoPagado(totalPagado);

@@ -341,4 +341,100 @@ describe('TrabajosView', () => {
     expect(within(detailPanel).getByRole('button', { name: 'Marcar impreso' })).toBeDisabled();
     expect(within(detailPanel).getByRole('button', { name: 'Editar registro' })).toBeEnabled();
   });
+
+  it('defaults null resultadoBitacora to Sin evaluar, clears stale bitacora on switch, and sends explicit clean flags', async () => {
+    const { trabajos, bitacoraByModelo } = createTrabajosFixture();
+    bitacoraByModelo[4] = [
+      {
+        ...bitacoraByModelo[4][0],
+        resultadoBitacora: null,
+      },
+    ];
+
+    let resolveModel5: ((res: Response) => void) | null = null;
+    let lastPatchBody: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/trabajos-impresion' && method === 'GET') {
+        return new Response(JSON.stringify(trabajos), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/modelos/4/bitacora' && method === 'GET') {
+        return new Response(JSON.stringify(bitacoraByModelo[4]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/modelos/5/bitacora' && method === 'GET') {
+        return await new Promise<Response>((resolve) => {
+          resolveModel5 = resolve;
+        });
+      }
+      if (url.startsWith('/api/v1/trabajos-impresion/') && method === 'PATCH') {
+        const id = Number(url.split('/').pop());
+        lastPatchBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const target = trabajos.find((t) => t.id === id) ?? trabajos[0];
+        return new Response(JSON.stringify({ ...target, tipoFilamento: null, resultadoBitacora: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<TrabajosView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('#74')).toBeInTheDocument();
+    });
+
+    // Select #74 (model 4) -> null resultadoBitacora displays 'Sin evaluar'
+    await user.click(screen.getByText('#74').closest('tr') as HTMLElement);
+    const detailPanel = screen.getByLabelText('Detalle del trabajo');
+    expect(await within(detailPanel).findByText('Sin evaluar')).toBeInTheDocument();
+
+    // Edit job #74: clear tipoFilamento, gramos, and set resultado to '' ('Sin evaluar')
+    await user.click(within(detailPanel).getByRole('button', { name: 'Editar registro' }));
+    const dialog = await screen.findByRole('dialog', { name: /Registro técnico del trabajo/i });
+    const resultadoSelect = within(dialog).getByLabelText('Resultado') as HTMLSelectElement;
+    expect(within(dialog).getByRole('option', { name: 'Sin evaluar' })).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Filamento'));
+    await user.clear(within(dialog).getByLabelText('Gramos (g)'));
+    await user.selectOptions(resultadoSelect, '');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar registro' }));
+
+    await waitFor(() => {
+      expect(lastPatchBody).not.toBeNull();
+    });
+    const savedPatch = lastPatchBody as unknown as Record<string, unknown>;
+    expect(savedPatch.tipoFilamento).toBe('');
+    expect(savedPatch.limpiarCantidadFilamentoG).toBe(true);
+    expect(savedPatch.resultadoBitacora).toBeNull();
+    expect(savedPatch.limpiarResultadoBitacora).toBe(true);
+
+    // Select #76 (no model, null resultado) -> TrabajoTechModal starts at '' (Sin evaluar), not 'BIEN'
+    await user.click(screen.getByText('#76').closest('tr') as HTMLElement);
+    await user.click(within(detailPanel).getByRole('button', { name: 'Editar registro' }));
+    const dialog76 = await screen.findByRole('dialog', { name: /Registro técnico del trabajo/i });
+    expect((within(dialog76).getByLabelText('Resultado') as HTMLSelectElement).value).toBe('');
+    await user.click(within(dialog76).getByRole('button', { name: 'Cancelar' }));
+
+    // Re-select #74 then switch to #73 (delayed model 5) -> model 4 bitácora must vanish immediately
+    await user.click(screen.getByText('#74').closest('tr') as HTMLElement);
+    expect(await within(detailPanel).findByText(/Subir retracción/i)).toBeInTheDocument();
+    await user.click(screen.getByText('#73').closest('tr') as HTMLElement);
+    expect(within(detailPanel).queryByText(/Subir retracción/i)).not.toBeInTheDocument();
+
+    (resolveModel5 as ((res: Response) => void) | null)?.(
+      new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    expect(
+      await within(detailPanel).findByText(/Sin impresiones anteriores registradas/i),
+    ).toBeInTheDocument();
+  });
 });

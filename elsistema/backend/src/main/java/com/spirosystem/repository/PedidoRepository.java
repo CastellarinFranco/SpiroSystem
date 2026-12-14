@@ -40,6 +40,14 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             """)
     List<Pedido> findAllActivosOrderByFechaAndNumero();
 
+    @Query("""
+            SELECT p FROM Pedido p
+            JOIN FETCH p.cliente c
+            WHERE p.activo = true
+            ORDER BY p.fechaSolicitado DESC, p.numeroPedido DESC
+            """)
+    List<Pedido> findAllActivosWithClienteOrderByFechaAndNumero();
+
     @Query(
             value = """
                     SELECT p.id FROM Pedido p
@@ -66,16 +74,35 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       )
                       AND (
                         :q = ''
-                        OR CAST(p.numeroPedido AS string) LIKE CONCAT('%', :q, '%')
-                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
-                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
+                        OR CAST(p.numeroPedido AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
                         OR EXISTS (
                             SELECT 1 FROM PedidoProducto pr
                             WHERE pr.pedido = p AND pr.activo = true
-                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
+                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
                         )
                       )
-                    ORDER BY p.fechaSolicitado DESC, p.numeroPedido DESC
+                    ORDER BY
+                      CASE
+                        WHEN :orden = 'estado' AND p.estado = com.spirosystem.enums.EstadoPedido.SOLICITADO THEN 1
+                        WHEN :orden = 'estado' AND p.estado = com.spirosystem.enums.EstadoPedido.PENDIENTE_IMPRESION THEN 2
+                        WHEN :orden = 'estado' AND p.estado = com.spirosystem.enums.EstadoPedido.REALIZADO THEN 3
+                        WHEN :orden = 'estado' AND p.estado = com.spirosystem.enums.EstadoPedido.ENTREGADO THEN 4
+                        WHEN :orden = 'estado' AND p.estado = com.spirosystem.enums.EstadoPedido.CANCELADO THEN 5
+                        ELSE 6
+                      END ASC,
+                      CASE WHEN :orden = 'monto_desc' AND p.montoTotal IS NULL THEN 1 ELSE 0 END ASC,
+                      CASE WHEN :orden = 'monto_desc' THEN p.montoTotal ELSE NULL END DESC,
+                      CASE WHEN :orden = 'monto_asc' AND p.montoTotal IS NULL THEN 1 ELSE 0 END ASC,
+                      CASE WHEN :orden = 'monto_asc' THEN p.montoTotal ELSE NULL END ASC,
+                      CASE WHEN :orden = 'entrega_asc' AND p.fechaEstimada IS NULL THEN 1 ELSE 0 END ASC,
+                      CASE WHEN :orden = 'entrega_asc' THEN p.fechaEstimada ELSE NULL END ASC,
+                      CASE WHEN :orden = 'fecha_asc' AND p.fechaSolicitado IS NULL THEN 1 ELSE 0 END ASC,
+                      CASE WHEN :orden = 'fecha_asc' THEN p.fechaSolicitado ELSE NULL END ASC,
+                      CASE WHEN :orden = 'fecha_asc' THEN p.numeroPedido ELSE NULL END ASC,
+                      p.fechaSolicitado DESC,
+                      p.numeroPedido DESC
                     """,
             countQuery = """
                     SELECT COUNT(p.id) FROM Pedido p
@@ -102,13 +129,13 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       )
                       AND (
                         :q = ''
-                        OR CAST(p.numeroPedido AS string) LIKE CONCAT('%', :q, '%')
-                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
-                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
+                        OR CAST(p.numeroPedido AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
                         OR EXISTS (
                             SELECT 1 FROM PedidoProducto pr
                             WHERE pr.pedido = p AND pr.activo = true
-                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string) LIKE CONCAT('%', :q, '%')
+                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
                         )
                       )
                     """
@@ -120,6 +147,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             @Param("saldo") String saldo,
             @Param("filtro") String filtro,
             @Param("q") String qLower,
+            @Param("orden") String orden,
             @Param("hoy") LocalDate hoy,
             @Param("finSemana") LocalDate finSemana,
             Pageable pageable

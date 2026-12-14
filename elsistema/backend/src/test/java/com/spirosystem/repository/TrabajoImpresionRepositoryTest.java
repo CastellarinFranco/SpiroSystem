@@ -115,6 +115,34 @@ class TrabajoImpresionRepositoryTest {
         assertThat(trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
                 prodUrgente.getId(), EstadoTrabajo.IMPRIMIENDO, trabajoSinFecha.getId()
         )).isTrue();
+
+        Pedido entregado = Pedido.builder()
+                .numeroPedido(base + 2)
+                .cliente(cliente)
+                .estado(EstadoPedido.ENTREGADO)
+                .build();
+        PedidoProducto prodEntregado = PedidoProducto.builder()
+                .modelo(modelo)
+                .descripcionProducto("Producto ya entregado")
+                .cantidad(1)
+                .estadoProducto(EstadoProducto.REALIZADO)
+                .build();
+        entregado.agregarProducto(prodEntregado);
+        pedidoRepository.saveAndFlush(entregado);
+
+        TrabajoImpresion pendienteEnEntregado = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
+                .pedidoProducto(prodEntregado)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .build());
+        TrabajoImpresion impresoEnEntregado = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
+                .pedidoProducto(prodEntregado)
+                .estado(EstadoTrabajo.IMPRESO)
+                .build());
+
+        assertThat(trabajoImpresionRepository.findActivosConFiltros(null, entregado.getId(), null))
+                .extracting(TrabajoImpresion::getId)
+                .containsExactly(impresoEnEntregado.getId())
+                .doesNotContain(pendienteEnEntregado.getId());
     }
 
     @Test

@@ -104,7 +104,7 @@ class ReporteServiceTest {
         Pedido p6InactiveClient = buildPedido(15L, 15, inactivo, LocalDate.of(2026, 12, 8), null,
                 new BigDecimal("9000"), BigDecimal.ZERO, EstadoPedido.SOLICITADO, false);
 
-        when(pedidoRepository.findAllActivosOrderByFechaAndNumero())
+        when(pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero())
                 .thenReturn(List.of(p1, p2, p3Canceled, p4Carlos, p5OutOfRange, p6InactiveClient));
 
         List<ClienteFrecuenteResponse> result = reporteService.clientesFrecuentes(
@@ -218,7 +218,7 @@ class ReporteServiceTest {
 
         when(pedidoProductoRepository.findAllActivosConPedidoClienteYModelo())
                 .thenReturn(List.of(prodOverdue, prodDeliveredOrder, prodRealizado));
-        when(pedidoRepository.findAllActivosOrderByFechaAndNumero())
+        when(pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero())
                 .thenReturn(List.of(aCotizarOrder, overdueOrder, deliveredWithExcepcion, paidOrder, canceledOrder));
 
         List<PendienteImpresionResponse> pendientes = reporteService.pendientesImpresion();

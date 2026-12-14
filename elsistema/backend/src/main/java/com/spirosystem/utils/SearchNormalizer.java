@@ -33,6 +33,21 @@ public final class SearchNormalizer {
     }
 
     /**
+     * Normaliza un texto de búsqueda para comparaciones insensibles a mayúsculas y tildes,
+     * escapando comodines SQL LIKE ({@code !}, {@code %}, {@code _}) para usar con {@code ESCAPE '!'}.
+     */
+    public static String normalizeForLike(String value) {
+        String normalized = normalizeForSearch(value);
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        return normalized
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+    }
+
+    /**
      * Normaliza un texto de búsqueda devolviendo {@code null} cuando está vacío o en blanco.
      *
      * @param value texto de entrada

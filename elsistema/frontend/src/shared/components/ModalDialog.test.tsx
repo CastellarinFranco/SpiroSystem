@@ -100,4 +100,21 @@ describe('Shared UI components', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('prevents closing via button, Escape, and backdrop when disableClose is true', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <ModalDialog open disableClose title="Guardando" onClose={onClose}>
+        <p>Espere...</p>
+      </ModalDialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Guardando' });
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    await user.click(dialog.parentElement as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

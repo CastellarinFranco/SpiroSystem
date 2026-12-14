@@ -13,6 +13,7 @@ import com.spirosystem.enums.EstadoProducto;
 import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.repository.PedidoProductoRepository;
 import com.spirosystem.repository.PedidoRepository;
+import com.spirosystem.utils.BusinessTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +46,7 @@ public class ReporteService {
         validateRangeAndLimit(fechaDesde, fechaHasta, limit);
 
         Map<Long, ClienteAccumulator> byCliente = new HashMap<>();
-        for (Pedido p : pedidoRepository.findAllActivosOrderByFechaAndNumero()) {
+        for (Pedido p : pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero()) {
             if (!p.isActivo() || p.getEstado() == EstadoPedido.CANCELADO) {
                 continue;
             }
@@ -116,7 +117,7 @@ public class ReporteService {
     }
 
     public List<PendienteImpresionResponse> pendientesImpresion() {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = BusinessTime.today();
         return pedidoProductoRepository.findAllActivosConPedidoClienteYModelo().stream()
                 .filter(PedidoProducto::isActivo)
                 .filter(item -> item.getEstadoProducto() == EstadoProducto.PENDIENTE_IMPRESION
@@ -139,7 +140,7 @@ public class ReporteService {
     }
 
     public List<SaldoPendienteResponse> saldosPendientes() {
-        return pedidoRepository.findAllActivosOrderByFechaAndNumero().stream()
+        return pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero().stream()
                 .filter(Pedido::isActivo)
                 .filter(p -> p.getEstado() != EstadoPedido.CANCELADO)
                 .filter(this::hasPendingBalanceOrQuote)

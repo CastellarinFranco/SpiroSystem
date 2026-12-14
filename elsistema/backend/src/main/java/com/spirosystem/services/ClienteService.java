@@ -36,7 +36,7 @@ public class ClienteService {
     private final ClienteRepository clienteRepository;
 
     public List<ClienteResumenResponse> listar(String q) {
-        String filtro = SearchNormalizer.normalizeForSearchOrNull(q);
+        String filtro = SearchNormalizer.normalizeForLike(q);
         return clienteRepository.buscarActivos(filtro).stream()
                 .map(this::toResumenResponse)
                 .toList();
@@ -62,9 +62,9 @@ public class ClienteService {
             throw new BadRequestException("Canal de contacto no soportado: " + canal);
         }
 
-        String nombreNorm = SearchNormalizer.normalizeForSearch(nombre);
-        String waNorm = SearchNormalizer.normalizeForSearch(whatsapp);
-        String igNorm = SearchNormalizer.normalizeForSearch(instagram);
+        String nombreNorm = SearchNormalizer.normalizeForLike(nombre);
+        String waNorm = SearchNormalizer.normalizeForLike(whatsapp);
+        String igNorm = SearchNormalizer.normalizeForLike(instagram);
         String ordenNorm = normalizeFilterLower(orden);
         Pageable pageable = PageRequest.of(page, size);
 
@@ -118,7 +118,9 @@ public class ClienteService {
     public void eliminar(Long id) {
         Cliente cliente = findActiveById(id);
         if (clienteRepository.countPedidosActivosEnCurso(id) > 0) {
-            throw new ConflictException("No se puede eliminar el cliente porque tiene pedidos activos en curso");
+            throw new ConflictException(
+                    "No se puede eliminar el cliente porque tiene pedidos activos en curso o con saldo pendiente"
+            );
         }
         cliente.markDeleted();
         clienteRepository.save(cliente);

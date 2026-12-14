@@ -14,11 +14,6 @@ export interface TrabajoTechModalProps {
   onSaved: (updated: TrabajoImpresion) => void;
 }
 
-function toNullableText(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 function toNullablePositiveNumber(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -38,7 +33,7 @@ export function TrabajoTechModal({
   onSaved,
 }: TrabajoTechModalProps) {
   const [tipoFilamento, setTipoFilamento] = useState('');
-  const [resultadoBitacora, setResultadoBitacora] = useState<ResultadoBitacora>('BIEN');
+  const [resultadoBitacora, setResultadoBitacora] = useState<ResultadoBitacora | ''>('');
   const [cantidadFilamentoRaw, setCantidadFilamentoRaw] = useState('');
   const [horasRaw, setHorasRaw] = useState('');
   const [urlFotoResultado, setUrlFotoResultado] = useState('');
@@ -53,7 +48,7 @@ export function TrabajoTechModal({
     setError(null);
     setSubmitting(false);
     setTipoFilamento(trabajo.tipoFilamento ?? '');
-    setResultadoBitacora(trabajo.resultadoBitacora ?? 'BIEN');
+    setResultadoBitacora(trabajo.resultadoBitacora ?? '');
     setCantidadFilamentoRaw(
       trabajo.cantidadFilamentoG !== null ? String(trabajo.cantidadFilamentoG) : '',
     );
@@ -88,12 +83,15 @@ export function TrabajoTechModal({
     setSubmitting(true);
     try {
       const updated = await actualizarTrabajo(trabajo.id, {
-        tipoFilamento: toNullableText(tipoFilamento),
+        tipoFilamento: tipoFilamento.trim(),
         cantidadFilamentoG: grams,
         horasImpresion: hours,
-        resultadoBitacora,
-        notasTecnicas: toNullableText(notasTecnicas),
-        urlFotoResultado: toNullableText(urlFotoResultado),
+        resultadoBitacora: resultadoBitacora === '' ? null : resultadoBitacora,
+        notasTecnicas: notasTecnicas.trim(),
+        urlFotoResultado: urlFotoResultado.trim(),
+        limpiarCantidadFilamentoG: cantidadFilamentoRaw.trim() === '',
+        limpiarHorasImpresion: horasRaw.trim() === '',
+        limpiarResultadoBitacora: resultadoBitacora === '',
       });
       onSaved(updated);
     } catch (err: unknown) {
@@ -104,7 +102,7 @@ export function TrabajoTechModal({
   };
 
   return (
-    <ModalDialog open={open} title="Registro técnico del trabajo" onClose={onClose}>
+    <ModalDialog open={open} title="Registro técnico del trabajo" disableClose={submitting} onClose={onClose}>
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="spiro-modal-body">
           {error && (
@@ -120,6 +118,7 @@ export function TrabajoTechModal({
                 id="t-filamento"
                 className="spiro-input"
                 type="text"
+                maxLength={80}
                 placeholder="Ej: PLA Silk Dorado"
                 value={tipoFilamento}
                 onChange={(e) => setTipoFilamento(e.target.value)}
@@ -132,8 +131,9 @@ export function TrabajoTechModal({
                 id="t-resultado"
                 className="spiro-select"
                 value={resultadoBitacora}
-                onChange={(e) => setResultadoBitacora(e.target.value as ResultadoBitacora)}
+                onChange={(e) => setResultadoBitacora(e.target.value as ResultadoBitacora | '')}
               >
+                <option value="">Sin evaluar</option>
                 <option value="BIEN">Bien</option>
                 <option value="CON_DETALLES">Con detalles</option>
                 <option value="PROBLEMA_DETECTADO">Problema detectado</option>
@@ -172,6 +172,7 @@ export function TrabajoTechModal({
                 id="t-foto"
                 className="spiro-input"
                 type="url"
+                maxLength={500}
                 placeholder="https://..."
                 value={urlFotoResultado}
                 onChange={(e) => setUrlFotoResultado(e.target.value)}

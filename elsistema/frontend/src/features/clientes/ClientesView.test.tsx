@@ -640,4 +640,106 @@ describe('ClientesView', () => {
       expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
     });
   });
+
+  it('aborts opening edit modal with error toast when fetching client details fails, preventing notas wipe', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/clientes/paginado')) {
+        return respondClientesPaginado(url, SAMPLE_CLIENTES);
+      }
+      if (url === '/api/v1/clientes/1') {
+        return new Response(
+          JSON.stringify({ status: 500, code: 'INTERNAL_ERROR', message: 'Error temporal en BD' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ClientesView />);
+
+    await screen.findByText('Ana Gómez');
+    const anaRow = screen.getByText('Ana Gómez').closest('tr') as HTMLElement;
+    await user.click(within(anaRow).getByRole('button', { name: 'Editar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Error temporal en BD/i);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Editar cliente' })).not.toBeInTheDocument();
+  });
+
+  it('resets page to 0 when creating a client from page 2 and keeps detail split panel open', async () => {
+    const manyClients: ClienteResumen[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: idx + 1,
+      nombreCompleto: `Cliente ${idx + 1}`,
+      apodo: null,
+      whatsapp: null,
+      instagram: null,
+      createdAt: `2026-12-${String(20 - idx).padStart(2, '0')}T10:00:00Z`,
+    }));
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/v1/clientes/paginado') && method === 'GET') {
+        return respondClientesPaginado(url, manyClients);
+      }
+      if (url === '/api/v1/clientes' && method === 'POST') {
+        const created = {
+          id: 99,
+          nombreCompleto: 'Nuevo Cliente P0',
+          apodo: null,
+          whatsapp: null,
+          instagram: null,
+          notas: null,
+          cantidadPedidos: 0,
+          totalGastado: 0,
+          createdAt: '2026-12-25T10:00:00Z',
+          updatedAt: '2026-12-25T10:00:00Z',
+        };
+        manyClients.unshift(created);
+        return jsonResponse(created, 201);
+      }
+      if (url === '/api/v1/clientes/99' && method === 'GET') {
+        return jsonResponse({
+          id: 99,
+          nombreCompleto: 'Nuevo Cliente P0',
+          apodo: null,
+          whatsapp: null,
+          instagram: null,
+          notas: null,
+          cantidadPedidos: 0,
+          totalGastado: 0,
+          createdAt: '2026-12-25T10:00:00Z',
+          updatedAt: '2026-12-25T10:00:00Z',
+        });
+      }
+      if (url === '/api/v1/pedidos?clienteId=99' && method === 'GET') {
+        return jsonResponse([]);
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    const { container } = render(<ClientesView />);
+
+    await screen.findByText('Cliente 1');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByText('Cliente 11');
+
+    await user.click(screen.getByRole('button', { name: /Nuevo cliente/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuevo cliente' });
+    await user.type(within(dialog).getByLabelText(/Nombre completo/i), 'Nuevo Cliente P0');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cliente' }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/api\/v1\/clientes\/paginado\?page=0/),
+        expect.anything(),
+      );
+    });
+    expect(container.querySelector('.spiro-workspace-grid--split')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nuevo Cliente P0' })).toBeInTheDocument();
+  });
 });

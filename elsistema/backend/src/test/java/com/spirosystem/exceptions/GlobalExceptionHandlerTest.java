@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -74,6 +76,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/data-integrity")
         void dataIntegrity() {
             throw new DataIntegrityViolationException("could not execute statement [ERROR: duplicate key]");
+        }
+
+        @GetMapping("/arithmetic")
+        void arithmetic() {
+            throw new ArithmeticException("Non-terminating decimal expansion");
+        }
+
+        @GetMapping("/boom")
+        void boom() {
+            throw new RuntimeException("SENSITIVE_SQL_DETAILS");
         }
     }
 
@@ -133,5 +145,27 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONFLICT"))
                 .andExpect(jsonPath("$.message").value("Conflicto de integridad con los datos existentes"));
+    }
+
+    @Test
+    void handlesMethodNotAllowedUnsupportedMediaTypeArithmeticAndInternalErrorsUniformly() throws Exception {
+        mockMvc.perform(post("/api/v1/test-errors/not-found"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+
+        mockMvc.perform(post("/api/v1/test-errors/validation")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+
+        mockMvc.perform(get("/api/v1/test-errors/arithmetic"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        mockMvc.perform(get("/api/v1/test-errors/boom"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.message").value("Ocurrio un error interno inesperado"));
     }
 }

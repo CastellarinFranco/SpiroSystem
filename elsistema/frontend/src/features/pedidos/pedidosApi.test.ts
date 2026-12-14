@@ -366,6 +366,20 @@ describe('pedidosApi', () => {
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 12,
+            totalPages: 2,
+            first: true,
+            last: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
       );
 
     const pageRes = await listarPedidosPaginados({
@@ -386,6 +400,17 @@ describe('pedidosApi', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       '/api/v1/pedidos/contadores',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    await listarPedidosPaginados({
+      page: 0,
+      size: 10,
+      orden: 'monto_desc',
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/pedidos/paginado?page=0&size=10&orden=monto_desc',
       expect.objectContaining({ method: 'GET' }),
     );
   });

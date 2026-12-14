@@ -24,8 +24,8 @@ public class ModeloService {
 
     public List<ModeloResponse> listar(String q, String categoria) {
         return modeloRepository.buscarActivos(
-                        SearchNormalizer.normalizeForSearchOrNull(q),
-                        SearchNormalizer.normalizeForSearchOrNull(categoria)
+                        SearchNormalizer.normalizeForLike(q),
+                        SearchNormalizer.normalizeForSearch(categoria)
                 ).stream()
                 .map(this::toResponse)
                 .toList();

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +34,7 @@ class ModeloServiceTest {
     private ModeloService modeloService;
 
     @Test
-    void listarNormalizesBlankFiltersToNullAndMapsResponses() {
+    void listarNormalizesBlankFiltersToEmptyStringAndMapsResponses() {
         Modelo dragon = Modelo.builder()
                 .id(1L)
                 .nombre("Dragon Articulado")
@@ -41,15 +42,16 @@ class ModeloServiceTest {
                 .build();
         dragon.setCreatedAt(Instant.now());
 
-        when(modeloRepository.buscarActivos(null, null)).thenReturn(List.of(dragon));
+        when(modeloRepository.buscarActivos("", "")).thenReturn(List.of(dragon));
         when(modeloRepository.buscarActivos("dragon", "decoracion")).thenReturn(List.of(dragon));
 
+        assertThat(modeloService.listar(null, null)).hasSize(1);
         assertThat(modeloService.listar("  ", "   ")).hasSize(1);
-        List<ModeloResponse> filtered = modeloService.listar("  dragon ", " Decoracion ");
+        List<ModeloResponse> filtered = modeloService.listar("  Dragón ", " Decoración ");
 
         assertThat(filtered).hasSize(1);
         assertThat(filtered.get(0).nombre()).isEqualTo("Dragon Articulado");
-        verify(modeloRepository).buscarActivos(null, null);
+        verify(modeloRepository, times(2)).buscarActivos("", "");
         verify(modeloRepository).buscarActivos("dragon", "decoracion");
     }
 

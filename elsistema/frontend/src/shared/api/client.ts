@@ -73,50 +73,81 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     }
   }
 
+  let timedOut = false;
   const timer = globalThis.setTimeout(() => {
+    timedOut = true;
     timeoutController.abort(new DOMException('Request timed out', 'AbortError'));
   }, timeoutMs);
 
   try {
-    const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
-      ...rest,
-      headers: {
-        Accept: 'application/json',
-        ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...headers,
-      },
-      signal: timeoutController.signal,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+        ...rest,
+        headers: {
+          Accept: 'application/json',
+          ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...headers,
+        },
+        signal: timeoutController.signal,
+      });
 
-    if (response.status === 204) {
-      return undefined as T;
-    }
+      if (response.status === 204) {
+        return undefined as T;
+      }
 
-    const contentType = response.headers.get('content-type') ?? '';
-    const isJson = contentType.toLowerCase().includes('json');
+      const contentType = response.headers.get('content-type') ?? '';
+      const isJson = contentType.toLowerCase().includes('json');
 
-    if (!response.ok) {
-      if (isJson) {
-        const errorBody = (await response.json()) as ApiErrorResponse;
+      if (!response.ok) {
+        if (isJson) {
+          let errorBody: Partial<ApiErrorResponse> = {};
+          try {
+            errorBody = (await response.json()) as ApiErrorResponse;
+          } catch {
+            // Ignora JSON malformado en respuestas de error HTTP y usa fallback HTTP_status
+          }
+          throw new ApiError({
+            ...errorBody,
+            status: errorBody.status ?? response.status,
+            code: errorBody.code ?? `HTTP_${response.status}`,
+            message: errorBody.message ?? `HTTP ${response.status}`,
+          });
+        }
         throw new ApiError({
-          ...errorBody,
-          status: errorBody.status ?? response.status,
-          code: errorBody.code ?? `HTTP_${response.status}`,
-          message: errorBody.message ?? `HTTP ${response.status}`,
+          status: response.status,
+          code: `HTTP_${response.status}`,
+          message: `HTTP ${response.status}`,
         });
       }
-      throw new ApiError({
-        status: response.status,
-        code: `HTTP_${response.status}`,
-        message: `HTTP ${response.status}`,
-      });
-    }
 
-    if (!isJson) {
-      throw new Error('La respuesta del servidor no es JSON valido');
-    }
+      if (!isJson) {
+        throw new ApiError({
+          status: response.status,
+          code: 'INVALID_JSON',
+          message: 'La respuesta del servidor no es JSON válido.',
+        });
+      }
 
-    return (await response.json()) as T;
+      try {
+        return (await response.json()) as T;
+      } catch {
+        throw new ApiError({
+          status: response.status,
+          code: 'INVALID_JSON',
+          message: 'La respuesta del servidor no pudo interpretarse como JSON válido.',
+        });
+      }
+    } catch (err: unknown) {
+      if (timedOut && !externalSignal?.aborted) {
+        throw new ApiError({
+          status: 408,
+          code: 'REQUEST_TIMEOUT',
+          message: 'El servidor tardó demasiado en responder. Intentá nuevamente.',
+        });
+      }
+      throw err;
+    }
   } finally {
     globalThis.clearTimeout(timer);
     externalSignal?.removeEventListener('abort', onExternalAbort);

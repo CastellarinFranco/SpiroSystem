@@ -16,6 +16,7 @@ import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
 import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.MedioPago;
+import com.spirosystem.enums.ResultadoBitacora;
 import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.BusinessRuleException;
@@ -657,7 +658,7 @@ class PedidoServiceTest {
                 null, null, null, null, null,
                 List.of(new PedidoProductoRequest(null, null, "Llavero", 1, new BigDecimal("10000.00"), null, null))
         );
-        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(910L)).thenReturn(List.of());
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(91L)).thenReturn(List.of());
 
         pedidoService.crear(createReq);
 
@@ -688,7 +689,7 @@ class PedidoServiceTest {
                 .build();
 
         when(pedidoRepository.findByIdAndActivoTrue(92L)).thenReturn(Optional.of(enProduccion));
-        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(920L))
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(92L))
                 .thenReturn(List.of(jobPendiente));
 
         PedidoResponse delivered = pedidoService.entregar(92L, new EntregarPedidoRequest(base.plusDays(3), false, null));
@@ -710,5 +711,263 @@ class PedidoServiceTest {
         assertThat(jobActivoEliminar.isActivo()).isFalse();
         assertThat(jobActivoEliminar.getDeletedAt()).isNotNull();
         verify(trabajoImpresionRepository).saveAll(List.of(jobActivoEliminar));
+    }
+
+    @Test
+    void actualizarEstadoProductoRecalculatesTotalFechaSaldadoAndDegradesOrSoftDeletesJobs() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Lucas").build();
+        Pedido pedido = Pedido.builder()
+                .id(120L)
+                .numeroPedido(320)
+                .cliente(cliente)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prod1 = PedidoProducto.builder()
+                .id(1201L)
+                .descripcionProducto("Item A")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("5000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prod2 = PedidoProducto.builder()
+                .id(1202L)
+                .descripcionProducto("Item B")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("5000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        pedido.agregarProducto(prod1);
+        pedido.agregarProducto(prod2);
+
+        TrabajoImpresion job1 = TrabajoImpresion.builder()
+                .id(1210L).pedidoProducto(prod1).estado(EstadoTrabajo.PENDIENTE).build();
+        TrabajoImpresion job2 = TrabajoImpresion.builder()
+                .id(1220L).pedidoProducto(prod2).estado(EstadoTrabajo.PENDIENTE).build();
+
+        when(pedidoRepository.findByIdAndActivoTrue(120L)).thenReturn(Optional.of(pedido));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1202L, 120L)).thenReturn(Optional.of(prod2));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1201L, 120L)).thenReturn(Optional.of(prod1));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(120L)).thenReturn(List.of(job1, job2));
+
+        // Cancelar Item B -> nuevo total 5000.00, coincide con pagado 5000.00 => fechaSaldado calculada y job2 eliminado logico
+        PedidoResponse afterCancel = pedidoService.actualizarEstadoProducto(
+                120L, 1202L, new ActualizarEstadoProductoRequest(EstadoProducto.CANCELADO)
+        );
+        assertThat(afterCancel.montoTotal()).isEqualByComparingTo("5000.00");
+        assertThat(afterCancel.saldoPendiente()).isEqualByComparingTo("0.00");
+        assertThat(afterCancel.fechaSaldado()).isNotNull();
+        assertThat(job2.isActivo()).isFalse();
+
+        // Completar Item A -> pedido pasa a REALIZADO
+        pedidoService.actualizarEstadoProducto(
+                120L, 1201L, new ActualizarEstadoProductoRequest(EstadoProducto.REALIZADO)
+        );
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.REALIZADO);
+
+        // Reactivar Item B en PENDIENTE_IMPRESION -> recalcula total a 10000.00, limpia fechaSaldado y degrada pedido
+        PedidoResponse afterReactivate = pedidoService.actualizarEstadoProducto(
+                120L, 1202L, new ActualizarEstadoProductoRequest(EstadoProducto.PENDIENTE_IMPRESION)
+        );
+        assertThat(afterReactivate.montoTotal()).isEqualByComparingTo("10000.00");
+        assertThat(afterReactivate.saldoPendiente()).isEqualByComparingTo("5000.00");
+        assertThat(afterReactivate.fechaSaldado()).isNull();
+        assertThat(afterReactivate.estado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+
+        // Revertir Item A a SOLICITADO -> da de baja logica su trabajo activo y preserva total manual fuera de cancelacion
+        pedido.setMontoTotal(new BigDecimal("9200.00"));
+        PedidoResponse backSolicitado = pedidoService.actualizarEstadoProducto(
+                120L, 1201L, new ActualizarEstadoProductoRequest(EstadoProducto.SOLICITADO)
+        );
+        assertThat(backSolicitado.montoTotal()).isEqualByComparingTo("9200.00");
+        assertThat(job1.isActivo()).isFalse();
+        assertThat(job1.getDeletedAt()).isNotNull();
+    }
+
+    @Test
+    void actualizarBlocksRealizadoToCanceladoPreservesTotalOnCancelAndKeepsProblemaBitacora() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Nora").build();
+        Pedido realizado = Pedido.builder()
+                .id(130L)
+                .numeroPedido(330)
+                .cliente(cliente)
+                .estado(EstadoPedido.REALIZADO)
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrue(130L)).thenReturn(Optional.of(realizado));
+
+        PedidoRequest cancelRealizadoReq = new PedidoRequest(
+                null, 1L, null, null, null, null, null, null, null, EstadoPedido.CANCELADO,
+                null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Item", 1, new BigDecimal("4000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(130L, cancelRealizadoReq))
+                .isInstanceOf(BadRequestException.class);
+
+        // Cancelar pedido PENDIENTE_IMPRESION via PUT sin montoTotal preserva montoTotal y fechaSaldado historicos
+        LocalDate fechaSaldado = LocalDate.of(2026, 12, 8);
+        Pedido pendiente = Pedido.builder()
+                .id(131L)
+                .numeroPedido(331)
+                .cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 5))
+                .montoTotal(new BigDecimal("9500.00"))
+                .montoPagado(new BigDecimal("9500.00"))
+                .fechaSaldado(fechaSaldado)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prodConFallo = PedidoProducto.builder()
+                .id(1311L)
+                .descripcionProducto("Soporte")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("9500.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        pendiente.agregarProducto(prodConFallo);
+
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.findByIdAndActivoTrue(131L)).thenReturn(Optional.of(pendiente));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(131L)).thenReturn(List.of());
+
+        PedidoResponse canceledByPut = pedidoService.actualizar(131L, new PedidoRequest(
+                null, 1L, LocalDate.of(2026, 12, 5), null, null, null, null, null, null,
+                EstadoPedido.CANCELADO, null, null, null, null, null,
+                List.of(new PedidoProductoRequest(1311L, null, "Soporte", 1, new BigDecimal("9500.00"), null, EstadoProducto.CANCELADO))
+        ));
+        assertThat(canceledByPut.montoTotal()).isEqualByComparingTo("9500.00");
+        assertThat(canceledByPut.fechaSaldado()).isEqualTo(fechaSaldado);
+
+        // syncTrabajosForPedido no sobrescribe un intento previo con PROBLEMA_DETECTADO
+        Pedido conFalloPrevio = Pedido.builder()
+                .id(132L)
+                .numeroPedido(332)
+                .cliente(cliente)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto itemFallo = PedidoProducto.builder()
+                .id(1321L)
+                .descripcionProducto("Figura")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        conFalloPrevio.agregarProducto(itemFallo);
+        TrabajoImpresion intentoFallido = TrabajoImpresion.builder()
+                .id(1390L)
+                .pedidoProducto(itemFallo)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .resultadoBitacora(ResultadoBitacora.PROBLEMA_DETECTADO)
+                .notasTecnicas("Se corto luz")
+                .build();
+
+        when(pedidoRepository.findByIdAndActivoTrue(132L)).thenReturn(Optional.of(conFalloPrevio));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1321L, 132L))
+                .thenReturn(Optional.of(itemFallo));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(132L))
+                .thenReturn(List.of(intentoFallido));
+
+        pedidoService.actualizarEstadoProducto(
+                132L, 1321L, new ActualizarEstadoProductoRequest(EstadoProducto.IMPRIMIENDO)
+        );
+        assertThat(intentoFallido.getEstado()).isEqualTo(EstadoTrabajo.PENDIENTE);
+        assertThat(intentoFallido.getResultadoBitacora()).isEqualTo(ResultadoBitacora.PROBLEMA_DETECTADO);
+        ArgumentCaptor<TrabajoImpresion> newJobCaptor = ArgumentCaptor.forClass(TrabajoImpresion.class);
+        verify(trabajoImpresionRepository).save(newJobCaptor.capture());
+        assertThat(newJobCaptor.getValue().getEstado()).isEqualTo(EstadoTrabajo.IMPRIMIENDO);
+        assertThat(newJobCaptor.getValue().getResultadoBitacora()).isNull();
+    }
+
+    @Test
+    void entregarBlocksRedeliveryMergesExceptionNotesAndUpdateAllowsUnchangedFechaEstimada() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Beto").build();
+        Pedido yaEntregado = Pedido.builder()
+                .id(140L).numeroPedido(340).cliente(cliente)
+                .estado(EstadoPedido.ENTREGADO)
+                .montoTotal(new BigDecimal("1000.00"))
+                .montoPagado(new BigDecimal("1000.00"))
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrue(140L)).thenReturn(Optional.of(yaEntregado));
+        assertThatThrownBy(() -> pedidoService.entregar(140L, new EntregarPedidoRequest(LocalDate.now(), false, null)))
+                .isInstanceOf(BadRequestException.class);
+
+        // Fusiona notasExcepcion al entregar sin sobrescribir la nota de sena previa
+        Pedido realizado = Pedido.builder()
+                .id(141L).numeroPedido(341).cliente(cliente)
+                .estado(EstadoPedido.REALIZADO)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("2000.00"))
+                .excepcionSena(true)
+                .notasExcepcion("Sena acordada 20%")
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrue(141L)).thenReturn(Optional.of(realizado));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(141L)).thenReturn(List.of());
+
+        PedidoResponse delivered = pedidoService.entregar(
+                141L,
+                new EntregarPedidoRequest(LocalDate.of(2026, 12, 14), true, "Retira hoy y paga viernes")
+        );
+        assertThat(delivered.notasExcepcion()).isEqualTo("Sena acordada 20% · Retira hoy y paga viernes");
+
+        // No duplica prefijo si el frontend ya envio notas fusionadas
+        Pedido conNotaPrevia = Pedido.builder()
+                .id(143L).numeroPedido(343).cliente(cliente)
+                .estado(EstadoPedido.REALIZADO)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("2000.00"))
+                .excepcionSena(true)
+                .notasExcepcion("Sena acordada 20%")
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrue(143L)).thenReturn(Optional.of(conNotaPrevia));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(143L)).thenReturn(List.of());
+        PedidoResponse deliveredNoDup = pedidoService.entregar(
+                143L,
+                new EntregarPedidoRequest(LocalDate.of(2026, 12, 14), true, "Sena acordada 20% · Paga viernes")
+        );
+        assertThat(deliveredNoDup.notasExcepcion()).isEqualTo("Sena acordada 20% · Paga viernes");
+
+        // Crear pedido CANCELADO con pago inicial > 0 falla
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(341);
+        PedidoRequest canceledWithPayment = new PedidoRequest(
+                null, 1L, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15),
+                new BigDecimal("5000.00"), null, new BigDecimal("10000.00"), MedioPago.EFECTIVO,
+                EstadoPedido.CANCELADO, null, null, null, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Item", 1, new BigDecimal("10000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.crear(canceledWithPayment))
+                .isInstanceOf(BadRequestException.class);
+
+        // Actualizar solo notas con fechaEstimada sin cambios respecto a pedido guardado no dispara falso 422 RN-PE-04
+        LocalDate fechaSol = LocalDate.of(2026, 12, 1);
+        LocalDate fechaSen = LocalDate.of(2026, 12, 10);
+        LocalDate fechaEstOriginal = LocalDate.of(2026, 12, 14); // 4 dias desde fechaSen (<7), pero valida desde fechaSol (13) y sin cambios
+        Pedido conSenaTardia = Pedido.builder()
+                .id(142L).numeroPedido(342).cliente(cliente)
+                .fechaSolicitado(fechaSol)
+                .fechaSenado(fechaSen)
+                .fechaEstimada(fechaEstOriginal)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prod = PedidoProducto.builder()
+                .id(1421L).descripcionProducto("Pieza").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00")).estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        conSenaTardia.agregarProducto(prod);
+        when(pedidoRepository.findByIdAndActivoTrue(142L)).thenReturn(Optional.of(conSenaTardia));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(142L)).thenReturn(List.of());
+
+        PedidoResponse updatedNotasOnly = pedidoService.actualizar(142L, new PedidoRequest(
+                null, 1L, fechaSol, fechaSen, fechaEstOriginal, null, null, new BigDecimal("10000.00"),
+                null, EstadoPedido.PENDIENTE_IMPRESION, false, false, false, null, "Nota editada",
+                List.of(new PedidoProductoRequest(1421L, null, "Pieza", 1, new BigDecimal("10000.00"), null, EstadoProducto.PENDIENTE_IMPRESION))
+        ));
+        assertThat(updatedNotasOnly.notas()).isEqualTo("Nota editada");
     }
 }

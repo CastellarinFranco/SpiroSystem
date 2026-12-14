@@ -69,7 +69,7 @@ describe('API client', () => {
     await expect(fetchHealthStatus()).rejects.toThrow(/JSON/i);
   });
 
-  it('aborts requests when timeoutMs elapses', async () => {
+  it('throws REQUEST_TIMEOUT ApiError on timeoutMs while preserving caller AbortError', async () => {
     vi.useFakeTimers();
     vi.spyOn(globalThis, 'fetch').mockImplementation(
       (_input, init) =>
@@ -81,8 +81,40 @@ describe('API client', () => {
     );
 
     const pending = fetchHealthStatus(undefined, 50);
-    const assertion = expect(pending).rejects.toThrow();
-    await vi.advanceTimersByTimeAsync(60);
-    await assertion;
+    const assertion = expect(pending).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ApiError && err.status === 408 && err.code === 'REQUEST_TIMEOUT',
+    );
+    await Promise.all([assertion, vi.advanceTimersByTimeAsync(60)]);
+
+    const callerController = new AbortController();
+    const abortedReq = fetchHealthStatus(callerController.signal, 5000);
+    callerController.abort();
+    await expect(abortedReq).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('handles malformed JSON safely on both HTTP errors and 2xx responses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    fetchMock.mockResolvedValueOnce(
+      new Response('{corrupt-json', {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(fetchHealthStatus()).rejects.toSatisfy(
+      (err: unknown) => err instanceof ApiError && err.status === 502 && err.code === 'HTTP_502',
+    );
+
+    fetchMock.mockResolvedValueOnce(
+      new Response('{corrupt-json', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(fetchHealthStatus()).rejects.toSatisfy(
+      (err: unknown) => err instanceof ApiError && err.status === 200 && err.code === 'INVALID_JSON',
+    );
   });
 });

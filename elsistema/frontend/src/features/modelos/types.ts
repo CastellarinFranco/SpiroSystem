@@ -31,7 +31,7 @@ export interface BitacoraModeloEntry {
   descripcionProducto: string;
   clienteDisplay: string;
   estado: EstadoTrabajo;
-  resultadoBitacora: ResultadoBitacora;
+  resultadoBitacora: ResultadoBitacora | null;
   tipoFilamento: string | null;
   cantidadFilamentoG: number | null;
   horasImpresion: number | null;

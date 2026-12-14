@@ -175,4 +175,68 @@ class TrabajoImpresionIntegrationTest {
         assertThat(row.get("activo")).isEqualTo(false);
         assertThat(row.get("deleted_at")).isNotNull();
     }
+
+    @Test
+    void updatingPedidoDirectlyToEntregadoPromotesAllActiveItemsAndCompletesQueueJobs() {
+        Cliente cliente = clienteRepository.saveAndFlush(Cliente.builder()
+                .nombreCompleto("Camila Entrega")
+                .build());
+        LocalDate baseDate = LocalDate.of(2026, 12, 10);
+        PedidoResponse pedido = pedidoService.crear(new PedidoRequest(
+                null,
+                cliente.getId(),
+                baseDate,
+                baseDate,
+                baseDate.plusDays(14),
+                new BigDecimal("5000.00"),
+                new BigDecimal("10000.00"),
+                null,
+                MedioPago.TRANSFERENCIA,
+                EstadoPedido.PENDIENTE_IMPRESION,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(new PedidoProductoRequest(
+                        null, null, "Mate inicial", 1, new BigDecimal("10000.00"), null, null
+                ))
+        ));
+        assertThat(trabajoImpresionService.listar(EstadoTrabajo.PENDIENTE, pedido.id(), null)).hasSize(1);
+
+        Long existingItemId = pedido.productos().get(0).id();
+        PedidoResponse entregado = pedidoService.actualizar(pedido.id(), new PedidoRequest(
+                pedido.numeroPedido(),
+                cliente.getId(),
+                baseDate,
+                baseDate,
+                baseDate.plusDays(14),
+                null,
+                null,
+                null,
+                null,
+                EstadoPedido.ENTREGADO,
+                false,
+                false,
+                true,
+                "Entregado por edicion",
+                null,
+                List.of(
+                        new PedidoProductoRequest(
+                                existingItemId, null, "Mate inicial", 1, new BigDecimal("10000.00"), null, null
+                        ),
+                        new PedidoProductoRequest(
+                                null, null, "Llavero agregado", 1, new BigDecimal("2000.00"), null, null
+                        )
+                )
+        ));
+
+        assertThat(entregado.estado()).isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(entregado.productos())
+                .extracting(p -> p.estadoProducto())
+                .containsOnly(EstadoProducto.REALIZADO);
+        assertThat(trabajoImpresionService.listar(EstadoTrabajo.PENDIENTE, pedido.id(), null)).isEmpty();
+        assertThat(trabajoImpresionService.listar(EstadoTrabajo.IMPRIMIENDO, pedido.id(), null)).isEmpty();
+        assertThat(trabajoImpresionService.listar(EstadoTrabajo.IMPRESO, pedido.id(), null)).hasSize(1);
+    }
 }

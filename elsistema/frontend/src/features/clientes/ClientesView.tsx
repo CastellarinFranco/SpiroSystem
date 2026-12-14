@@ -79,6 +79,7 @@ export function ClientesView() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
+  const editLoadingRef = useRef(false);
   const { toastMessage, showToast } = useToast();
 
   useEffect(() => {
@@ -126,9 +127,16 @@ export function ClientesView() {
   useEffect(() => {
     setSelectedPedidoResumen(null);
     if (selectedId === null) {
+      setDetail(null);
+      setPedidos([]);
+      setDetailError(null);
       return;
     }
     const controller = new AbortController();
+    if (detail?.id !== selectedId) {
+      setDetail(null);
+      setPedidos([]);
+    }
     setDetailLoading(true);
     setDetailError(null);
 
@@ -178,6 +186,9 @@ export function ClientesView() {
   };
 
   const handleOpenEdit = async (resumen: ClienteResumen) => {
+    if (editLoadingRef.current) {
+      return;
+    }
     let source: ClienteDetalle | ClienteResumen = resumen;
     let notas = '';
 
@@ -185,12 +196,21 @@ export function ClientesView() {
       source = detail;
       notas = detail.notas ?? '';
     } else {
+      editLoadingRef.current = true;
       try {
         const fetched = await obtenerCliente(resumen.id);
         source = fetched;
         notas = fetched.notas ?? '';
-      } catch {
-        // Fallback to summary values if detail lookup fails silently
+      } catch (err: unknown) {
+        showToast(
+          extractHumanErrorMessage(
+            err,
+            'No se pudo cargar el cliente para editar. Intentá nuevamente.',
+          ),
+        );
+        return;
+      } finally {
+        editLoadingRef.current = false;
       }
     }
 
@@ -222,6 +242,9 @@ export function ClientesView() {
       const exists = prev.some((c) => c.id === saved.id);
       return exists ? prev.map((c) => (c.id === saved.id ? summary : c)) : [summary, ...prev];
     });
+    if (formModal.mode === 'create') {
+      setPage(0);
+    }
     setDetail(saved);
     setSelectedId(saved.id);
     setFormModal({ open: false, mode: 'create' });
@@ -250,7 +273,9 @@ export function ClientesView() {
     }
   };
 
-  const isSplit = selectedId !== null && clientes.some((c) => c.id === selectedId);
+  const isSplit =
+    selectedId !== null &&
+    (clientes.some((c) => c.id === selectedId) || detail?.id === selectedId || detailLoading);
 
   useEffect(() => {
     if (detailSlotRef.current) {

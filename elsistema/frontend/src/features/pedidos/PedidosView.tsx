@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type PageResponse } from '../../shared/api/client';
+import { ApiError, type PageResponse } from '../../shared/api/client';
 import { ConfirmDeleteModal } from '../../shared/components/ConfirmDeleteModal';
 import { CloseIcon, EditIcon, FilterIcon, PlusIcon, SearchIcon } from '../../shared/components/Icons';
 import { PaginationBar } from '../../shared/components/PaginationBar';
@@ -13,15 +13,19 @@ import {
 } from '../../shared/utils/formatters';
 import { CambiarEstadoPedidoModal, type PedidoTransitionAction } from './CambiarEstadoPedidoModal';
 import { EntregarPedidoModal } from './EntregarPedidoModal';
+import { ExceptionConfirmModal } from './ExceptionConfirmModal';
 import { PagoFormModal } from './PagoFormModal';
 import {
+  buildPedidoUpdatePayload,
   formatMedioPagoLabel,
   formatTipoPagoLabel,
   isPedidoAtrasado,
+  mergeExceptionNotes,
 } from './pedidoHelpers';
 import { PedidoFormView } from './PedidoFormView';
 import {
   actualizarEstadoProducto,
+  actualizarPedido,
   anularPago,
   eliminarPedido,
   listarPagos,
@@ -37,6 +41,7 @@ import type {
   PagoPedido,
   PedidoContadores,
   PedidoDetalle,
+  PedidoOrden,
   PedidoResumen,
 } from './types';
 import './PedidosView.css';
@@ -96,6 +101,7 @@ export function PedidosView() {
   const [filtroEstado, setFiltroEstado] = useState<EstadoPedido | ''>('');
   const [filtroSaldo, setFiltroSaldo] = useState<SaldoFiltro>('');
   const [filtroMedio, setFiltroMedio] = useState<MedioPago | ''>('');
+  const [orden, setOrden] = useState<PedidoOrden>('fecha_desc');
   const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
 
   // Selection & Detail
@@ -122,6 +128,16 @@ export function PedidosView() {
   const [deleteTarget, setDeleteTarget] = useState<PedidoDetalle | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pendingProdExc, setPendingProdExc] = useState<{
+    pedido: PedidoDetalle;
+    productoId: number;
+    estadoProducto: EstadoProducto;
+    message: string;
+  } | null>(null);
+  const [prodExcBusy, setProdExcBusy] = useState(false);
+  const [voidPagoTarget, setVoidPagoTarget] = useState<{ pedidoId: number; pago: PagoPedido } | null>(null);
+  const [voidPagoBusy, setVoidPagoBusy] = useState(false);
+  const [voidPagoError, setVoidPagoError] = useState<string | null>(null);
 
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
   const { toastMessage, showToast } = useToast();
@@ -141,6 +157,7 @@ export function PedidosView() {
           ...(filtroQ.trim() ? { q: filtroQ.trim() } : {}),
           ...(filtroSaldo ? { saldo: filtroSaldo } : {}),
           ...(filtroMedio ? { medioPago: filtroMedio } : {}),
+          ...(orden !== 'fecha_desc' ? { orden } : {}),
         },
         controller.signal,
       ),
@@ -169,7 +186,7 @@ export function PedidosView() {
     return () => {
       controller.abort();
     };
-  }, [page, quickFilter, filtroEstado, filtroQ, filtroSaldo, filtroMedio, reloadNonce]);
+  }, [page, quickFilter, filtroEstado, filtroQ, filtroSaldo, filtroMedio, orden, reloadNonce]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -180,6 +197,10 @@ export function PedidosView() {
     }
 
     const controller = new AbortController();
+    if (detail?.id !== selectedId) {
+      setDetail(null);
+      setPagos([]);
+    }
     setDetailLoading(true);
     setDetailError(null);
 
@@ -237,7 +258,7 @@ export function PedidosView() {
     id: number,
     onLoaded: (loaded: PedidoDetalle) => void,
   ) => {
-    if (detail && detail.id === id) {
+    if (!detailLoading && detail && detail.id === id) {
       onLoaded(detail);
       return;
     }
@@ -260,17 +281,67 @@ export function PedidosView() {
       setReloadNonce((n) => n + 1);
       showToast('Estado del producto actualizado.');
     } catch (err: unknown) {
+      if (
+        err instanceof ApiError &&
+        err.confirmationField === 'excepcionSena' &&
+        detail &&
+        detail.id === pedidoId
+      ) {
+        setPendingProdExc({
+          pedido: detail,
+          productoId,
+          estadoProducto,
+          message: extractHumanErrorMessage(
+            err,
+            'La seña es menor al 50% sugerido; confirmá la excepción para actualizar el producto.',
+          ),
+        });
+        return;
+      }
       showToast(extractHumanErrorMessage(err, 'No se pudo actualizar el producto.'));
     }
   };
 
-  const handleVoidPago = async (pedidoId: number, pagoId: number) => {
+  const handleConfirmProdExc = async (notas: string | null) => {
+    if (!pendingProdExc) {
+      return;
+    }
+    const { pedido, productoId, estadoProducto } = pendingProdExc;
+    setProdExcBusy(true);
     try {
-      await anularPago(pedidoId, pagoId);
-      refreshAll(pedidoId);
+      const payload = buildPedidoUpdatePayload(pedido, {
+        excepcionSena: true,
+        notasExcepcion: mergeExceptionNotes(pedido.notasExcepcion, notas),
+      });
+      await actualizarPedido(pedido.id, payload);
+      const updated = await actualizarEstadoProducto(pedido.id, productoId, estadoProducto);
+      setPendingProdExc(null);
+      setDetail(updated);
+      setReloadNonce((n) => n + 1);
+      showToast('Estado del producto actualizado.');
+    } catch (err: unknown) {
+      showToast(extractHumanErrorMessage(err, 'No se pudo confirmar la excepción del producto.'));
+    } finally {
+      setProdExcBusy(false);
+    }
+  };
+
+  const handleConfirmVoidPago = async () => {
+    if (!voidPagoTarget) {
+      return;
+    }
+    setVoidPagoBusy(true);
+    setVoidPagoError(null);
+    try {
+      await anularPago(voidPagoTarget.pedidoId, voidPagoTarget.pago.id);
+      const targetPedidoId = voidPagoTarget.pedidoId;
+      setVoidPagoTarget(null);
+      refreshAll(targetPedidoId);
       showToast('Pago anulado y saldo recalculado.');
     } catch (err: unknown) {
-      showToast(extractHumanErrorMessage(err, 'No se pudo anular el pago.'));
+      setVoidPagoError(extractHumanErrorMessage(err, 'No se pudo anular el pago.'));
+    } finally {
+      setVoidPagoBusy(false);
     }
   };
 
@@ -303,7 +374,7 @@ export function PedidosView() {
     if (detailSlotRef.current) {
       detailSlotRef.current.inert = !isSplit;
     }
-  }, [isSplit]);
+  }, [isSplit, formPageState.open]);
 
   if (formPageState.open) {
     return (
@@ -359,6 +430,10 @@ export function PedidosView() {
               onClick={() => {
                 setPage(0);
                 setQuickFilter(pill.key);
+                setFiltroEstado('');
+                if (pill.key === 'SALDO_PENDIENTE') {
+                  setFiltroSaldo('');
+                }
               }}
             >
               <span>{pill.label}</span>
@@ -413,6 +488,9 @@ export function PedidosView() {
                 onChange={(e) => {
                   setPage(0);
                   setFiltroEstado(e.target.value as EstadoPedido | '');
+                  if (quickFilter !== 'ALL') {
+                    setQuickFilter('ALL');
+                  }
                 }}
               >
                 <option value="">Todos</option>
@@ -433,6 +511,9 @@ export function PedidosView() {
                 onChange={(e) => {
                   setPage(0);
                   setFiltroSaldo(e.target.value as SaldoFiltro);
+                  if (quickFilter === 'SALDO_PENDIENTE') {
+                    setQuickFilter('ALL');
+                  }
                 }}
               >
                 <option value="">Todos</option>
@@ -461,9 +542,30 @@ export function PedidosView() {
           </div>
 
           <div className="spiro-filters-footer">
-            <span className="spiro-results-count">
-              Mostrando {visiblePedidos.length} de {pageData.totalElements} pedidos
-            </span>
+            <div className="spiro-filters-footer-left">
+              <div className="spiro-inline-sort">
+                <label htmlFor="f-p-orden">Ordenar por</label>
+                <select
+                  id="f-p-orden"
+                  className="spiro-select spiro-select--compact"
+                  value={orden}
+                  onChange={(e) => {
+                    setPage(0);
+                    setOrden(e.target.value as PedidoOrden);
+                  }}
+                >
+                  <option value="fecha_desc">Fecha (más recientes)</option>
+                  <option value="fecha_asc">Fecha (más antiguos)</option>
+                  <option value="entrega_asc">Entrega más próxima</option>
+                  <option value="monto_desc">Monto (mayor a menor)</option>
+                  <option value="monto_asc">Monto (menor a mayor)</option>
+                  <option value="estado">Estado (agrupado)</option>
+                </select>
+              </div>
+              <span className="spiro-results-count">
+                Mostrando {visiblePedidos.length} de {pageData.totalElements} pedidos
+              </span>
+            </div>
             <button
               type="button"
               className="spiro-btn spiro-btn--ghost spiro-btn--sm"
@@ -474,6 +576,7 @@ export function PedidosView() {
                 setFiltroEstado('');
                 setFiltroSaldo('');
                 setFiltroMedio('');
+                setOrden('fecha_desc');
               }}
             >
               Limpiar filtros
@@ -865,6 +968,12 @@ export function PedidosView() {
                       <button
                         type="button"
                         className="spiro-btn spiro-btn--wine spiro-btn--sm"
+                        disabled={detail.saldoPendiente !== null && detail.saldoPendiente <= 0}
+                        title={
+                          detail.saldoPendiente !== null && detail.saldoPendiente <= 0
+                            ? 'El pedido ya está saldado'
+                            : undefined
+                        }
                         onClick={() => setPagoTarget(detail)}
                       >
                         + Registrar pago
@@ -890,7 +999,10 @@ export function PedidosView() {
                             <button
                               type="button"
                               className="spiro-btn spiro-btn--danger spiro-btn--sm"
-                              onClick={() => void handleVoidPago(detail.id, pg.id)}
+                              onClick={() => {
+                                setVoidPagoError(null);
+                                setVoidPagoTarget({ pedidoId: detail.id, pago: pg });
+                              }}
                             >
                               Anular
                             </button>
@@ -956,6 +1068,33 @@ export function PedidosView() {
           setDeleteError(null);
         }}
         onConfirm={() => void handleConfirmDelete()}
+      />
+
+      <ExceptionConfirmModal
+        open={pendingProdExc !== null}
+        message={pendingProdExc?.message ?? ''}
+        busy={prodExcBusy}
+        onCancel={() => setPendingProdExc(null)}
+        onConfirm={(notas) => void handleConfirmProdExc(notas)}
+      />
+
+      <ConfirmDeleteModal
+        open={voidPagoTarget !== null}
+        title="¿Anular pago?"
+        description={
+          voidPagoTarget
+            ? `Se anulará el registro de ${formatTipoPagoLabel(voidPagoTarget.pago.tipo)} por ${formatMoney(voidPagoTarget.pago.monto)} y se recalculará el saldo del pedido.`
+            : 'Se anulará el pago seleccionado.'
+        }
+        error={voidPagoError}
+        busy={voidPagoBusy}
+        confirmLabel="Anular pago"
+        busyLabel="Anulando..."
+        onCancel={() => {
+          setVoidPagoTarget(null);
+          setVoidPagoError(null);
+        }}
+        onConfirm={() => void handleConfirmVoidPago()}
       />
 
       {toastMessage && (

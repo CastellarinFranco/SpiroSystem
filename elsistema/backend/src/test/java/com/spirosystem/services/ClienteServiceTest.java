@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,7 +38,7 @@ class ClienteServiceTest {
     private ClienteService clienteService;
 
     @Test
-    void listarNormalizesBlankQueryToNullAndMapsActiveClients() {
+    void listarNormalizesBlankQueryToEmptyStringAndMapsActiveClients() {
         Cliente ana = Cliente.builder()
                 .id(1L)
                 .nombreCompleto("Ana Gomez")
@@ -47,16 +48,18 @@ class ClienteServiceTest {
                 .build();
         ana.setCreatedAt(Instant.now());
 
-        when(clienteRepository.buscarActivos(null)).thenReturn(List.of(ana));
-        when(clienteRepository.buscarActivos("anita")).thenReturn(List.of(ana));
+        when(clienteRepository.buscarActivos("")).thenReturn(List.of(ana));
+        when(clienteRepository.buscarActivos("tia")).thenReturn(List.of(ana));
 
+        List<ClienteResumenResponse> nulo = clienteService.listar(null);
         List<ClienteResumenResponse> sinFiltro = clienteService.listar("   ");
-        List<ClienteResumenResponse> conFiltro = clienteService.listar("  anita  ");
+        List<ClienteResumenResponse> conFiltro = clienteService.listar("  Tía  ");
 
+        assertThat(nulo).hasSize(1);
         assertThat(sinFiltro).hasSize(1);
         assertThat(conFiltro.get(0).apodo()).isEqualTo("Anita");
-        verify(clienteRepository).buscarActivos(null);
-        verify(clienteRepository).buscarActivos("anita");
+        verify(clienteRepository, times(2)).buscarActivos("");
+        verify(clienteRepository).buscarActivos("tia");
     }
 
     @Test

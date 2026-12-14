@@ -41,6 +41,7 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
+        setModelos([]);
         setError(extractHumanErrorMessage(err, 'No se pudieron cargar los modelos.'));
       })
       .finally(() => {
@@ -94,7 +95,7 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
               onClick={() => setCreateOpen(true)}
             >
               <PlusIcon size={14} />
-              + Nuevo modelo
+              Nuevo modelo
             </button>
           </div>
 

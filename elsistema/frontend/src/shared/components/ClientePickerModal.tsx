@@ -50,6 +50,7 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
           return;
         }
+        setClientes([]);
         setError(extractHumanErrorMessage(err, 'No se pudieron cargar los clientes.'));
       })
       .finally(() => {
@@ -111,7 +112,7 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
               onClick={() => setCreateOpen(true)}
             >
               <PlusIcon size={14} />
-              + Nuevo cliente
+              Nuevo cliente
             </button>
           </div>
 

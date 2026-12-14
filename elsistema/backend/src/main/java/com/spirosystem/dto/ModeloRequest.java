@@ -1,10 +1,9 @@
 package com.spirosystem.dto;
 
+import com.spirosystem.util.UrlValidation;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-
-import java.net.URI;
 
 /**
  * Payload de entrada para crear o actualizar una ficha de modelo 3D (solo nombre obligatorio).
@@ -31,28 +30,11 @@ public record ModeloRequest(
 
     @AssertTrue(message = "La URL de origen debe comenzar con http:// o https://")
     public boolean isUrlOrigenValida() {
-        return isOptionalHttpUrl(urlOrigen);
+        return UrlValidation.isOptionalHttpUrl(urlOrigen);
     }
 
     @AssertTrue(message = "La URL de publicidad en Drive debe comenzar con http:// o https://")
     public boolean isUrlPublicidadDriveValida() {
-        return isOptionalHttpUrl(urlPublicidadDrive);
-    }
-
-    private static boolean isOptionalHttpUrl(String rawUrl) {
-        if (rawUrl == null || rawUrl.isBlank()) {
-            return true;
-        }
-        String trimmed = rawUrl.trim();
-        try {
-            URI uri = URI.create(trimmed);
-            String scheme = uri.getScheme();
-            return scheme != null
-                    && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
-                    && uri.getHost() != null
-                    && !uri.getHost().isBlank();
-        } catch (IllegalArgumentException ex) {
-            return false;
-        }
+        return UrlValidation.isOptionalHttpUrl(urlPublicidadDrive);
     }
 }

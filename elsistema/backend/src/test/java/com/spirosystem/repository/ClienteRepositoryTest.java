@@ -48,7 +48,7 @@ class ClienteRepositoryTest {
         inactivo.markDeleted();
         clienteRepository.saveAndFlush(inactivo);
 
-        assertThat(clienteRepository.buscarActivos(null))
+        assertThat(clienteRepository.buscarActivos(""))
                 .extracting(Cliente::getId)
                 .contains(ana.getId(), bruno.getId())
                 .doesNotContain(inactivo.getId());
@@ -57,7 +57,7 @@ class ClienteRepositoryTest {
                 .extracting(Cliente::getId)
                 .containsExactly(ana.getId());
 
-        assertThat(clienteRepository.buscarActivos("BRUNITO"))
+        assertThat(clienteRepository.buscarActivos("brunito"))
                 .extracting(Cliente::getId)
                 .containsExactly(bruno.getId());
 
@@ -121,7 +121,7 @@ class ClienteRepositoryTest {
         );
 
         jdbcTemplate.update(
-                "INSERT INTO pedidos (numero_pedido, cliente_id, monto_total, estado, activo) VALUES (104, ?, 12000.00, 'ENTREGADO', TRUE)",
+                "INSERT INTO pedidos (numero_pedido, cliente_id, monto_total, monto_pagado, estado, activo) VALUES (104, ?, 12000.00, 12000.00, 'ENTREGADO', TRUE)",
                 soloHistoricos.getId()
         );
         jdbcTemplate.update(
@@ -133,8 +133,40 @@ class ClienteRepositoryTest {
                 soloHistoricos.getId()
         );
 
+        Cliente conDeudaEntregado = clienteRepository.saveAndFlush(Cliente.builder()
+                .apodo("ClienteDeudaEntregado")
+                .build());
+        jdbcTemplate.update(
+                "INSERT INTO pedidos (numero_pedido, cliente_id, monto_total, monto_pagado, estado, activo) VALUES (107, ?, 12000.00, 5000.00, 'ENTREGADO', TRUE)",
+                conDeudaEntregado.getId()
+        );
+
         assertThat(clienteRepository.countPedidosActivosEnCurso(conEnCurso.getId())).isEqualTo(1L);
         assertThat(clienteRepository.countPedidosActivosEnCurso(soloHistoricos.getId())).isZero();
+        assertThat(clienteRepository.countPedidosActivosEnCurso(conDeudaEntregado.getId())).isEqualTo(1L);
+
+        // Busqueda con caracteres latinos extendidos (cedilla, tilde portuguesa)
+        Cliente francois = clienteRepository.saveAndFlush(Cliente.builder()
+                .nombreCompleto("François São")
+                .build());
+        assertThat(clienteRepository.buscarActivos("francois"))
+                .extracting(Cliente::getId)
+                .contains(francois.getId());
+        assertThat(clienteRepository.buscarActivos("sao"))
+                .extracting(Cliente::getId)
+                .contains(francois.getId());
+
+        // Escape literal de comodines LIKE (% y _)
+        Cliente literalPct = clienteRepository.saveAndFlush(Cliente.builder()
+                .apodo("Promo 100% Real")
+                .build());
+        Cliente otherNum = clienteRepository.saveAndFlush(Cliente.builder()
+                .apodo("Promo 1000 Real")
+                .build());
+        assertThat(clienteRepository.buscarActivos("100!%"))
+                .extracting(Cliente::getId)
+                .contains(literalPct.getId())
+                .doesNotContain(otherNum.getId());
 
         ClienteRepository.ClientePedidosResumen resumenCurso =
                 clienteRepository.obtenerResumenPedidos(conEnCurso.getId());

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as apiClient from '../api/client';
 import { AppShell } from './AppShell';
 
 describe('AppShell', () => {
@@ -270,5 +271,52 @@ describe('AppShell', () => {
     await waitFor(() => {
       expect(screen.getAllByText('API conectada')).toHaveLength(2);
     });
+  });
+
+  it('transitions to offline with retry when health check times out instead of sticking on checking', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/pedidos/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 0,
+            enConsulta: 0,
+            porImprimir: 0,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    vi.spyOn(apiClient, 'fetchHealthStatus').mockRejectedValue(
+      new apiClient.ApiError({
+        status: 408,
+        code: 'REQUEST_TIMEOUT',
+        message: 'Timeout',
+      }),
+    );
+
+    render(<AppShell healthRetryDelayMs={10} />);
+    await waitFor(() => {
+      expect(screen.getByText('API sin conexión')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
 });

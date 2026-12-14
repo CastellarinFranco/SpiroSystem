@@ -19,6 +19,7 @@ import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
 import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.MedioPago;
+import com.spirosystem.enums.ResultadoBitacora;
 import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.BusinessRuleException;
@@ -30,6 +31,7 @@ import com.spirosystem.repository.PagoPedidoRepository;
 import com.spirosystem.repository.PedidoProductoRepository;
 import com.spirosystem.repository.PedidoRepository;
 import com.spirosystem.repository.TrabajoImpresionRepository;
+import com.spirosystem.utils.BusinessTime;
 import com.spirosystem.utils.SearchNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -66,6 +68,9 @@ public class PedidoService {
             "EN_CONSULTA", "POR_IMPRIMIR", "SALDO_PENDIENTE", "ENTREGAS_SEMANA", "ATRASADOS"
     );
     private static final Set<String> ALLOWED_SALDO_FILTERS = Set.of("con_saldo", "saldado");
+    private static final Set<String> ALLOWED_ORDENES = Set.of(
+            "fecha_desc", "fecha_asc", "entrega_asc", "monto_desc", "monto_asc", "estado"
+    );
 
     private final PedidoRepository pedidoRepository;
     private final PedidoProductoRepository pedidoProductoRepository;
@@ -73,11 +78,12 @@ public class PedidoService {
     private final ClienteRepository clienteRepository;
     private final ModeloRepository modeloRepository;
     private final TrabajoImpresionRepository trabajoImpresionRepository;
+    private final Object numeroPedidoLock = new Object();
 
     public List<PedidoResumenResponse> listar(EstadoPedido estado, Long clienteId, String q, String filtro) {
         String normalizedQuery = trimToNull(q);
         String normalizedFiltro = trimToNull(filtro);
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = BusinessTime.today();
 
         return pedidoRepository.findAllActivosOrderByFechaAndNumero().stream()
                 .filter(p -> estado == null || p.getEstado() == estado)
@@ -98,6 +104,20 @@ public class PedidoService {
             String saldo,
             MedioPago medioPago
     ) {
+        return listarPaginado(page, size, estado, clienteId, q, filtro, saldo, medioPago, "fecha_desc");
+    }
+
+    public PageResponse<PedidoResumenResponse> listarPaginado(
+            int page,
+            int size,
+            EstadoPedido estado,
+            Long clienteId,
+            String q,
+            String filtro,
+            String saldo,
+            MedioPago medioPago,
+            String orden
+    ) {
         if (page < 0) {
             throw new BadRequestException("El numero de pagina no puede ser negativo");
         }
@@ -117,8 +137,14 @@ public class PedidoService {
             throw new BadRequestException("Filtro de saldo no soportado: " + saldo);
         }
 
-        String qLower = SearchNormalizer.normalizeForSearch(q);
-        LocalDate hoy = LocalDate.now();
+        String normalizedOrden = trimToNull(orden);
+        String ordenLower = normalizedOrden != null ? normalizedOrden.toLowerCase(Locale.ROOT) : "fecha_desc";
+        if (!ALLOWED_ORDENES.contains(ordenLower)) {
+            throw new BadRequestException("Orden no soportado: " + orden);
+        }
+
+        String qLower = SearchNormalizer.normalizeForLike(q);
+        LocalDate hoy = BusinessTime.today();
 
         Page<Long> idPage = pedidoRepository.findIdsActivosPaginados(
                 estado,
@@ -127,6 +153,7 @@ public class PedidoService {
                 saldoLower,
                 filtroUpper,
                 qLower,
+                ordenLower,
                 hoy,
                 hoy.plusDays(7),
                 PageRequest.of(page, size)
@@ -163,7 +190,7 @@ public class PedidoService {
     }
 
     public PedidoContadoresResponse obtenerContadores() {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = BusinessTime.today();
         return pedidoRepository.obtenerContadoresActivos(hoy, hoy.plusDays(7));
     }
 
@@ -196,6 +223,9 @@ public class PedidoService {
         if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
             throw new BadRequestException("No se puede editar un pedido en estado " + pedido.getEstado());
         }
+        if (pedido.getEstado() == EstadoPedido.REALIZADO && request.estado() == EstadoPedido.CANCELADO) {
+            throw new BadRequestException("No se puede cancelar un pedido en estado REALIZADO");
+        }
         Cliente cliente = findActiveCliente(request.clienteId());
 
         if (request.numeroPedido() != null && !request.numeroPedido().equals(pedido.getNumeroPedido())) {
@@ -226,7 +256,32 @@ public class PedidoService {
         PedidoProducto producto = pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(productoId, pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto de pedido no encontrado con id: " + productoId));
 
+        EstadoProducto previousEstado = producto.getEstadoProducto();
         producto.setEstadoProducto(request.estadoProducto());
+        if (previousEstado != request.estadoProducto()
+                && (previousEstado == EstadoProducto.CANCELADO
+                || request.estadoProducto() == EstadoProducto.CANCELADO)) {
+            BigDecimal recalculatedTotal = resolveMontoTotal(null, pedido.getProductos());
+            if (recalculatedTotal != null) {
+                pedido.setMontoTotal(recalculatedTotal);
+            }
+            pedido.setFechaSaldado(resolveFechaSaldadoForUpdate(
+                    pedido,
+                    pedido.getMontoTotal(),
+                    defaultZero(pedido.getMontoPagado())
+            ));
+        }
+        if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+            if (request.estadoProducto() == EstadoProducto.PENDIENTE_IMPRESION
+                    || request.estadoProducto() == EstadoProducto.IMPRIMIENDO) {
+                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+            } else if (request.estadoProducto() == EstadoProducto.SOLICITADO) {
+                boolean allSolicitado = pedido.getProductos().stream()
+                        .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
+                        .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO);
+                pedido.setEstado(allSolicitado ? EstadoPedido.SOLICITADO : EstadoPedido.PENDIENTE_IMPRESION);
+            }
+        }
         maybePromoteOrderToRealizado(pedido);
 
         Pedido saved = pedidoRepository.save(pedido);
@@ -240,6 +295,9 @@ public class PedidoService {
         if (pedido.getEstado() == EstadoPedido.CANCELADO) {
             throw new BadRequestException("No se puede entregar un pedido cancelado");
         }
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            throw new BadRequestException("El pedido ya se encuentra entregado");
+        }
 
         boolean excepcionEntrega = request != null && request.excepcionEntrega();
         boolean efectivoExcepcion = excepcionEntrega || pedido.isExcepcionEntrega();
@@ -249,10 +307,10 @@ public class PedidoService {
         pedido.setExcepcionEntrega(efectivoExcepcion);
         LocalDate fechaEntregado = request != null && request.fechaEntregado() != null
                 ? request.fechaEntregado()
-                : LocalDate.now();
+                : BusinessTime.today();
         pedido.setFechaEntregado(fechaEntregado);
         if (request != null && trimToNull(request.notasExcepcion()) != null) {
-            pedido.setNotasExcepcion(trimToNull(request.notasExcepcion()));
+            pedido.setNotasExcepcion(mergeExceptionNotes(pedido.getNotasExcepcion(), trimToNull(request.notasExcepcion())));
         }
         for (PedidoProducto producto : pedido.getProductos()) {
             if (producto.isActivo() && producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
@@ -316,7 +374,7 @@ public class PedidoService {
 
         LocalDate fechaSolicitado = request.fechaSolicitado() != null
                 ? request.fechaSolicitado()
-                : (pedido.getFechaSolicitado() != null ? pedido.getFechaSolicitado() : LocalDate.now());
+                : (pedido.getFechaSolicitado() != null ? pedido.getFechaSolicitado() : BusinessTime.today());
         pedido.setFechaSolicitado(fechaSolicitado);
 
         syncProductos(pedido, request.productos(), targetEstado);
@@ -326,9 +384,20 @@ public class PedidoService {
                     producto.setEstadoProducto(EstadoProducto.CANCELADO);
                 }
             }
+        } else if (targetEstado == EstadoPedido.ENTREGADO) {
+            for (PedidoProducto producto : pedido.getProductos()) {
+                if (producto.isActivo() && producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
+                    producto.setEstadoProducto(EstadoProducto.REALIZADO);
+                }
+            }
         }
 
-        BigDecimal montoTotal = resolveMontoTotal(request.montoTotal(), pedido.getProductos());
+        boolean preserveCanceledFinancials = !isCreate
+                && targetEstado == EstadoPedido.CANCELADO
+                && request.montoTotal() == null;
+        BigDecimal montoTotal = preserveCanceledFinancials
+                ? pedido.getMontoTotal()
+                : resolveMontoTotal(request.montoTotal(), pedido.getProductos());
         BigDecimal montoSena;
         BigDecimal montoPagado;
         LocalDate fechaSenado;
@@ -343,6 +412,9 @@ public class PedidoService {
                 montoPagado = montoSena;
             }
             if (montoPagado.compareTo(BigDecimal.ZERO) > 0) {
+                if (targetEstado == EstadoPedido.CANCELADO) {
+                    throw new BadRequestException("No se puede crear un pedido cancelado con pagos iniciales");
+                }
                 if (request.medioPago() == null || request.medioPago() == MedioPago.MIXTO) {
                     throw new BadRequestException(
                             "Para registrar una sena o pago inicial debe indicar medioPago EFECTIVO o TRANSFERENCIA"
@@ -350,7 +422,7 @@ public class PedidoService {
                 }
                 medioPago = request.medioPago();
                 fechaSenado = montoSena.compareTo(BigDecimal.ZERO) > 0
-                        ? (request.fechaSenado() != null ? request.fechaSenado() : LocalDate.now())
+                        ? (request.fechaSenado() != null ? request.fechaSenado() : BusinessTime.today())
                         : request.fechaSenado();
                 LocalDate fechaPagoInicial = fechaSenado != null ? fechaSenado : fechaSolicitado;
                 fechaSaldado = (montoTotal != null && montoPagado.compareTo(montoTotal) >= 0)
@@ -363,7 +435,7 @@ public class PedidoService {
                 medioPago = null;
                 fechaSenado = request.fechaSenado();
                 fechaSaldado = (montoTotal != null && montoTotal.compareTo(BigDecimal.ZERO) == 0)
-                        ? LocalDate.now()
+                        ? BusinessTime.today()
                         : null;
             }
         } else {
@@ -372,7 +444,9 @@ public class PedidoService {
             montoPagado = defaultZero(pedido.getMontoPagado());
             fechaSenado = pedido.getFechaSenado();
             medioPago = pedido.getMedioPago();
-            fechaSaldado = resolveFechaSaldadoForUpdate(pedido, montoTotal, montoPagado);
+            fechaSaldado = preserveCanceledFinancials
+                    ? pedido.getFechaSaldado()
+                    : resolveFechaSaldadoForUpdate(pedido, montoTotal, montoPagado);
         }
 
         LocalDate fechaBase = fechaSenado != null ? fechaSenado : fechaSolicitado;
@@ -401,13 +475,14 @@ public class PedidoService {
             if (targetEstado == EstadoPedido.PENDIENTE_IMPRESION || targetEstado == EstadoPedido.REALIZADO) {
                 validateMinimumDeposit(montoTotal, montoPagado, effectiveExcepcionSena);
             }
-            if (fechaEstimada != null) {
+            if (fechaEstimada != null
+                    && (isCreate || pedido.getFechaEstimada() == null || !fechaEstimada.equals(pedido.getFechaEstimada()))) {
                 validateDeliveryWindow(fechaBase, fechaEstimada, effectiveExcepcionPlazo);
             }
             if (targetEstado == EstadoPedido.ENTREGADO) {
                 validateDeliveryBalance(montoTotal, montoPagado, effectiveExcepcionEntrega);
                 if (pedido.getFechaEntregado() == null) {
-                    pedido.setFechaEntregado(LocalDate.now());
+                    pedido.setFechaEntregado(BusinessTime.today());
                 }
             }
         }
@@ -438,7 +513,7 @@ public class PedidoService {
         return pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(pedido.getId()).stream()
                 .map(PagoPedido::getFechaPago)
                 .max(LocalDate::compareTo)
-                .orElse(LocalDate.now());
+                .orElse(BusinessTime.today());
     }
 
     private boolean resolveExcepcionFlag(Boolean requested, boolean current, boolean isCreate) {
@@ -503,7 +578,7 @@ public class PedidoService {
         Set<Long> retainedIds = new HashSet<>();
         EstadoProducto defaultItemStatus = switch (targetEstado) {
             case PENDIENTE_IMPRESION -> EstadoProducto.PENDIENTE_IMPRESION;
-            case REALIZADO -> EstadoProducto.REALIZADO;
+            case REALIZADO, ENTREGADO -> EstadoProducto.REALIZADO;
             case CANCELADO -> EstadoProducto.CANCELADO;
             default -> EstadoProducto.SOLICITADO;
         };
@@ -638,34 +713,52 @@ public class PedidoService {
     }
 
     private void syncTrabajosForPedido(Pedido pedido) {
+        List<TrabajoImpresion> todosActivos = pedido.getId() != null
+                ? trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(pedido.getId())
+                : List.of();
+        Map<Long, List<TrabajoImpresion>> activosPorProducto = (todosActivos != null ? todosActivos : List.<TrabajoImpresion>of())
+                .stream()
+                .filter(TrabajoImpresion::isActivo)
+                .filter(t -> t.getPedidoProducto() != null && t.getPedidoProducto().getId() != null)
+                .collect(Collectors.groupingBy(t -> t.getPedidoProducto().getId()));
+
         for (PedidoProducto producto : pedido.getProductos()) {
-            List<TrabajoImpresion> encontrados = producto.getId() != null
-                    ? trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(producto.getId())
+            List<TrabajoImpresion> activos = producto.getId() != null
+                    ? activosPorProducto.getOrDefault(producto.getId(), List.of())
                     : List.of();
-            List<TrabajoImpresion> activos = encontrados != null ? encontrados : List.of();
 
             if (!producto.isActivo()
                     || producto.getEstadoProducto() == EstadoProducto.CANCELADO
                     || pedido.getEstado() == EstadoPedido.CANCELADO) {
-                if (!activos.isEmpty()) {
-                    activos.forEach(TrabajoImpresion::markDeleted);
-                    trabajoImpresionRepository.saveAll(activos);
-                }
+                softDeleteTrabajos(activos);
                 continue;
             }
 
             switch (producto.getEstadoProducto()) {
+                case SOLICITADO -> softDeleteTrabajos(activos);
                 case PENDIENTE_IMPRESION -> syncItemTrabajosAsPendiente(producto, activos);
                 case IMPRIMIENDO -> syncItemTrabajosAsImprimiendo(producto, activos);
                 case REALIZADO -> syncItemTrabajosAsImpreso(activos);
-                default -> {
-                }
             }
         }
     }
 
+    private void softDeleteTrabajos(List<TrabajoImpresion> activos) {
+        if (!activos.isEmpty()) {
+            activos.forEach(TrabajoImpresion::markDeleted);
+            trabajoImpresionRepository.saveAll(activos);
+        }
+    }
+
+    private List<TrabajoImpresion> filterOperableTrabajos(List<TrabajoImpresion> activos) {
+        return activos.stream()
+                .filter(t -> t.getResultadoBitacora() != ResultadoBitacora.PROBLEMA_DETECTADO)
+                .toList();
+    }
+
     private void syncItemTrabajosAsPendiente(PedidoProducto producto, List<TrabajoImpresion> activos) {
-        if (activos.isEmpty()) {
+        List<TrabajoImpresion> operables = filterOperableTrabajos(activos);
+        if (operables.isEmpty()) {
             trabajoImpresionRepository.save(TrabajoImpresion.builder()
                     .pedidoProducto(producto)
                     .estado(EstadoTrabajo.PENDIENTE)
@@ -673,7 +766,7 @@ public class PedidoService {
             return;
         }
         boolean changed = false;
-        for (TrabajoImpresion t : activos) {
+        for (TrabajoImpresion t : operables) {
             if (t.getEstado() != EstadoTrabajo.PENDIENTE) {
                 t.setEstado(EstadoTrabajo.PENDIENTE);
                 t.setFechaFin(null);
@@ -681,13 +774,14 @@ public class PedidoService {
             }
         }
         if (changed) {
-            trabajoImpresionRepository.saveAll(activos);
+            trabajoImpresionRepository.saveAll(operables);
         }
     }
 
     private void syncItemTrabajosAsImprimiendo(PedidoProducto producto, List<TrabajoImpresion> activos) {
         Instant now = Instant.now();
-        if (activos.isEmpty()) {
+        List<TrabajoImpresion> operables = filterOperableTrabajos(activos);
+        if (operables.isEmpty()) {
             trabajoImpresionRepository.save(TrabajoImpresion.builder()
                     .pedidoProducto(producto)
                     .estado(EstadoTrabajo.IMPRIMIENDO)
@@ -696,7 +790,7 @@ public class PedidoService {
             return;
         }
         boolean changed = false;
-        for (TrabajoImpresion t : activos) {
+        for (TrabajoImpresion t : operables) {
             if (t.getEstado() != EstadoTrabajo.IMPRIMIENDO) {
                 t.setEstado(EstadoTrabajo.IMPRIMIENDO);
                 if (t.getFechaInicio() == null) {
@@ -707,17 +801,18 @@ public class PedidoService {
             }
         }
         if (changed) {
-            trabajoImpresionRepository.saveAll(activos);
+            trabajoImpresionRepository.saveAll(operables);
         }
     }
 
     private void syncItemTrabajosAsImpreso(List<TrabajoImpresion> activos) {
-        if (activos.isEmpty()) {
+        List<TrabajoImpresion> operables = filterOperableTrabajos(activos);
+        if (operables.isEmpty()) {
             return;
         }
         Instant now = Instant.now();
         boolean changed = false;
-        for (TrabajoImpresion t : activos) {
+        for (TrabajoImpresion t : operables) {
             if (t.getEstado() != EstadoTrabajo.IMPRESO) {
                 t.setEstado(EstadoTrabajo.IMPRESO);
                 if (t.getFechaInicio() == null) {
@@ -730,7 +825,7 @@ public class PedidoService {
             }
         }
         if (changed) {
-            trabajoImpresionRepository.saveAll(activos);
+            trabajoImpresionRepository.saveAll(operables);
         }
     }
 
@@ -775,12 +870,34 @@ public class PedidoService {
 
     private Integer resolveNumeroPedidoForCreate(Integer requestedNumber) {
         if (requestedNumber == null) {
-            return pedidoRepository.findMaxNumeroPedido() + 1;
+            synchronized (numeroPedidoLock) {
+                return pedidoRepository.findMaxNumeroPedido() + 1;
+            }
         }
         if (pedidoRepository.existsByNumeroPedido(requestedNumber)) {
             throw new ConflictException("Ya existe un pedido con el numero: " + requestedNumber);
         }
         return requestedNumber;
+    }
+
+    private String mergeExceptionNotes(String existing, String extra) {
+        String existingClean = trimToNull(existing);
+        String extraClean = trimToNull(extra);
+        if (extraClean == null) {
+            return existingClean;
+        }
+        if (existingClean == null || existingClean.equalsIgnoreCase(extraClean)) {
+            return extraClean;
+        }
+        String lowerExisting = existingClean.toLowerCase(Locale.ROOT);
+        String lowerExtra = extraClean.toLowerCase(Locale.ROOT);
+        if (lowerExtra.startsWith(lowerExisting + " · ")) {
+            return extraClean;
+        }
+        if (lowerExisting.contains(lowerExtra)) {
+            return existingClean;
+        }
+        return existingClean + " · " + extraClean;
     }
 
     private Pedido findActivePedido(Long id) {

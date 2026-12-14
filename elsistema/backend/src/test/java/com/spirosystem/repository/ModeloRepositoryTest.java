@@ -47,23 +47,23 @@ class ModeloRepositoryTest {
         inactivo.markDeleted();
         modeloRepository.saveAndFlush(inactivo);
 
-        assertThat(modeloRepository.buscarActivos(null, null))
+        assertThat(modeloRepository.buscarActivos("", ""))
                 .extracting(Modelo::getId)
                 .containsExactly(minimo.getId(), dragon.getId(), llavero.getId());
 
-        assertThat(modeloRepository.buscarActivos("pla silk", null))
+        assertThat(modeloRepository.buscarActivos("pla silk", ""))
                 .extracting(Modelo::getId)
                 .containsExactly(dragon.getId());
 
-        assertThat(modeloRepository.buscarActivos(null, "decoracion"))
+        assertThat(modeloRepository.buscarActivos("", "decoracion"))
                 .extracting(Modelo::getId)
                 .containsExactly(dragon.getId());
 
-        assertThat(modeloRepository.buscarActivos("goku", "LLAVEROS"))
+        assertThat(modeloRepository.buscarActivos("goku", "llaveros"))
                 .extracting(Modelo::getId)
                 .containsExactly(llavero.getId());
 
-        assertThat(modeloRepository.buscarActivos("descartado", null)).isEmpty();
+        assertThat(modeloRepository.buscarActivos("descartado", "")).isEmpty();
         assertThat(modeloRepository.findByIdAndActivoTrue(inactivo.getId())).isEmpty();
     }
 

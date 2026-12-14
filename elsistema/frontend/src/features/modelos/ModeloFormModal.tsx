@@ -118,7 +118,7 @@ export function ModeloFormModal({
         : 'Guardar modelo';
 
   return (
-    <ModalDialog open={open} title={title} onClose={onClose}>
+    <ModalDialog open={open} title={title} disableClose={submitting} onClose={onClose}>
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="spiro-modal-body">
           {error && (
@@ -133,6 +133,7 @@ export function ModeloFormModal({
                 id="modelo-nombre"
                 className="spiro-input"
                 type="text"
+                maxLength={120}
                 placeholder="Ej: Dragón Articulado 25cm"
                 value={draft.nombre}
                 onChange={(e) => setDraft((prev) => ({ ...prev, nombre: e.target.value }))}
@@ -145,6 +146,7 @@ export function ModeloFormModal({
                 id="modelo-categoria"
                 className="spiro-input"
                 type="text"
+                maxLength={60}
                 placeholder="Ej: Decoración, Mates, Llaveros"
                 value={draft.categoria}
                 onChange={(e) => setDraft((prev) => ({ ...prev, categoria: e.target.value }))}
@@ -157,6 +159,7 @@ export function ModeloFormModal({
                 id="modelo-origen"
                 className="spiro-input"
                 type="url"
+                maxLength={500}
                 placeholder="https://makerworld.com/..."
                 value={draft.urlOrigen}
                 onChange={(e) => setDraft((prev) => ({ ...prev, urlOrigen: e.target.value }))}
@@ -169,6 +172,7 @@ export function ModeloFormModal({
                 id="modelo-drive"
                 className="spiro-input"
                 type="url"
+                maxLength={500}
                 placeholder="https://drive.google.com/..."
                 value={draft.urlPublicidadDrive}
                 onChange={(e) => setDraft((prev) => ({ ...prev, urlPublicidadDrive: e.target.value }))}
@@ -181,6 +185,7 @@ export function ModeloFormModal({
                 id="modelo-ruta"
                 className="spiro-input"
                 type="text"
+                maxLength={500}
                 placeholder="D:\Spiro\STL\..."
                 value={draft.rutaArchivoLocal}
                 onChange={(e) => setDraft((prev) => ({ ...prev, rutaArchivoLocal: e.target.value }))}

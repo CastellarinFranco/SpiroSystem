@@ -38,7 +38,7 @@ export function ExceptionConfirmModal({
   };
 
   return (
-    <ModalDialog open={open} title={title} size="sm" onClose={onCancel}>
+    <ModalDialog open={open} title={title} size="sm" disableClose={busy} onClose={onCancel}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="spiro-modal-body">
           <div className="spiro-alert spiro-alert--warn" role="status">

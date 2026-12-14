@@ -170,8 +170,8 @@ export function ModelosView() {
   }, [filtroRecurso, modelos]);
 
   const selectedModelo = useMemo(
-    () => modelos.find((m) => m.id === selectedId) ?? null,
-    [modelos, selectedId],
+    () => filteredModelos.find((m) => m.id === selectedId) ?? null,
+    [filteredModelos, selectedId],
   );
 
   const isSplit = selectedModelo !== null;
@@ -189,7 +189,11 @@ export function ModelosView() {
   };
 
   const handleCopyPath = async (modeloId: number, path: string) => {
-    await copyTextToClipboard(path);
+    const copied = await copyTextToClipboard(path);
+    if (!copied) {
+      showToast('No se pudo copiar la ruta al portapapeles.');
+      return;
+    }
     setCopiedId(modeloId);
     showToast('Ruta copiada al portapapeles.');
     if (copyTimerRef.current !== null) {
@@ -228,8 +232,10 @@ export function ModelosView() {
         prev.includes(cat) ? prev : [...prev, cat].sort((a, b) => a.localeCompare(b, 'es')),
       );
     }
+    setLogFilter('ALL');
     setSelectedId(saved.id);
     setFormModal({ open: false, mode: 'create' });
+    setReloadNonce((n) => n + 1);
     showToast(formModal.mode === 'edit' ? 'Cambios guardados en el modelo.' : 'Modelo agregado correctamente.');
   };
 
@@ -606,7 +612,11 @@ export function ModelosView() {
                         {entry.clienteDisplay ? ` · ${entry.clienteDisplay}` : ''}
                         {` · ${formatDateShort(entry.fechaFin ?? entry.fechaInicio ?? entry.createdAt)}`}
                       </span>
-                      <StatusBadge status={entry.resultadoBitacora} />
+                      {entry.resultadoBitacora ? (
+                        <StatusBadge status={entry.resultadoBitacora} />
+                      ) : (
+                        <span className="spiro-secondary-meta">Sin evaluar</span>
+                      )}
                     </div>
                     <div className="spiro-log-specs">
                       <span>{`Filamento: ${entry.tipoFilamento?.trim() || '—'}`}</span>
@@ -617,6 +627,17 @@ export function ModelosView() {
                       <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--text-primary)' }}>
                         {entry.notasTecnicas}
                       </p>
+                    )}
+                    {entry.urlFotoResultado && (
+                      <a
+                        href={entry.urlFotoResultado}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="spiro-ext-link"
+                        style={{ marginTop: 'var(--space-1)', display: 'inline-flex' }}
+                      >
+                        Ver foto
+                      </a>
                     )}
                   </div>
                 ))

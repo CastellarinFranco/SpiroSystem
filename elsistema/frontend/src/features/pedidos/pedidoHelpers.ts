@@ -9,6 +9,21 @@ import type {
   TipoPago,
 } from './types';
 
+export function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+export function mergeExceptionNotes(
+  existing: string | null | undefined,
+  extra: string | null | undefined,
+): string | null {
+  const merged = [existing, extra]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .map((part) => part.trim())
+    .join(' · ');
+  return merged || null;
+}
+
 export function todayIso(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -144,10 +159,7 @@ export function buildPedidoUpdatePayload(
 ): PedidoRequest {
   const nextEstado = overrides.estado ?? detail.estado;
   const nextFechaEstimada =
-    overrides.fechaEstimada !== undefined
-      ? overrides.fechaEstimada
-      : detail.fechaEstimada ??
-        (nextEstado === 'PENDIENTE_IMPRESION' ? plus14DaysIso(detail.fechaSenado ?? detail.fechaSolicitado) : null);
+    overrides.fechaEstimada !== undefined ? overrides.fechaEstimada : detail.fechaEstimada;
 
   return {
     numeroPedido: detail.numeroPedido,

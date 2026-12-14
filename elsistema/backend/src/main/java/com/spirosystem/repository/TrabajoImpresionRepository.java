@@ -25,6 +25,7 @@ public interface TrabajoImpresionRepository extends JpaRepository<TrabajoImpresi
               AND (:pedidoId IS NULL OR p.id = :pedidoId)
               AND (:modeloId IS NULL OR m.id = :modeloId)
               AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+              AND (p.estado <> com.spirosystem.enums.EstadoPedido.ENTREGADO OR t.estado = com.spirosystem.enums.EstadoTrabajo.IMPRESO)
               AND pp.estadoProducto <> com.spirosystem.enums.EstadoProducto.CANCELADO
             ORDER BY p.fechaEstimada ASC NULLS LAST, t.createdAt ASC, t.id ASC
             """)

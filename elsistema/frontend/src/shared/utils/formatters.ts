@@ -33,9 +33,21 @@ export function isValidOptionalHttpUrl(raw: string): boolean {
   if (!trimmed) {
     return true;
   }
+  if (
+    /\s/.test(trimmed) ||
+    trimmed.includes('\\') ||
+    /[<>"'{}|^`]/.test(trimmed) ||
+    !/^https?:\/\//i.test(trimmed)
+  ) {
+    return false;
+  }
   try {
     const parsed = new URL(trimmed);
-    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.host);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname) &&
+      !parsed.hostname.includes('_')
+    );
   } catch {
     return false;
   }
@@ -53,6 +65,9 @@ export function extractHumanErrorMessage(error: unknown, fallback: string): stri
     return clean || fallback;
   }
   if (error instanceof Error && error.message.trim().length > 0) {
+    if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
+      return 'No se pudo conectar con el servidor. Verificá que la API esté activa.';
+    }
     return error.message;
   }
   return fallback;

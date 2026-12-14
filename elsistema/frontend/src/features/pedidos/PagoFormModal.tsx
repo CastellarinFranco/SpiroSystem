@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/api/client';
 import { ModalDialog } from '../../shared/components/ModalDialog';
 import { extractHumanErrorMessage, formatMoney } from '../../shared/utils/formatters';
 import { ExceptionConfirmModal } from './ExceptionConfirmModal';
-import { buildPedidoUpdatePayload } from './pedidoHelpers';
+import { buildPedidoUpdatePayload, mergeExceptionNotes, roundMoney } from './pedidoHelpers';
 import { actualizarPedido, registrarPago } from './pedidosApi';
 import type { MedioPagoIndividual, PedidoDetalle, PedidoRequest, TipoPago } from './types';
 
@@ -30,6 +30,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
   const [observacion, setObservacion] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [recordedSnapshot, setRecordedSnapshot] = useState<PedidoDetalle | null>(null);
   const [pendingException, setPendingException] = useState<PendingPromotionException | null>(null);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
     }
     setError(null);
     setSubmitting(false);
+    setRecordedSnapshot(null);
     setPendingException(null);
     const hasPendingBalance = pedido.saldoPendiente !== null && pedido.saldoPendiente > 0;
     if (pedido.estado === 'SOLICITADO') {
@@ -89,10 +91,33 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
     }
   };
 
+  const handleSafeClose = () => {
+    if (recordedSnapshot !== null) {
+      onSaved(`Pago registrado en #${pedido.numeroPedido}.`);
+      return;
+    }
+    onClose();
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    const monto = Number(montoRaw);
+
+    if (recordedSnapshot !== null) {
+      setSubmitting(true);
+      try {
+        const promotionPayload = buildPedidoUpdatePayload(recordedSnapshot, {
+          estado: 'PENDIENTE_IMPRESION',
+          promoteSolicitadoItems: true,
+        });
+        await executePromotion(promotionPayload);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    const monto = roundMoney(Number(montoRaw));
     if (!montoRaw.trim() || Number.isNaN(monto) || monto <= 0) {
       setError('Ingresá un monto mayor a cero.');
       return;
@@ -103,10 +128,21 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
       );
       return;
     }
+    if (
+      tipo === 'TOTAL' &&
+      pedido.saldoPendiente !== null &&
+      pedido.saldoPendiente > 0 &&
+      monto < roundMoney(pedido.saldoPendiente)
+    ) {
+      setError(
+        `Para registrar un pago TOTAL el monto debe cubrir el saldo pendiente (${formatMoney(pedido.saldoPendiente)}).`,
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await registrarPago(pedido.id, {
+      const pagoRes = await registrarPago(pedido.id, {
         tipo,
         monto,
         medioPago,
@@ -118,13 +154,14 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
       if (shouldPromote) {
         const updatedSnapshot: PedidoDetalle = {
           ...pedido,
-          montoPagado: pedido.montoPagado + monto,
-          montoSena: tipo === 'SENA' ? (pedido.montoSena ?? 0) + monto : pedido.montoSena,
-          saldoPendiente:
-            pedido.montoTotal === null
-              ? null
-              : Math.max(0, pedido.montoTotal - (pedido.montoPagado + monto)),
+          montoPagado: pagoRes.pedidoMontoPagado,
+          montoSena: tipo === 'SENA' ? roundMoney((pedido.montoSena ?? 0) + monto) : pedido.montoSena,
+          fechaSenado: pedido.fechaSenado ?? (tipo === 'SENA' ? pagoRes.fechaPago : null),
+          saldoPendiente: pagoRes.pedidoSaldoPendiente,
+          medioPago: pagoRes.pedidoMedioPago,
+          fechaSaldado: pagoRes.pedidoFechaSaldado,
         };
+        setRecordedSnapshot(updatedSnapshot);
         const promotionPayload = buildPedidoUpdatePayload(updatedSnapshot, {
           estado: 'PENDIENTE_IMPRESION',
           promoteSolicitadoItems: true,
@@ -146,10 +183,11 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
       return;
     }
     setSubmitting(true);
+    const mergedNotes = mergeExceptionNotes(pendingException.payload.notasExcepcion, notas);
     const nextPayload: PedidoRequest = {
       ...pendingException.payload,
       [pendingException.field]: true,
-      ...(notas ? { notasExcepcion: notas } : {}),
+      ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
     };
     setPendingException(null);
     try {
@@ -172,7 +210,8 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
         open={open && pendingException === null}
         title={`Registrar pago — Pedido #${pedido.numeroPedido}`}
         size="sm"
-        onClose={onClose}
+        disableClose={submitting}
+        onClose={handleSafeClose}
       >
         <form onSubmit={(event) => void handleSubmit(event)} noValidate>
           <div className="spiro-modal-body">
@@ -200,7 +239,18 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
                   id="pago-tipo"
                   className="spiro-select"
                   value={tipo}
-                  onChange={(e) => setTipo(e.target.value as TipoPago)}
+                  disabled={submitting || recordedSnapshot !== null}
+                  onChange={(e) => {
+                    const nextTipo = e.target.value as TipoPago;
+                    setTipo(nextTipo);
+                    if (
+                      (nextTipo === 'TOTAL' || nextTipo === 'SALDO') &&
+                      pedido.saldoPendiente !== null &&
+                      pedido.saldoPendiente > 0
+                    ) {
+                      setMontoRaw(String(roundMoney(pedido.saldoPendiente)));
+                    }
+                  }}
                 >
                   <option value="SENA">Seña</option>
                   <option value="PARCIAL">Parcial</option>
@@ -215,6 +265,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
                   id="pago-medio"
                   className="spiro-select"
                   value={medioPago}
+                  disabled={submitting || recordedSnapshot !== null}
                   onChange={(e) => setMedioPago(e.target.value as MedioPagoIndividual)}
                 >
                   <option value="TRANSFERENCIA">Transferencia</option>
@@ -233,6 +284,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
                   step="0.01"
                   placeholder="Ej: 10000"
                   value={montoRaw}
+                  disabled={submitting || recordedSnapshot !== null}
                   onChange={(e) => setMontoRaw(e.target.value)}
                 />
               </div>
@@ -245,6 +297,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
                   type="text"
                   placeholder="Opcional..."
                   value={observacion}
+                  disabled={submitting || recordedSnapshot !== null}
                   onChange={(e) => setObservacion(e.target.value)}
                 />
               </div>
@@ -256,12 +309,16 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
               type="button"
               className="spiro-btn spiro-btn--neutral"
               disabled={submitting}
-              onClick={onClose}
+              onClick={handleSafeClose}
             >
-              Cancelar
+              {recordedSnapshot !== null ? 'Cerrar' : 'Cancelar'}
             </button>
             <button type="submit" className="spiro-btn spiro-btn--wine" disabled={submitting}>
-              {submitting ? 'Guardando...' : 'Guardar pago'}
+              {submitting
+                ? 'Guardando...'
+                : recordedSnapshot !== null
+                  ? 'Reintentar cambio de estado'
+                  : 'Guardar pago'}
             </button>
           </div>
         </form>

@@ -46,6 +46,9 @@ class ModeloRequestValidationTest {
         ModeloRequest urlDriveInvalida = new ModeloRequest(
                 "Llavero", "Llaveros", null, null, "ftp://drive.example/file", null
         );
+        ModeloRequest urlConGuionBajoHost = new ModeloRequest(
+                "Llavero", "Llaveros", "https://mi_sitio.com/modelo", null, null, null
+        );
 
         assertThat(validator.validate(sinNombre)).isNotEmpty();
         assertThat(validator.validate(urlOrigenInvalida))
@@ -54,6 +57,9 @@ class ModeloRequestValidationTest {
         assertThat(validator.validate(urlDriveInvalida))
                 .extracting(ConstraintViolation::getMessage)
                 .contains("La URL de publicidad en Drive debe comenzar con http:// o https://");
+        assertThat(validator.validate(urlConGuionBajoHost))
+                .extracting(ConstraintViolation::getMessage)
+                .contains("La URL de origen debe comenzar con http:// o https://");
     }
 
     @Test

@@ -35,8 +35,38 @@ public record ActualizarTrabajoImpresionRequest(
         String urlFotoResultado,
 
         Instant fechaInicio,
-        Instant fechaFin
+        Instant fechaFin,
+        Boolean limpiarCantidadFilamentoG,
+        Boolean limpiarHorasImpresion,
+        Boolean limpiarResultadoBitacora
 ) {
+
+    public ActualizarTrabajoImpresionRequest(
+            EstadoTrabajo estado,
+            String tipoFilamento,
+            BigDecimal cantidadFilamentoG,
+            BigDecimal horasImpresion,
+            ResultadoBitacora resultadoBitacora,
+            String notasTecnicas,
+            String urlFotoResultado,
+            Instant fechaInicio,
+            Instant fechaFin
+    ) {
+        this(
+                estado,
+                tipoFilamento,
+                cantidadFilamentoG,
+                horasImpresion,
+                resultadoBitacora,
+                notasTecnicas,
+                urlFotoResultado,
+                fechaInicio,
+                fechaFin,
+                null,
+                null,
+                null
+        );
+    }
 
     @AssertTrue(message = "La URL de foto de resultado debe comenzar con http:// o https://")
     public boolean isUrlFotoResultadoValida() {

@@ -3,6 +3,7 @@ import { ApiError } from '../../shared/api/client';
 import { ModalDialog } from '../../shared/components/ModalDialog';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { extractHumanErrorMessage, formatMoney } from '../../shared/utils/formatters';
+import { mergeExceptionNotes } from './pedidoHelpers';
 import { entregarPedido } from './pedidosApi';
 import type { PedidoDetalle } from './types';
 
@@ -78,10 +79,11 @@ export function EntregarPedidoModal({
     setBusy(true);
     setError(null);
     const trimmedMotivo = motivo.trim();
+    const mergedNotes = mergeExceptionNotes(pedido.notasExcepcion, trimmedMotivo);
     try {
       const updated = await entregarPedido(pedido.id, {
         ...(tieneSaldo ? { excepcionEntrega: true } : {}),
-        ...(trimmedMotivo ? { notasExcepcion: trimmedMotivo } : {}),
+        ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
       });
       onDelivered(
         updated,
@@ -94,7 +96,7 @@ export function EntregarPedidoModal({
         try {
           const retried = await entregarPedido(pedido.id, {
             excepcionEntrega: true,
-            ...(trimmedMotivo ? { notasExcepcion: trimmedMotivo } : {}),
+            ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
           });
           onDelivered(
             retried,
@@ -133,6 +135,7 @@ export function EntregarPedidoModal({
       size="lg"
       title={`Entregar y finalizar — Pedido #${pedido.numeroPedido}`}
       headerContent={headerContent}
+      disableClose={busy}
       onClose={onClose}
     >
       <div className="spiro-modal-body">

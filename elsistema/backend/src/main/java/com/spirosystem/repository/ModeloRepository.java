@@ -16,18 +16,14 @@ public interface ModeloRepository extends JpaRepository<Modelo, Long> {
             SELECT m FROM Modelo m
             WHERE m.activo = true
               AND (
-                :categoria IS NULL
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   = CAST(FUNCTION('translate', LOWER(:categoria), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
+                :categoria = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) = :categoria
               )
               AND (
-                :q IS NULL
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.nombre, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
-                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.notasTecnicas, '')), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string)
-                   LIKE CONCAT('%', CAST(FUNCTION('translate', LOWER(:q), 'áéíóúüñàèìòùâêîôûäëïö', 'aeiouunaeiouaeiouaeio') AS string), '%')
+                :q = ''
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.nombre, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.categoria, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                OR CAST(FUNCTION('translate', LOWER(COALESCE(m.notasTecnicas, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
               )
             ORDER BY LOWER(m.nombre) ASC, m.id ASC
             """)

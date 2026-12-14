@@ -11,12 +11,16 @@ import com.spirosystem.dto.PedidoRequest;
 import com.spirosystem.dto.PedidoResponse;
 import com.spirosystem.dto.PedidoResumenResponse;
 import com.spirosystem.enums.EstadoPedido;
+import com.spirosystem.repository.ClienteRepository;
+import com.spirosystem.repository.ModeloRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -88,6 +92,15 @@ class AccentInsensitiveSearchIntegrationTest {
                 ))
         ));
 
+        List<ClienteResumenResponse> clientesByListarNull = clienteService.listar(null);
+        assertThat(clientesByListarNull).extracting(ClienteResumenResponse::id).contains(tiaSandra.id(), anaGomez.id());
+
+        List<ClienteResumenResponse> clientesByListarBlank = clienteService.listar("   ");
+        assertThat(clientesByListarBlank).extracting(ClienteResumenResponse::id).contains(tiaSandra.id(), anaGomez.id());
+
+        List<ClienteResumenResponse> clientesByListarUpper = clienteService.listar("TÍA");
+        assertThat(clientesByListarUpper).extracting(ClienteResumenResponse::id).contains(tiaSandra.id());
+
         List<ClienteResumenResponse> clientesByListar = clienteService.listar("tia");
         assertThat(clientesByListar).extracting(ClienteResumenResponse::id).contains(tiaSandra.id());
 
@@ -114,10 +127,32 @@ class AccentInsensitiveSearchIntegrationTest {
         List<PedidoResumenResponse> pedidosListar = pedidoService.listar(null, null, "tia", null);
         assertThat(pedidosListar).extracting(PedidoResumenResponse::id).contains(pedido.id());
 
+        List<ModeloResponse> modelosSinFiltros = modeloService.listar(null, null);
+        assertThat(modelosSinFiltros).extracting(ModeloResponse::id).contains(dragon.id());
+
+        List<ModeloResponse> modelosBlank = modeloService.listar("   ", "   ");
+        assertThat(modelosBlank).extracting(ModeloResponse::id).contains(dragon.id());
+
+        List<ModeloResponse> modelosUpperAccented = modeloService.listar("DRAGÓN", "DECORACIÓN");
+        assertThat(modelosUpperAccented).extracting(ModeloResponse::id).contains(dragon.id());
+
         List<ModeloResponse> modelosPorNombre = modeloService.listar("dragon", null);
         assertThat(modelosPorNombre).extracting(ModeloResponse::id).contains(dragon.id());
 
         List<ModeloResponse> modelosPorCategoria = modeloService.listar(null, "decoracion");
         assertThat(modelosPorCategoria).extracting(ModeloResponse::id).contains(dragon.id());
+    }
+
+    @Test
+    void repositorySearchQueriesAvoidLowerOnParameters() throws NoSuchMethodException {
+        Method clienteMethod = ClienteRepository.class.getMethod("buscarActivos", String.class);
+        String clienteQuery = clienteMethod.getAnnotation(Query.class).value();
+        assertThat(clienteQuery).doesNotContain("LOWER(:");
+        assertThat(clienteQuery).doesNotContain("IS NULL");
+
+        Method modeloMethod = ModeloRepository.class.getMethod("buscarActivos", String.class, String.class);
+        String modeloQuery = modeloMethod.getAnnotation(Query.class).value();
+        assertThat(modeloQuery).doesNotContain("LOWER(:");
+        assertThat(modeloQuery).doesNotContain("IS NULL");
     }
 }

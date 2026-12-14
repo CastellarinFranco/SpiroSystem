@@ -181,7 +181,7 @@ export function ClientePedidoDetalleModal({
         ) : null}
       </div>
 
-      <div className="spiro-modal-footer">
+      <div className="spiro-modal-actions">
         <button type="button" className="spiro-btn spiro-btn--neutral" onClick={onClose}>
           Cerrar
         </button>
