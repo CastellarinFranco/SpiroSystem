@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -310,5 +310,226 @@ describe('ReportesView', () => {
     await waitFor(() => {
       expect(screen.getByText('Ana Gómez')).toBeInTheDocument();
     });
+  });
+
+  it('renders Clientes que más pagaron ranked by montoTotalPagado descending and excludes zero payers', async () => {
+    const customClientes: ClienteFrecuente[] = [
+      {
+        clienteId: 10,
+        clienteDisplay: 'Tía Sandra',
+        whatsapp: null,
+        instagram: '@tiasandra',
+        cantidadPedidos: 5,
+        montoTotalFacturado: 80000,
+        montoTotalPagado: 50000,
+        ultimoPedido: '2026-12-12',
+      },
+      {
+        clienteId: 11,
+        clienteDisplay: 'Santi',
+        whatsapp: '+54 9 351 111-2222',
+        instagram: null,
+        cantidadPedidos: 2,
+        montoTotalFacturado: 95000,
+        montoTotalPagado: 95000,
+        ultimoPedido: '2026-12-10',
+      },
+      {
+        clienteId: 12,
+        clienteDisplay: 'Cliente Sin Pago',
+        whatsapp: null,
+        instagram: null,
+        cantidadPedidos: 1,
+        montoTotalFacturado: 15000,
+        montoTotalPagado: 0,
+        ultimoPedido: '2026-12-09',
+      },
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/reportes/clientes-frecuentes')) {
+        return new Response(JSON.stringify(customClientes), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/reportes/modelos-mas-vendidos')) {
+        return new Response(JSON.stringify(MODELOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/pendientes-impresion') {
+        return new Response(JSON.stringify(PENDIENTES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/saldos-pendientes') {
+        return new Response(JSON.stringify(SALDOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ReportesView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Tía Sandra')).toBeInTheDocument();
+    });
+
+    const pagosTab = screen.getByRole('tab', { name: /Clientes que más pagaron/i });
+    expect(within(pagosTab).getByText('2')).toBeInTheDocument();
+
+    await user.click(pagosTab);
+
+    expect(screen.getByLabelText('Filtro por período')).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Clientes que más pagaron' });
+    const rows = within(section).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+
+    expect(within(rows[0]).getByText('1')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Santi')).toBeInTheDocument();
+    expect(within(rows[0]).getAllByText('$ 95.000,00').length).toBeGreaterThanOrEqual(1);
+    expect(rows[0].querySelector('.spiro-bar-fill')).toHaveStyle({ width: '100%' });
+
+    expect(within(rows[1]).getByText('2')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Tía Sandra')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('$ 50.000,00')).toBeInTheDocument();
+    expect(rows[1].querySelector('.spiro-bar-fill')).toHaveStyle({ width: '53%' });
+
+    expect(within(section).queryByText('Cliente Sin Pago')).not.toBeInTheDocument();
+  });
+
+  it('applies tie-breakers, empty state for zero payers, and hides table on invalid date range for Clientes que más pagaron', async () => {
+    const tieClientes: ClienteFrecuente[] = [
+      {
+        clienteId: 20,
+        clienteDisplay: 'Bruno',
+        whatsapp: null,
+        instagram: null,
+        cantidadPedidos: 3,
+        montoTotalFacturado: 50000,
+        montoTotalPagado: 40000,
+        ultimoPedido: '2026-12-01',
+      },
+      {
+        clienteId: 21,
+        clienteDisplay: 'Carla',
+        whatsapp: null,
+        instagram: null,
+        cantidadPedidos: 4,
+        montoTotalFacturado: 60000,
+        montoTotalPagado: 40000,
+        ultimoPedido: '2026-12-02',
+      },
+      {
+        clienteId: 22,
+        clienteDisplay: 'alicia',
+        whatsapp: null,
+        instagram: null,
+        cantidadPedidos: 3,
+        montoTotalFacturado: 50000,
+        montoTotalPagado: 40000,
+        ultimoPedido: '2026-12-03',
+      },
+      {
+        clienteId: 23,
+        clienteDisplay: 'Diego',
+        whatsapp: null,
+        instagram: null,
+        cantidadPedidos: 5,
+        montoTotalFacturado: 50000,
+        montoTotalPagado: 40000,
+        ultimoPedido: '2026-12-04',
+      },
+    ];
+
+    let returnZeroPayers = false;
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/v1/reportes/clientes-frecuentes')) {
+        const data = returnZeroPayers
+          ? [
+              {
+                clienteId: 99,
+                clienteDisplay: 'Solo Fiado',
+                whatsapp: null,
+                instagram: null,
+                cantidadPedidos: 2,
+                montoTotalFacturado: 20000,
+                montoTotalPagado: 0,
+                ultimoPedido: '2026-12-05',
+              },
+            ]
+          : tieClientes;
+        return new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/reportes/modelos-mas-vendidos')) {
+        return new Response(JSON.stringify(MODELOS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/pendientes-impresion') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/reportes/saldos-pendientes') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<ReportesView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Bruno')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('tab', { name: /Clientes que más pagaron/i }));
+
+    const section = screen.getByRole('region', { name: 'Clientes que más pagaron' });
+    const rows = within(section).getAllByRole('row').slice(1);
+    expect(rows.map((r) => within(r).getByText(/Carla|Diego|alicia|Bruno/).textContent)).toEqual([
+      'Carla',
+      'Diego',
+      'alicia',
+      'Bruno',
+    ]);
+
+    returnZeroPayers = true;
+    await user.click(screen.getByRole('button', { name: 'Todo el histórico' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Sin pagos registrados en este período')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-01' } });
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/reportes/clientes-frecuentes?fechaHasta=2026-12-01',
+        expect.objectContaining({ method: 'GET' }),
+      );
+      expect(screen.getByText('Sin pagos registrados en este período')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-20' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/posterior/i);
+    expect(screen.queryByRole('region', { name: 'Clientes que más pagaron' })).not.toBeInTheDocument();
   });
 });

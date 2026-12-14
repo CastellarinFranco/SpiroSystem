@@ -158,9 +158,30 @@ export function ReportesView() {
     [pendientes],
   );
 
+  const clientesMasPagaron = useMemo(
+    () =>
+      [...clientes]
+        .filter((c) => Number(c.montoTotalPagado || 0) > 0)
+        .sort((a, b) => {
+          const pagadoDiff = Number(b.montoTotalPagado || 0) - Number(a.montoTotalPagado || 0);
+          if (pagadoDiff !== 0) return pagadoDiff;
+          const facturadoDiff =
+            Number(b.montoTotalFacturado || 0) - Number(a.montoTotalFacturado || 0);
+          if (facturadoDiff !== 0) return facturadoDiff;
+          const pedidosDiff = b.cantidadPedidos - a.cantidadPedidos;
+          if (pedidosDiff !== 0) return pedidosDiff;
+          return a.clienteDisplay.localeCompare(b.clienteDisplay, 'es', { sensitivity: 'base' });
+        }),
+    [clientes],
+  );
+
   const maxFacturado = useMemo(
     () => Math.max(1, ...clientes.map((c) => Number(c.montoTotalFacturado || 0))),
     [clientes],
+  );
+  const maxPagado = useMemo(
+    () => Math.max(1, ...clientesMasPagaron.map((c) => Number(c.montoTotalPagado || 0))),
+    [clientesMasPagaron],
   );
   const maxUnidades = useMemo(
     () => Math.max(1, ...modelos.map((m) => Number(m.unidadesVendidas || 0))),
@@ -174,7 +195,7 @@ export function ReportesView() {
     setFechaHasta(range.hasta);
   };
 
-  const isCommercialTab = activeTab === 'clientes' || activeTab === 'modelos';
+  const isCommercialTab = activeTab === 'clientes' || activeTab === 'pagos' || activeTab === 'modelos';
   const activeError = isCommercialTab ? commercialError : opsError;
   const activeLoading = isCommercialTab ? commercialLoading : opsLoading;
 
@@ -242,6 +263,17 @@ export function ReportesView() {
         >
           <span>Clientes frecuentes</span>
           <span className="spiro-report-pill-count">{clientes.length}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'pagos'}
+          className={`spiro-report-pill ${activeTab === 'pagos' ? 'spiro-report-pill--active' : ''}`}
+          onClick={() => setActiveTab('pagos')}
+        >
+          <span>Clientes que más pagaron</span>
+          <span className="spiro-report-pill-count">{clientesMasPagaron.length}</span>
         </button>
 
         <button
@@ -417,6 +449,71 @@ export function ReportesView() {
                               <strong>{formatMoney(c.montoTotalFacturado)}</strong>
                             </td>
                             <td className="num">{formatMoney(c.montoTotalPagado)}</td>
+                            <td>
+                              <div className="spiro-bar-track">
+                                <div className="spiro-bar-fill" style={{ width: `${pct}%` }} />
+                              </div>
+                            </td>
+                            <td className="num">{formatDateShort(c.ultimoPedido)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'pagos' && (
+            <section className="spiro-card" aria-label="Clientes que más pagaron">
+              <div className="spiro-card-header">
+                <div>
+                  <h2 className="spiro-card-title">Clientes que más pagaron</h2>
+                  <span className="spiro-secondary-meta">
+                    Ordenados por monto total abonado en pedidos activos del período seleccionado.
+                  </span>
+                </div>
+              </div>
+
+              {clientesMasPagaron.length === 0 ? (
+                <div className="spiro-empty-state">
+                  <strong>Sin pagos registrados en este período</strong>
+                  <span>Probá ampliando las fechas o eligiendo Todo el histórico.</span>
+                </div>
+              ) : (
+                <div className="spiro-table-wrap">
+                  <table className="spiro-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Cliente</th>
+                        <th className="num">Pagado</th>
+                        <th className="num">Facturado</th>
+                        <th className="num">Pedidos</th>
+                        <th>Participación</th>
+                        <th className="num">Último pedido</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {clientesMasPagaron.map((c, idx) => {
+                        const pct = Math.round((Number(c.montoTotalPagado || 0) / maxPagado) * 100);
+                        return (
+                          <tr key={c.clienteId}>
+                            <td>
+                              <span className={`spiro-rank-num ${idx === 0 ? 'spiro-rank-num--top' : ''}`}>
+                                {idx + 1}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="spiro-primary-name">{c.clienteDisplay}</span>
+                              <span className="spiro-secondary-meta">{formatClienteContacto(c)}</span>
+                            </td>
+                            <td className="num">
+                              <strong>{formatMoney(c.montoTotalPagado)}</strong>
+                            </td>
+                            <td className="num">{formatMoney(c.montoTotalFacturado)}</td>
+                            <td className="num">{c.cantidadPedidos}</td>
                             <td>
                               <div className="spiro-bar-track">
                                 <div className="spiro-bar-fill" style={{ width: `${pct}%` }} />

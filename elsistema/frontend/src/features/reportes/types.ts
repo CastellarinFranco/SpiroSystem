@@ -57,4 +57,4 @@ export interface ReporteRangoFiltros {
   limit?: number;
 }
 
-export type ReporteTabId = 'clientes' | 'modelos' | 'pendientes' | 'saldos';
+export type ReporteTabId = 'clientes' | 'pagos' | 'modelos' | 'pendientes' | 'saldos';
