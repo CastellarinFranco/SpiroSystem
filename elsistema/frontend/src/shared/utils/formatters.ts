@@ -53,6 +53,17 @@ export function isValidOptionalHttpUrl(raw: string): boolean {
   }
 }
 
+export function toSafeHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || !isValidOptionalHttpUrl(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 export function extractHumanErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     if (error.details) {

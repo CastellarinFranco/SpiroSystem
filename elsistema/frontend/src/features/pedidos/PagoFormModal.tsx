@@ -118,8 +118,13 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
     }
 
     const monto = roundMoney(Number(montoRaw));
-    if (!montoRaw.trim() || Number.isNaN(monto) || monto <= 0) {
-      setError('Ingresá un monto mayor a cero.');
+    if (
+      !montoRaw.trim() ||
+      !/^\d+(\.\d{1,2})?$/.test(montoRaw.trim()) ||
+      Number.isNaN(monto) ||
+      monto <= 0
+    ) {
+      setError('Ingresá un monto mayor a cero con hasta 2 decimales.');
       return;
     }
     if (pedido.saldoPendiente !== null && monto > pedido.saldoPendiente) {

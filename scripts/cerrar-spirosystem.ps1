@@ -2,7 +2,35 @@
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $backendDir = Join-Path $repoRoot 'elsistema\backend'
-$repoPattern = [regex]::Escape($repoRoot)
+$frontendDir = Join-Path $repoRoot 'elsistema\frontend'
+
+function Get-ConfiguredServerPort {
+  $defaultPort = 8080
+  foreach ($envPath in @(
+    (Join-Path $repoRoot '.env'),
+    (Join-Path $repoRoot '.env.local'),
+    (Join-Path $backendDir '.env'),
+    (Join-Path $backendDir '.env.local')
+  )) {
+    if (Test-Path $envPath) {
+      foreach ($rawLine in (Get-Content -Path $envPath -ErrorAction SilentlyContinue)) {
+        $line = $rawLine.Trim()
+        if ($line -match '^SERVER_PORT\s*=\s*"?(\d+)"?$') {
+          $parsed = [int]$matches[1]
+          if ($parsed -gt 0 -and $parsed -le 65535) {
+            $defaultPort = $parsed
+          }
+        }
+      }
+    }
+  }
+  return $defaultPort
+}
+
+$backendPort = Get-ConfiguredServerPort
+$frontendPort = 5173
+$backendPattern = [regex]::Escape($backendDir)
+$frontendPattern = [regex]::Escape($frontendDir)
 
 $allProcs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
 $procById = @{}
@@ -29,8 +57,13 @@ function Test-IsSpiroProcess {
       return $false
     }
     $cmd = $procById[$curr].CommandLine
-    if ($cmd -and ($cmd -match $repoPattern -or $cmd -match 'spiro-system|spirosystem')) {
-      return $true
+    if ($cmd) {
+      $isBackend = ($cmd -match 'SpiroSystemApplication') -or
+        (($cmd -match $backendPattern) -and ($cmd -match 'gradlew|bootRun|spiro-system'))
+      $isFrontend = ($cmd -match $frontendPattern) -and ($cmd -match 'vite|npm\s+run\s+dev')
+      if ($isBackend -or $isFrontend) {
+        return $true
+      }
     }
     $parent = [int]$procById[$curr].ParentProcessId
     if ($parent -le 0) {
@@ -52,7 +85,7 @@ function Stop-ProcessTree {
   }
 }
 
-# 1. Detener procesos del repositorio aun en ventana de arranque
+# 1. Detener procesos confirmados de SpiroSystem aun en ventana de arranque
 foreach ($p in $allProcs) {
   $procId = [int]$p.ProcessId
   if ($ancestorIds.ContainsKey($procId)) {
@@ -63,8 +96,8 @@ foreach ($p in $allProcs) {
   }
 }
 
-# 2. Verificar puertos 8080 y 5173 y detener solo si pertenecen a SpiroSystem
-8080, 5173 | ForEach-Object {
+# 2. Verificar puertos configurados y detener SOLO si pertenecen a SpiroSystem (fail-safe)
+$backendPort, $frontendPort | ForEach-Object {
   $port = $_
   Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty OwningProcess -Unique |
@@ -72,10 +105,10 @@ foreach ($p in $allProcs) {
       $procId = [int]$_
       if ($procId -gt 0 -and -not $ancestorIds.ContainsKey($procId)) {
         $known = $procById.ContainsKey($procId)
-        if (-not $known -or (Test-IsSpiroProcess -TargetPid $procId) -or -not $procById[$procId].CommandLine) {
+        if ($known -and (Test-IsSpiroProcess -TargetPid $procId)) {
           Stop-ProcessTree -TargetPid $procId
         } else {
-          Write-Host "Puerto $port ocupado por otro proceso no perteneciente a SpiroSystem (PID $procId); no se detuvo." -ForegroundColor Yellow
+          Write-Host "Puerto $port ocupado por otro proceso no verificado como SpiroSystem (PID $procId); no se detuvo." -ForegroundColor Yellow
         }
       }
     }

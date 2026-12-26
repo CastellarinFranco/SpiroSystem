@@ -342,4 +342,29 @@ class PagoServiceTest {
         assertThat(pagoExtra.isActivo()).isFalse();
         assertThat(entregadoSobrepago.getMontoPagado()).isEqualByComparingTo("10000.00");
     }
+
+    @Test
+    void anularRejectsDroppingBelow50PercentInProductionWithoutExcepcionSena() {
+        Pedido enProduccion = buildPedido(50L, new BigDecimal("10000.00"), EstadoPedido.PENDIENTE_IMPRESION);
+        enProduccion.setMontoPagado(new BigDecimal("5000.00"));
+        enProduccion.setExcepcionSena(false);
+        PagoPedido sena = PagoPedido.builder()
+                .id(51L).pedido(enProduccion).tipo(TipoPago.SENA)
+                .monto(new BigDecimal("5000.00")).medioPago(MedioPago.TRANSFERENCIA)
+                .fechaPago(LocalDate.of(2026, 12, 10)).build();
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(50L)).thenReturn(Optional.of(enProduccion));
+        when(pagoPedidoRepository.findByIdAndPedidoIdAndActivoTrue(51L, 50L)).thenReturn(Optional.of(sena));
+        when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(50L))
+                .thenReturn(List.of(sena));
+
+        assertThatThrownBy(() -> pagoService.anular(50L, 51L))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(sena.isActivo()).isTrue();
+
+        enProduccion.setExcepcionSena(true);
+        pagoService.anular(50L, 51L);
+        assertThat(sena.isActivo()).isFalse();
+        assertThat(enProduccion.getMontoPagado()).isEqualByComparingTo("0.00");
+    }
 }

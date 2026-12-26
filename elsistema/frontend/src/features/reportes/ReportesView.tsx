@@ -112,6 +112,7 @@ export function ReportesView() {
   // Commercial rankings depend on date range (blocked if Desde > Hasta)
   useEffect(() => {
     if (dateValidationError) {
+      setCommercialLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -223,7 +224,9 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card">
           <span className="spiro-reportes-kpi-label">Facturación del período</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-facturacion">
-            {commercialLoading ? '—' : formatMoney(totalFacturacion)}
+            {commercialLoading || dateValidationError || commercialError
+              ? '—'
+              : formatMoney(totalFacturacion)}
           </span>
           <span className="spiro-reportes-kpi-meta">Sobre pedidos activos del período</span>
         </article>
@@ -231,17 +234,21 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--gold">
           <span className="spiro-reportes-kpi-label">Saldos por cobrar</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-saldos">
-            {opsLoading ? '—' : formatMoney(totalSaldos)}
+            {opsLoading || opsError ? '—' : formatMoney(totalSaldos)}
           </span>
           <span className="spiro-reportes-kpi-meta">
-            {opsLoading ? 'Cargando...' : `${saldos.length} pedido(s) con saldo o a cotizar`}
+            {opsLoading
+              ? 'Cargando...'
+              : opsError
+                ? 'Error al cargar'
+                : `${saldos.length} pedido(s) con saldo o a cotizar`}
           </span>
         </article>
 
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--info">
           <span className="spiro-reportes-kpi-label">Ítems por imprimir</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-pendientes">
-            {opsLoading ? '—' : pendientes.length}
+            {opsLoading || opsError ? '—' : pendientes.length}
           </span>
           <span className="spiro-reportes-kpi-meta">Ordenados por fecha estimada</span>
         </article>
@@ -249,7 +256,7 @@ export function ReportesView() {
         <article className="spiro-reportes-kpi-card spiro-reportes-kpi-card--danger">
           <span className="spiro-reportes-kpi-label">Ítems atrasados</span>
           <span className="spiro-reportes-kpi-value" data-testid="kpi-atrasados">
-            {opsLoading ? '—' : atrasadosCount}
+            {opsLoading || opsError ? '—' : atrasadosCount}
           </span>
           <span className="spiro-reportes-kpi-meta">Con entrega vencida hoy</span>
         </article>
@@ -437,7 +444,14 @@ export function ReportesView() {
                           <tr
                             key={c.clienteId}
                             className="spiro-row-selectable"
+                            tabIndex={0}
                             onClick={() => setSelectedCliente(c)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedCliente(c);
+                              }
+                            }}
                           >
                             <td>
                               <span className={`spiro-rank-num ${idx === 0 ? 'spiro-rank-num--top' : ''}`}>
@@ -508,7 +522,14 @@ export function ReportesView() {
                           <tr
                             key={c.clienteId}
                             className="spiro-row-selectable"
+                            tabIndex={0}
                             onClick={() => setSelectedCliente(c)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedCliente(c);
+                              }
+                            }}
                           >
                             <td>
                               <span className={`spiro-rank-num ${idx === 0 ? 'spiro-rank-num--top' : ''}`}>

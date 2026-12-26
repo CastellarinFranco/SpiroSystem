@@ -32,6 +32,6 @@
 
 | Prioridad | Pregunta | Bloquea | Decisor |
 |---|---|---|---|
-| Alta | ¿Cómo consolidar los apodos repetidos o ambiguos de la planilla CSV (ej. `Brian` vs `Brian/Dai`, `tia sandra`, `clienta - mi mami`) durante la previsualización del importador? | Change de migración histórica (último del MVP) | Operador (Franco) |
+| Alta | ¿Cómo consolidar los apodos repetidos o ambiguos de la planilla CSV (ej. variantes de un mismo apodo o etiquetas familiares) durante la carga inicial? | Resuelto durante la migración histórica única `C-10` | Operador |
 | Media | ¿El formato exacto del número de pedido en la interfaz mantiene enteros correlativos (`1, 2, ... 70`) o prefijo visual (`#00070`)? | Change de Pedidos | Operador (Franco) |
 | Baja | ¿Querés configurar un *shortcut* o carpeta base única en el frontend para construir rutas locales relativas de `.stl`/`.gcode`? | Change de Biblioteca de Modelos | Operador (Franco) |

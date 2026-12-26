@@ -3,6 +3,7 @@ package com.spirosystem.dto;
 import com.spirosystem.enums.EstadoProducto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,6 +24,7 @@ public record PedidoProductoRequest(
 
         @NotNull(message = "La cantidad es obligatoria")
         @Positive(message = "La cantidad debe ser mayor a cero")
+        @Max(value = 100000, message = "La cantidad no puede superar 100000")
         Integer cantidad,
 
         @DecimalMin(value = "0.00", message = "El precio unitario no puede ser negativo")

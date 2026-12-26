@@ -165,7 +165,7 @@
 
 .spiro-state-option-btn--danger:hover:not(:disabled) {
   border-color: var(--status-danger-fg);
-  background-color: #FADDDD;
+  background-color: var(--status-danger-hover);
 }
 
 .spiro-state-option-title {
@@ -398,7 +398,7 @@
 
 .spiro-input--invalid {
   border-color: var(--status-danger-border);
-  background-color: #FFF9F9;
+  background-color: var(--status-danger-input-bg);
 }
 
 .spiro-form-footer-bar {

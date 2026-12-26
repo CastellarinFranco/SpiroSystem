@@ -25,7 +25,7 @@
 }
 
 .spiro-reportes-kpi-card--info {
-  border-top-color: #642B91;
+  border-top-color: var(--status-info-fg);
 }
 
 .spiro-reportes-kpi-card--danger {

@@ -14,6 +14,7 @@ import {
   copyTextToClipboard,
   extractHumanErrorMessage,
   formatDateShort,
+  toSafeHttpUrl,
 } from '../../shared/utils/formatters';
 import {
   ModeloFormModal,
@@ -60,6 +61,7 @@ export function ModelosView() {
 
   // Filters
   const [filtroQ, setFiltroQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [filtroRecurso, setFiltroRecurso] = useState<ModeloRecursoFiltro>('');
 
@@ -90,28 +92,48 @@ export function ModelosView() {
   }, []);
 
   useEffect(() => {
+    if (!filtroQ) {
+      setDebouncedQ('');
+      return;
+    }
+    const timer = globalThis.setTimeout(() => setDebouncedQ(filtroQ), 200);
+    return () => globalThis.clearTimeout(timer);
+  }, [filtroQ]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
 
+    const hasServerFilters = Boolean(debouncedQ.trim() || filtroCategoria);
     listarModelos(
       {
-        q: filtroQ || undefined,
+        q: debouncedQ || undefined,
         categoria: filtroCategoria || undefined,
       },
       controller.signal,
     )
       .then((list) => {
         setModelos(list);
-        setKnownCategories((prev) => {
-          const merged = new Set(prev);
+        if (!hasServerFilters) {
+          const fresh = new Set<string>();
           for (const item of list) {
             if (item.categoria?.trim()) {
-              merged.add(item.categoria.trim());
+              fresh.add(item.categoria.trim());
             }
           }
-          return Array.from(merged).sort((a, b) => a.localeCompare(b, 'es'));
-        });
+          setKnownCategories(Array.from(fresh).sort((a, b) => a.localeCompare(b, 'es')));
+        } else {
+          setKnownCategories((prev) => {
+            const merged = new Set(prev);
+            for (const item of list) {
+              if (item.categoria?.trim()) {
+                merged.add(item.categoria.trim());
+              }
+            }
+            return Array.from(merged).sort((a, b) => a.localeCompare(b, 'es'));
+          });
+        }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
@@ -128,17 +150,35 @@ export function ModelosView() {
     return () => {
       controller.abort();
     };
-  }, [filtroQ, filtroCategoria, reloadNonce]);
+  }, [debouncedQ, filtroCategoria, reloadNonce]);
+
+  const filteredModelos = useMemo(() => {
+    return modelos.filter((m) => {
+      if (filtroRecurso === 'origen' && !m.urlOrigen) return false;
+      if (filtroRecurso === 'drive' && !m.urlPublicidadDrive) return false;
+      if (filtroRecurso === 'ruta' && !m.rutaArchivoLocal) return false;
+      return true;
+    });
+  }, [filtroRecurso, modelos]);
+
+  const selectedModelo = useMemo(
+    () => filteredModelos.find((m) => m.id === selectedId) ?? null,
+    [filteredModelos, selectedId],
+  );
+  const selectedModeloId = selectedModelo?.id ?? null;
 
   useEffect(() => {
-    if (selectedId === null) {
+    if (selectedModeloId === null) {
+      setBitacora([]);
+      setBitacoraError(null);
+      setBitacoraLoading(false);
       return;
     }
     const controller = new AbortController();
     setBitacoraLoading(true);
     setBitacoraError(null);
 
-    obtenerBitacoraModelo(selectedId, logFilter === 'ALL' ? undefined : logFilter, controller.signal)
+    obtenerBitacoraModelo(selectedModeloId, logFilter === 'ALL' ? undefined : logFilter, controller.signal)
       .then((entries) => {
         setBitacora(entries);
       })
@@ -157,21 +197,7 @@ export function ModelosView() {
     return () => {
       controller.abort();
     };
-  }, [selectedId, logFilter, reloadNonce]);
-
-  const filteredModelos = useMemo(() => {
-    return modelos.filter((m) => {
-      if (filtroRecurso === 'origen' && !m.urlOrigen) return false;
-      if (filtroRecurso === 'drive' && !m.urlPublicidadDrive) return false;
-      if (filtroRecurso === 'ruta' && !m.rutaArchivoLocal) return false;
-      return true;
-    });
-  }, [filtroRecurso, modelos]);
-
-  const selectedModelo = useMemo(
-    () => filteredModelos.find((m) => m.id === selectedId) ?? null,
-    [filteredModelos, selectedId],
-  );
+  }, [selectedModeloId, logFilter, reloadNonce]);
 
   const isSplit = selectedModelo !== null;
 
@@ -379,13 +405,23 @@ export function ModelosView() {
             <div className="spiro-model-list">
               {filteredModelos.map((modelo) => {
                 const isSelected = modelo.id === selectedId;
+                const safeOrigenUrl = toSafeHttpUrl(modelo.urlOrigen);
+                const safeDriveUrl = toSafeHttpUrl(modelo.urlPublicidadDrive);
                 return (
                   <article
                     key={modelo.id}
                     className={`spiro-model-item ${isSelected ? 'spiro-model-item--selected' : ''}`}
+                    tabIndex={0}
                     onClick={() => {
                       setLogFilter('ALL');
                       setSelectedId((curr) => (curr === modelo.id ? null : modelo.id));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setLogFilter('ALL');
+                        setSelectedId((curr) => (curr === modelo.id ? null : modelo.id));
+                      }
                     }}
                   >
                     <div className="spiro-model-item-top">
@@ -432,12 +468,12 @@ export function ModelosView() {
                       </div>
                     </div>
 
-                    {(modelo.urlOrigen || modelo.urlPublicidadDrive) && (
+                    {(safeOrigenUrl || safeDriveUrl) && (
                       <div className="spiro-links-row">
-                        {modelo.urlOrigen && (
+                        {safeOrigenUrl && (
                           <a
                             className="spiro-ext-link"
-                            href={modelo.urlOrigen}
+                            href={safeOrigenUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -446,10 +482,10 @@ export function ModelosView() {
                             Enlace de origen
                           </a>
                         )}
-                        {modelo.urlPublicidadDrive && (
+                        {safeDriveUrl && (
                           <a
                             className="spiro-ext-link"
-                            href={modelo.urlPublicidadDrive}
+                            href={safeDriveUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -530,14 +566,14 @@ export function ModelosView() {
             </div>
 
             <div className="spiro-card-body">
-              {selectedModelo && (selectedModelo.urlOrigen || selectedModelo.urlPublicidadDrive || selectedModelo.rutaArchivoLocal) && (
+              {selectedModelo && (toSafeHttpUrl(selectedModelo.urlOrigen) || toSafeHttpUrl(selectedModelo.urlPublicidadDrive) || selectedModelo.rutaArchivoLocal) && (
                 <div style={{ marginBottom: 'var(--space-4)' }}>
-                  {(selectedModelo.urlOrigen || selectedModelo.urlPublicidadDrive) && (
+                  {(toSafeHttpUrl(selectedModelo.urlOrigen) || toSafeHttpUrl(selectedModelo.urlPublicidadDrive)) && (
                     <div className="spiro-links-row" style={{ marginTop: 0 }}>
-                      {selectedModelo.urlOrigen && (
+                      {toSafeHttpUrl(selectedModelo.urlOrigen) && (
                         <a
                           className="spiro-ext-link"
-                          href={selectedModelo.urlOrigen}
+                          href={toSafeHttpUrl(selectedModelo.urlOrigen) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -545,10 +581,10 @@ export function ModelosView() {
                           Enlace de origen
                         </a>
                       )}
-                      {selectedModelo.urlPublicidadDrive && (
+                      {toSafeHttpUrl(selectedModelo.urlPublicidadDrive) && (
                         <a
                           className="spiro-ext-link"
-                          href={selectedModelo.urlPublicidadDrive}
+                          href={toSafeHttpUrl(selectedModelo.urlPublicidadDrive) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -627,9 +663,9 @@ export function ModelosView() {
                         {entry.notasTecnicas}
                       </p>
                     )}
-                    {entry.urlFotoResultado && (
+                    {toSafeHttpUrl(entry.urlFotoResultado) && (
                       <a
-                        href={entry.urlFotoResultado}
+                        href={toSafeHttpUrl(entry.urlFotoResultado) ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="spiro-ext-link"

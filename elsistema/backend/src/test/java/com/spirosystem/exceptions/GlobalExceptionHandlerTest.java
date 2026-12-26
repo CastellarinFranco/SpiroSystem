@@ -87,6 +87,11 @@ class GlobalExceptionHandlerTest {
         void boom() {
             throw new RuntimeException("SENSITIVE_SQL_DETAILS");
         }
+
+        @GetMapping(value = "/json-only", produces = MediaType.APPLICATION_JSON_VALUE)
+        java.util.Map<String, String> jsonOnly() {
+            return java.util.Map.of("ok", "true");
+        }
     }
 
     @Test
@@ -167,5 +172,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
                 .andExpect(jsonPath("$.message").value("Ocurrio un error interno inesperado"));
+
+        mockMvc.perform(get("/api/v1/test-errors/type-mismatch"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+
+        mockMvc.perform(get("/api/v1/test-errors/json-only")
+                        .accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"));
     }
 }

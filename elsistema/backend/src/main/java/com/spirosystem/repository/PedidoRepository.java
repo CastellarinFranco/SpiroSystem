@@ -38,6 +38,24 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             SELECT DISTINCT p FROM Pedido p
             JOIN FETCH p.cliente c
             LEFT JOIN FETCH p.productos pr
+            LEFT JOIN FETCH pr.modelo m
+            WHERE p.id = :id AND p.activo = true
+            """)
+    Optional<Pedido> findByIdActivaConDetalle(@Param("id") Long id);
+
+    @Query("""
+            SELECT DISTINCT p FROM Pedido p
+            JOIN FETCH p.cliente c
+            LEFT JOIN FETCH p.productos pr
+            WHERE p.activo = true AND c.id = :clienteId
+            ORDER BY p.fechaSolicitado DESC, p.numeroPedido DESC
+            """)
+    List<Pedido> findAllActivosByClienteIdOrderByFechaAndNumero(@Param("clienteId") Long clienteId);
+
+    @Query("""
+            SELECT DISTINCT p FROM Pedido p
+            JOIN FETCH p.cliente c
+            LEFT JOIN FETCH p.productos pr
             WHERE p.activo = true
             ORDER BY p.fechaSolicitado DESC, p.numeroPedido DESC
             """)
@@ -61,8 +79,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       AND (:medioPago IS NULL OR p.medioPago = :medioPago)
                       AND (
                         :saldo = ''
-                        OR (:saldo = 'con_saldo' AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal))
-                        OR (:saldo = 'saldado' AND p.montoTotal IS NOT NULL AND p.montoPagado >= p.montoTotal)
+                        OR (:saldo = 'con_saldo' AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+                            AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal))
+                        OR (:saldo = 'saldado' AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+                            AND p.montoTotal IS NOT NULL AND p.montoPagado >= p.montoTotal)
                       )
                       AND (
                         :filtro = ''
@@ -116,8 +136,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       AND (:medioPago IS NULL OR p.medioPago = :medioPago)
                       AND (
                         :saldo = ''
-                        OR (:saldo = 'con_saldo' AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal))
-                        OR (:saldo = 'saldado' AND p.montoTotal IS NOT NULL AND p.montoPagado >= p.montoTotal)
+                        OR (:saldo = 'con_saldo' AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+                            AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal))
+                        OR (:saldo = 'saldado' AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+                            AND p.montoTotal IS NOT NULL AND p.montoPagado >= p.montoTotal)
                       )
                       AND (
                         :filtro = ''

@@ -31,6 +31,8 @@ import java.util.stream.Collectors;
 public class PagoService {
 
     private static final long DEFAULT_ESTIMATED_DAYS = 14L;
+    private static final BigDecimal SENA_MINIMA_RATIO = new BigDecimal("0.50");
+    private static final BigDecimal MAX_MONTO = new BigDecimal("9999999999.99");
 
     private final PagoPedidoRepository pagoPedidoRepository;
     private final PedidoRepository pedidoRepository;
@@ -77,31 +79,45 @@ public class PagoService {
         PagoPedido pago = pagoPedidoRepository.findByIdAndPedidoIdAndActivoTrue(pagoId, pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago activo no encontrado con id: " + pagoId));
 
+        List<PagoPedido> activos = pagoPedidoRepository
+                .findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(pedidoId);
+        List<PagoPedido> restantes = activos.stream()
+                .filter(p -> !pagoId.equals(p.getId()))
+                .toList();
+        BigDecimal restanteSinEstePago = restantes.stream()
+                .map(PagoPedido::getMonto)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         if (pedido.getEstado() == EstadoPedido.ENTREGADO
                 && !pedido.isExcepcionEntrega()
-                && pedido.getMontoTotal() != null) {
-            BigDecimal restanteSinEstePago = pagoPedidoRepository
-                    .findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(pedidoId).stream()
-                    .filter(p -> !pagoId.equals(p.getId()))
-                    .map(PagoPedido::getMonto)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (restanteSinEstePago.compareTo(pedido.getMontoTotal()) < 0) {
-                throw new BadRequestException(
-                        "No se puede anular un pago que dejaria saldo pendiente en un pedido ya entregado sin excepcion de entrega"
-                );
-            }
+                && pedido.getMontoTotal() != null
+                && restanteSinEstePago.compareTo(pedido.getMontoTotal()) < 0) {
+            throw new BadRequestException(
+                    "No se puede anular un pago que dejaria saldo pendiente en un pedido ya entregado sin excepcion de entrega"
+            );
+        }
+        if ((pedido.getEstado() == EstadoPedido.PENDIENTE_IMPRESION || pedido.getEstado() == EstadoPedido.REALIZADO)
+                && !pedido.isExcepcionSena()
+                && pedido.getMontoTotal() != null
+                && restanteSinEstePago.compareTo(pedido.getMontoTotal().multiply(SENA_MINIMA_RATIO)) < 0) {
+            throw new BadRequestException(
+                    "No se puede anular un pago que dejaria la sena por debajo del 50% en un pedido en produccion sin excepcion de sena"
+            );
         }
 
         LocalDate fechaSenadoAnterior = pedido.getFechaSenado();
         pago.markDeleted();
         pagoPedidoRepository.save(pago);
-        recalcularTotalesPedido(pedido, fechaSenadoAnterior);
+        recalcularTotalesPedido(pedido, fechaSenadoAnterior, restantes);
     }
 
     private void recalcularTotalesPedido(Pedido pedido, LocalDate fechaSenadoAnterior) {
         List<PagoPedido> activos = pagoPedidoRepository
                 .findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(pedido.getId());
+        recalcularTotalesPedido(pedido, fechaSenadoAnterior, activos);
+    }
 
+    private void recalcularTotalesPedido(Pedido pedido, LocalDate fechaSenadoAnterior, List<PagoPedido> activos) {
         BigDecimal totalPagado = activos.stream()
                 .map(PagoPedido::getMonto)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -110,6 +126,10 @@ public class PagoService {
                 .filter(p -> p.getTipo() == TipoPago.SENA)
                 .map(PagoPedido::getMonto)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (totalPagado.compareTo(MAX_MONTO) > 0 || totalSena.compareTo(MAX_MONTO) > 0) {
+            throw new BadRequestException("La suma de pagos supera el maximo permitido (9.999.999.999,99)");
+        }
 
         LocalDate fechaSenado = activos.stream()
                 .filter(p -> p.getTipo() == TipoPago.SENA)

@@ -6,6 +6,31 @@ $frontendDir = Join-Path $repoRoot 'elsistema\frontend'
 $logsDir = Join-Path $PSScriptRoot 'logs'
 New-Item -ItemType Directory -Force -Path $logsDir | Out-Null
 
+function Get-ConfiguredServerPort {
+  $defaultPort = 8080
+  foreach ($envPath in @(
+    (Join-Path $repoRoot '.env'),
+    (Join-Path $repoRoot '.env.local'),
+    (Join-Path $backendDir '.env'),
+    (Join-Path $backendDir '.env.local')
+  )) {
+    if (Test-Path $envPath) {
+      foreach ($rawLine in (Get-Content -Path $envPath -ErrorAction SilentlyContinue)) {
+        $line = $rawLine.Trim()
+        if ($line -match '^SERVER_PORT\s*=\s*"?(\d+)"?$') {
+          $parsed = [int]$matches[1]
+          if ($parsed -gt 0 -and $parsed -le 65535) {
+            $defaultPort = $parsed
+          }
+        }
+      }
+    }
+  }
+  return $defaultPort
+}
+
+$backendPort = Get-ConfiguredServerPort
+$frontendPort = 5173
 $startedProcs = @()
 
 function Test-PortListening {
@@ -16,8 +41,17 @@ function Test-PortListening {
 
 function Test-BackendHealth {
   try {
-    $health = Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/health' -TimeoutSec 2 -ErrorAction Stop
+    $health = Invoke-RestMethod -Uri "http://localhost:$backendPort/api/v1/health" -TimeoutSec 2 -ErrorAction Stop
     return $health.status -eq 'UP'
+  } catch {
+    return $false
+  }
+}
+
+function Test-FrontendReady {
+  try {
+    $resp = Invoke-WebRequest -Uri "http://localhost:$frontendPort" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    return $resp.StatusCode -ge 200 -and $resp.StatusCode -lt 400
   } catch {
     return $false
   }
@@ -47,8 +81,8 @@ $backendReady = $false
 $frontendReady = $false
 
 # Backend y frontend corren ocultos: los logs quedan en scripts\logs\*.log
-if (-not (Test-PortListening -Port 8080)) {
-  Write-Host 'Levantando backend (puerto 8080)...'
+if (-not (Test-PortListening -Port $backendPort)) {
+  Write-Host "Levantando backend (puerto $backendPort)..."
   $backendProc = Start-Process -FilePath 'cmd.exe' `
     -ArgumentList '/c', "gradlew.bat --no-daemon bootRun > `"$logsDir\backend.log`" 2>&1" `
     -WorkingDirectory $backendDir `
@@ -56,10 +90,10 @@ if (-not (Test-PortListening -Port 8080)) {
     -PassThru
   $startedProcs += $backendProc
 } elseif (Test-BackendHealth) {
-  Write-Host 'Backend de SpiroSystem ya esta corriendo en el puerto 8080.'
+  Write-Host "Backend de SpiroSystem ya esta corriendo en el puerto $backendPort."
   $backendReady = $true
 } else {
-  Write-Host 'El puerto 8080 esta ocupado por otro proceso que no responde como SpiroSystem.' -ForegroundColor Red
+  Write-Host "El puerto $backendPort esta ocupado por otro proceso que no responde como SpiroSystem." -ForegroundColor Red
   Read-Host 'Presiona Enter para cerrar esta ventana'
   exit 1
 }
@@ -81,21 +115,26 @@ if (-not (Test-Path (Join-Path $frontendDir 'node_modules'))) {
   }
 }
 
-if (-not (Test-PortListening -Port 5173)) {
-  Write-Host 'Levantando frontend (puerto 5173)...'
+if (-not (Test-PortListening -Port $frontendPort)) {
+  Write-Host "Levantando frontend (puerto $frontendPort)..."
   $frontendProc = Start-Process -FilePath 'cmd.exe' `
     -ArgumentList '/c', "npm run dev > `"$logsDir\frontend.log`" 2>&1" `
     -WorkingDirectory $frontendDir `
     -WindowStyle Hidden `
     -PassThru
   $startedProcs += $frontendProc
-} else {
-  Write-Host 'Frontend ya esta corriendo en el puerto 5173.'
+} elseif (Test-FrontendReady) {
+  Write-Host "Frontend ya esta corriendo en el puerto $frontendPort."
   $frontendReady = $true
+} else {
+  Write-Host "El puerto $frontendPort esta ocupado por otro proceso que no responde HTTP." -ForegroundColor Red
+  Stop-StartedProcesses
+  Read-Host 'Presiona Enter para cerrar esta ventana'
+  exit 1
 }
 
 Write-Host 'Esperando que la API y la web esten listas...'
-$maxAttempts = 90
+$maxAttempts = 180
 $abortedEarly = $false
 
 for ($i = 1; $i -le $maxAttempts; $i++) {
@@ -118,7 +157,7 @@ for ($i = 1; $i -le $maxAttempts; $i++) {
       $abortedEarly = $true
       break
     }
-    $frontendReady = Test-PortListening -Port 5173
+    $frontendReady = Test-FrontendReady
   }
 
   if ($backendReady -and $frontendReady) {
@@ -130,7 +169,7 @@ for ($i = 1; $i -le $maxAttempts; $i++) {
 
 if ($backendReady -and $frontendReady) {
   Write-Host 'SPIRO 3D listo. Abriendo el navegador...' -ForegroundColor Green
-  Start-Process 'http://localhost:5173'
+  Start-Process "http://localhost:$frontendPort"
   Start-Sleep -Seconds 1
   # Al terminar el script, esta ventana se cierra sola.
 } else {

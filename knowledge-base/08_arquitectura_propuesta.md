@@ -10,7 +10,7 @@
 | Migraciones versionadas (Flyway) | `elsistema/backend/src/main/resources/db/migration/{common,postgresql}/V*.sql` | Evolución controlada y reproducible sobre Neon con `ddl-auto=validate` |
 | Manejo centralizado de errores | `@RestControllerAdvice` (`GlobalExceptionHandler`) | Respuestas HTTP homogéneas para validaciones, duplicados y alertas de excepción |
 | Regla con advertencia + override | `PedidoService` (seña, plazo, entrega) | Permite reglas comerciales claras sin bloquear excepciones reales |
-| Feature-based frontend | `elsistema/frontend/src/features/*` | Mantiene cada módulo (clientes, pedidos, modelos, reportes, migración) aislado y fácil de mantener |
+| Feature-based frontend | `elsistema/frontend/src/features/*` | Mantiene cada módulo (clientes, pedidos, modelos, trabajos, reportes) aislado y fácil de mantener |
 
 ## Estructura de directorios
 
@@ -24,8 +24,7 @@ SpiroSystem/
 ├── knowledge-base/
 ├── design-system/
 ├── openspec/
-├── package.json                 # Dependencias del CLI de Neon (@neon/config, @neon/env)
-├── neon.ts                      # Política de branches de Neon
+├── scripts/
 └── elsistema/
     ├── backend/
     │   ├── build.gradle
@@ -41,7 +40,7 @@ SpiroSystem/
     │       │   │   ├── enums/           # EstadoPedido, MedioPago, TipoPago, etc.
     │       │   │   ├── exceptions/      # BusinessRuleException, GlobalExceptionHandler
     │       │   │   ├── repository/      # Spring Data JPA repositories
-    │       │   │   ├── services/        # Lógica de negocio, reportes e importación CSV
+    │       │   │   ├── services/        # Lógica de negocio y reportes
     │       │   │   └── util/            # Helpers de normalización y cálculo de fechas
     │       │   └── resources/
     │       │       ├── application.yml
@@ -59,9 +58,7 @@ SpiroSystem/
             │   ├── modelos/
             │   ├── pedidos/
             │   ├── trabajos/
-            │   ├── reportes/
-            │   └── migracion/
-            ├── pages/
+            │   └── reportes/
             └── shared/                  # API client, componentes UI, tipos y tokens
 ```
 

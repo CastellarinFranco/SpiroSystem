@@ -186,6 +186,7 @@ export function PedidoFormView({
     return sum;
   })();
 
+  const activeItemsCount = items.filter((item) => item.estadoProducto !== 'CANCELADO').length;
   const canAbonoTotal = computedTotal !== null && computedTotal > 0;
 
   useEffect(() => {
@@ -301,6 +302,10 @@ export function PedidoFormView({
 
     if (!selectedClient) {
       setError('Seleccioná o creá un cliente para el pedido.');
+      return;
+    }
+    if (items.filter((it) => it.estadoProducto !== 'CANCELADO').length === 0) {
+      setError('El pedido debe conservar al menos un producto activo (no cancelado).');
       return;
     }
     if (items.some((it) => !it.descripcionProducto.trim())) {
@@ -600,7 +605,7 @@ export function PedidoFormView({
                 <button
                   type="button"
                   className="spiro-btn spiro-btn--danger spiro-btn--sm"
-                  disabled={items.length <= 1}
+                  disabled={items.length <= 1 || (!isItemCanceled && activeItemsCount <= 1)}
                   onClick={() =>
                     setItems((prev) => prev.filter((row) => row.key !== item.key))
                   }

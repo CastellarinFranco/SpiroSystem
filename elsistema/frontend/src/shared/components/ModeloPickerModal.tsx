@@ -25,6 +25,7 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
 
   useEffect(() => {
     if (!open) {
+      setCreateOpen(false);
       return;
     }
     setQuery('');
@@ -159,7 +160,7 @@ export function ModeloPickerModal({ open, onClose, onSelect }: ModeloPickerModal
       </ModalDialog>
 
       <ModeloFormModal
-        open={createOpen}
+        open={open && createOpen}
         mode="create"
         onClose={() => {
           setCreateOpen(false);

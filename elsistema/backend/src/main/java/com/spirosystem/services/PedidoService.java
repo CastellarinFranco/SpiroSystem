@@ -59,6 +59,7 @@ import java.util.stream.Collectors;
 public class PedidoService {
 
     private static final BigDecimal SENA_MINIMA_RATIO = new BigDecimal("0.50");
+    private static final BigDecimal MAX_MONTO = new BigDecimal("9999999999.99");
     private static final long DEFAULT_ESTIMATED_DAYS = 14L;
     private static final long MIN_DELIVERY_DAYS = 7L;
     private static final long MAX_DELIVERY_DAYS = 30L;
@@ -81,9 +82,15 @@ public class PedidoService {
     public List<PedidoResumenResponse> listar(EstadoPedido estado, Long clienteId, String q, String filtro) {
         String normalizedQuery = trimToNull(q);
         String normalizedFiltro = trimToNull(filtro);
+        if (normalizedFiltro != null && !ALLOWED_QUICK_FILTERS.contains(normalizedFiltro.toUpperCase(Locale.ROOT))) {
+            throw new BadRequestException("Filtro rapido no soportado: " + filtro);
+        }
         LocalDate hoy = BusinessTime.today();
 
-        return pedidoRepository.findAllActivosOrderByFechaAndNumero().stream()
+        List<Pedido> source = clienteId != null
+                ? pedidoRepository.findAllActivosByClienteIdOrderByFechaAndNumero(clienteId)
+                : pedidoRepository.findAllActivosOrderByFechaAndNumero();
+        return source.stream()
                 .filter(p -> estado == null || p.getEstado() == estado)
                 .filter(p -> clienteId == null || p.getCliente().getId().equals(clienteId))
                 .filter(p -> matchesSearch(p, normalizedQuery))
@@ -193,7 +200,9 @@ public class PedidoService {
     }
 
     public PedidoResponse obtenerPorId(Long id) {
-        return toDetailResponse(findActivePedido(id));
+        Pedido pedido = pedidoRepository.findByIdActivaConDetalle(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
+        return toDetailResponse(pedido);
     }
 
     @Transactional
@@ -240,6 +249,9 @@ public class PedidoService {
         pedido.setCliente(cliente);
 
         applyRequestToPedido(pedido, request, false);
+        if (pedido.getEstado() == EstadoPedido.PENDIENTE_IMPRESION) {
+            maybePromoteOrderToRealizado(pedido);
+        }
         Pedido saved = pedidoRepository.save(pedido);
         syncTrabajosForPedido(saved);
         return toDetailResponse(saved);
@@ -260,13 +272,42 @@ public class PedidoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Producto de pedido no encontrado con id: " + productoId));
 
         EstadoProducto previousEstado = producto.getEstadoProducto();
-        producto.setEstadoProducto(request.estadoProducto());
-        if (previousEstado != request.estadoProducto()
+        EstadoProducto nextEstado = request.estadoProducto();
+
+        if (nextEstado == EstadoProducto.CANCELADO && previousEstado != EstadoProducto.CANCELADO) {
+            long remainingActive = pedido.getProductos().stream()
+                    .filter(p -> p.isActivo()
+                            && p.getEstadoProducto() != EstadoProducto.CANCELADO
+                            && !p.getId().equals(producto.getId()))
+                    .count();
+            if (remainingActive == 0) {
+                throw new BadRequestException(
+                        "No se puede cancelar el ultimo producto activo del pedido; cancele el pedido completo"
+                );
+            }
+        }
+
+        if (pedido.getEstado() == EstadoPedido.SOLICITADO
+                && (nextEstado == EstadoProducto.PENDIENTE_IMPRESION
+                || nextEstado == EstadoProducto.IMPRIMIENDO
+                || nextEstado == EstadoProducto.REALIZADO)) {
+            validateMinimumDeposit(
+                    pedido.getMontoTotal(),
+                    defaultZero(pedido.getMontoPagado()),
+                    pedido.isExcepcionSena()
+            );
+            pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+        }
+
+        producto.setEstadoProducto(nextEstado);
+        if (previousEstado != nextEstado
                 && (previousEstado == EstadoProducto.CANCELADO
-                || request.estadoProducto() == EstadoProducto.CANCELADO)) {
+                || nextEstado == EstadoProducto.CANCELADO)) {
             BigDecimal recalculatedTotal = resolveMontoTotal(null, pedido.getProductos());
             if (recalculatedTotal != null) {
                 pedido.setMontoTotal(recalculatedTotal);
+            } else if (previousEstado == EstadoProducto.CANCELADO && producto.getPrecioUnitario() == null) {
+                pedido.setMontoTotal(null);
             }
             pedido.setFechaSaldado(resolveFechaSaldadoForUpdate(
                     pedido,
@@ -275,14 +316,22 @@ public class PedidoService {
             ));
         }
         if (pedido.getEstado() == EstadoPedido.REALIZADO) {
-            if (request.estadoProducto() == EstadoProducto.PENDIENTE_IMPRESION
-                    || request.estadoProducto() == EstadoProducto.IMPRIMIENDO) {
+            if (nextEstado == EstadoProducto.PENDIENTE_IMPRESION
+                    || nextEstado == EstadoProducto.IMPRIMIENDO) {
                 pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
-            } else if (request.estadoProducto() == EstadoProducto.SOLICITADO) {
+            } else if (nextEstado == EstadoProducto.SOLICITADO) {
                 boolean allSolicitado = pedido.getProductos().stream()
                         .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
                         .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO);
                 pedido.setEstado(allSolicitado ? EstadoPedido.SOLICITADO : EstadoPedido.PENDIENTE_IMPRESION);
+            }
+        } else if (pedido.getEstado() == EstadoPedido.PENDIENTE_IMPRESION
+                && nextEstado == EstadoProducto.SOLICITADO) {
+            boolean allSolicitado = pedido.getProductos().stream()
+                    .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
+                    .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO);
+            if (allSolicitado) {
+                pedido.setEstado(EstadoPedido.SOLICITADO);
             }
         }
         maybePromoteOrderToRealizado(pedido);
@@ -380,6 +429,11 @@ public class PedidoService {
                 ? request.estado()
                 : (isCreate ? EstadoPedido.SOLICITADO : pedido.getEstado());
 
+        LocalDate previousFechaBase = !isCreate
+                ? (pedido.getFechaSenado() != null ? pedido.getFechaSenado() : pedido.getFechaSolicitado())
+                : null;
+        boolean previousExcepcionPlazo = !isCreate && pedido.isExcepcionPlazo();
+
         LocalDate fechaSolicitado = request.fechaSolicitado() != null
                 ? request.fechaSolicitado()
                 : (pedido.getFechaSolicitado() != null ? pedido.getFechaSolicitado() : BusinessTime.today());
@@ -392,10 +446,31 @@ public class PedidoService {
                     producto.setEstadoProducto(EstadoProducto.CANCELADO);
                 }
             }
-        } else if (targetEstado == EstadoPedido.ENTREGADO) {
+        } else if (targetEstado == EstadoPedido.ENTREGADO || targetEstado == EstadoPedido.REALIZADO) {
             for (PedidoProducto producto : pedido.getProductos()) {
                 if (producto.isActivo() && producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
                     producto.setEstadoProducto(EstadoProducto.REALIZADO);
+                }
+            }
+        }
+
+        if (targetEstado != EstadoPedido.CANCELADO) {
+            List<PedidoProducto> vigentes = pedido.getProductos().stream()
+                    .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
+                    .toList();
+            if (vigentes.isEmpty()) {
+                throw new BadRequestException("Un pedido activo debe tener al menos un producto no cancelado");
+            }
+            if (targetEstado == EstadoPedido.SOLICITADO) {
+                boolean hasInProductionItem = vigentes.stream().anyMatch(
+                        p -> p.getEstadoProducto() == EstadoProducto.PENDIENTE_IMPRESION
+                                || p.getEstadoProducto() == EstadoProducto.IMPRIMIENDO
+                                || p.getEstadoProducto() == EstadoProducto.REALIZADO
+                );
+                if (hasInProductionItem) {
+                    throw new BadRequestException(
+                            "Un pedido en estado SOLICITADO no puede tener productos en produccion o realizados"
+                    );
                 }
             }
         }
@@ -415,10 +490,12 @@ public class PedidoService {
 
         if (isCreate) {
             montoSena = defaultZero(request.montoSena());
-            montoPagado = defaultZero(request.montoPagado());
-            if (montoPagado.compareTo(montoSena) < 0) {
-                montoPagado = montoSena;
+            if (request.montoPagado() != null && request.montoPagado().compareTo(montoSena) < 0) {
+                throw new BadRequestException("El monto pagado no puede ser menor que la sena");
             }
+            montoPagado = request.montoPagado() != null ? request.montoPagado() : montoSena;
+            validateMontoWithinLimit(montoSena, "La sena");
+            validateMontoWithinLimit(montoPagado, "El monto pagado");
             if (montoPagado.compareTo(BigDecimal.ZERO) > 0) {
                 if (targetEstado == EstadoPedido.CANCELADO) {
                     throw new BadRequestException("No se puede crear un pedido cancelado con pagos iniciales");
@@ -431,7 +508,7 @@ public class PedidoService {
                 medioPago = request.medioPago();
                 fechaSenado = montoSena.compareTo(BigDecimal.ZERO) > 0
                         ? (request.fechaSenado() != null ? request.fechaSenado() : BusinessTime.today())
-                        : request.fechaSenado();
+                        : null;
                 LocalDate fechaPagoInicial = fechaSenado != null ? fechaSenado : fechaSolicitado;
                 fechaSaldado = (montoTotal != null && montoPagado.compareTo(montoTotal) >= 0)
                         ? fechaPagoInicial
@@ -441,8 +518,10 @@ public class PedidoService {
                 );
             } else {
                 medioPago = null;
-                fechaSenado = request.fechaSenado();
-                fechaSaldado = (montoTotal != null && montoTotal.compareTo(BigDecimal.ZERO) == 0)
+                fechaSenado = null;
+                fechaSaldado = (targetEstado != EstadoPedido.CANCELADO
+                        && montoTotal != null
+                        && montoTotal.compareTo(BigDecimal.ZERO) == 0)
                         ? BusinessTime.today()
                         : null;
             }
@@ -484,7 +563,11 @@ public class PedidoService {
                 validateMinimumDeposit(montoTotal, montoPagado, effectiveExcepcionSena);
             }
             if (fechaEstimada != null
-                    && (isCreate || pedido.getFechaEstimada() == null || !fechaEstimada.equals(pedido.getFechaEstimada()))) {
+                    && (isCreate
+                    || pedido.getFechaEstimada() == null
+                    || !fechaEstimada.equals(pedido.getFechaEstimada())
+                    || !fechaBase.equals(previousFechaBase)
+                    || (previousExcepcionPlazo && !effectiveExcepcionPlazo))) {
                 validateDeliveryWindow(fechaBase, fechaEstimada, effectiveExcepcionPlazo);
             }
             if (targetEstado == EstadoPedido.ENTREGADO) {
@@ -635,6 +718,7 @@ public class PedidoService {
 
     private BigDecimal resolveMontoTotal(BigDecimal explicitTotal, List<PedidoProducto> productos) {
         if (explicitTotal != null) {
+            validateMontoWithinLimit(explicitTotal, "El monto total");
             return explicitTotal;
         }
         List<PedidoProducto> activeNonCanceled = productos.stream()
@@ -648,9 +732,18 @@ public class PedidoService {
             if (p.getPrecioUnitario() == null) {
                 return null;
             }
-            sum = sum.add(p.getPrecioUnitario().multiply(BigDecimal.valueOf(p.getCantidad())));
+            BigDecimal subtotal = p.getPrecioUnitario().multiply(BigDecimal.valueOf(p.getCantidad()));
+            validateMontoWithinLimit(subtotal, "El subtotal de " + p.getDescripcionProducto());
+            sum = sum.add(subtotal);
+            validateMontoWithinLimit(sum, "El monto total");
         }
         return sum;
+    }
+
+    private void validateMontoWithinLimit(BigDecimal monto, String label) {
+        if (monto != null && monto.compareTo(MAX_MONTO) > 0) {
+            throw new BadRequestException(label + " supera el maximo permitido (9.999.999.999,99)");
+        }
     }
 
     private void validateMinimumDeposit(BigDecimal montoTotal, BigDecimal montoPagado, boolean excepcionSena) {

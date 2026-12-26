@@ -49,6 +49,8 @@
   --status-danger-bg: #FDECEC;
   --status-danger-fg: #B4232C;
   --status-danger-border: #F1B8BC;
+  --status-danger-hover: #FADDDD;
+  --status-danger-input-bg: #FFF9F9;
 
   /* Tipografía local / sistema (humana y legible) */
   --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;

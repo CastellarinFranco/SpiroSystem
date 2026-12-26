@@ -96,7 +96,7 @@
 }
 
 .spiro-btn--danger:hover:not(:disabled) {
-  background-color: #FADDDD;
+  background-color: var(--status-danger-hover);
 }
 
 .spiro-btn--ghost {
@@ -354,8 +354,10 @@
   pointer-events: auto;
 }
 
-.spiro-workspace-grid--split .spiro-hide-on-split {
-  display: none;
+@media (min-width: 1021px) {
+  .spiro-workspace-grid--split .spiro-hide-on-split {
+    display: none;
+  }
 }
 
 .spiro-detail-header-actions {
@@ -695,10 +697,6 @@
 
   .spiro-workspace-grid--split .spiro-detail-slot {
     display: block;
-  }
-
-  .spiro-workspace-grid--split .spiro-hide-on-split {
-    display: table-cell;
   }
 
   .spiro-kpi-grid-4 {

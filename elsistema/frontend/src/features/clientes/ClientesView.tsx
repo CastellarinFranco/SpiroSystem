@@ -51,15 +51,16 @@ export function ClientesView() {
     first: true,
     last: true,
   });
-  const [clientes, setClientes] = useState<ClienteResumen[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [detailNonce, setDetailNonce] = useState(0);
 
   // Filters
   const [filtroNombre, setFiltroNombre] = useState('');
   const [filtroWa, setFiltroWa] = useState('');
   const [filtroIg, setFiltroIg] = useState('');
+  const [debouncedText, setDebouncedText] = useState({ nombre: '', wa: '', ig: '' });
   const [filtroCanal, setFiltroCanal] = useState<CanalContactoFiltro>('');
   const [orden, setOrden] = useState<ClienteOrden>('recientes');
   const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
@@ -83,6 +84,17 @@ export function ClientesView() {
   const { toastMessage, showToast } = useToast();
 
   useEffect(() => {
+    if (!filtroNombre && !filtroWa && !filtroIg) {
+      setDebouncedText({ nombre: '', wa: '', ig: '' });
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      setDebouncedText({ nombre: filtroNombre, wa: filtroWa, ig: filtroIg });
+    }, 200);
+    return () => globalThis.clearTimeout(timer);
+  }, [filtroNombre, filtroWa, filtroIg]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
@@ -91,9 +103,9 @@ export function ClientesView() {
       {
         page,
         size: PAGE_SIZE,
-        nombre: filtroNombre,
-        whatsapp: filtroWa,
-        instagram: filtroIg,
+        nombre: debouncedText.nombre,
+        whatsapp: debouncedText.wa,
+        instagram: debouncedText.ig,
         canal: filtroCanal,
         orden,
       },
@@ -101,11 +113,10 @@ export function ClientesView() {
     )
       .then((res) => {
         if (res.content.length === 0 && page > 0 && res.totalElements > 0) {
-          setPage((curr) => Math.max(0, curr - 1));
+          setPage(Math.max(0, res.totalPages - 1));
           return;
         }
         setPageData(res);
-        setClientes(res.content);
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
@@ -122,7 +133,7 @@ export function ClientesView() {
     return () => {
       controller.abort();
     };
-  }, [page, filtroNombre, filtroWa, filtroIg, filtroCanal, orden, reloadNonce]);
+  }, [page, debouncedText, filtroCanal, orden, reloadNonce]);
 
   useEffect(() => {
     setSelectedPedidoResumen(null);
@@ -163,7 +174,7 @@ export function ClientesView() {
     return () => {
       controller.abort();
     };
-  }, [selectedId, reloadNonce]);
+  }, [selectedId, detailNonce]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -174,7 +185,7 @@ export function ClientesView() {
     return count;
   }, [filtroCanal, filtroIg, filtroNombre, filtroWa]);
 
-  const filteredClientes = clientes;
+  const filteredClientes = pageData.content;
 
   const clearFilters = () => {
     setPage(0);
@@ -229,26 +240,18 @@ export function ClientesView() {
   };
 
   const handleSavedCliente = (saved: ClienteDetalle) => {
-    const summary: ClienteResumen = {
-      id: saved.id,
-      nombreCompleto: saved.nombreCompleto,
-      apodo: saved.apodo,
-      whatsapp: saved.whatsapp,
-      instagram: saved.instagram,
-      createdAt: saved.createdAt,
-    };
-
-    setClientes((prev) => {
-      const exists = prev.some((c) => c.id === saved.id);
-      return exists ? prev.map((c) => (c.id === saved.id ? summary : c)) : [summary, ...prev];
-    });
     if (formModal.mode === 'create') {
       setPage(0);
+    }
+    if (saved.id !== selectedId) {
+      setPedidos([]);
+      setSelectedPedidoResumen(null);
     }
     setDetail(saved);
     setSelectedId(saved.id);
     setFormModal({ open: false, mode: 'create' });
     setReloadNonce((n) => n + 1);
+    setDetailNonce((n) => n + 1);
     showToast(formModal.mode === 'edit' ? 'Cambios guardados en el cliente.' : 'Cliente agregado correctamente.');
   };
 
@@ -275,14 +278,14 @@ export function ClientesView() {
 
   const isSplit =
     selectedId !== null &&
-    (clientes.some((c) => c.id === selectedId) || detail?.id === selectedId || detailLoading);
+    (filteredClientes.some((c) => c.id === selectedId) || detail?.id === selectedId || detailLoading);
 
   useEffect(() => {
     if (detailSlotRef.current) {
       detailSlotRef.current.inert = !isSplit;
     }
   }, [isSplit]);
-  const shownDetail = detail && detail.id === selectedId ? detail : clientes.find((c) => c.id === selectedId) ?? detail;
+  const shownDetail = detail && detail.id === selectedId ? detail : filteredClientes.find((c) => c.id === selectedId) ?? detail;
 
   const detailMetaParts: string[] = [];
   if (shownDetail?.nombreCompleto && shownDetail.apodo) {
@@ -491,7 +494,14 @@ export function ClientesView() {
                       <tr
                         key={cliente.id}
                         className={`spiro-row-selectable ${isSelected ? 'spiro-row-selected' : ''}`}
+                        tabIndex={0}
                         onClick={() => setSelectedId((curr) => (curr === cliente.id ? null : cliente.id))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedId((curr) => (curr === cliente.id ? null : cliente.id));
+                          }
+                        }}
                       >
                         <td>
                           <span className="spiro-primary-name">{primary}</span>

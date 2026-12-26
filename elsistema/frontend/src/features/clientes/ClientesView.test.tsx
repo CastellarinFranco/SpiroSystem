@@ -114,8 +114,10 @@ describe('ClientesView', () => {
 
     // Filter by WhatsApp
     await user.type(screen.getByLabelText('WhatsApp'), '612');
-    expect(await screen.findByText('Mateo Ruiz')).toBeInTheDocument();
-    expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Mateo Ruiz')).toBeInTheDocument();
     expect(screen.getByText('Mostrando 1 de 1 clientes')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
@@ -123,8 +125,10 @@ describe('ClientesView', () => {
 
     // Filter by Instagram + channel yielding empty state
     await user.type(screen.getByLabelText('Instagram'), 'frida');
-    expect(await screen.findByText('Frida')).toBeInTheDocument();
-    expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Mateo Ruiz')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Frida')).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Canal de contacto'), 'whatsapp');
     expect(await screen.findByText('No encontramos clientes')).toBeInTheDocument();

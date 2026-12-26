@@ -148,5 +148,20 @@ class PedidoRepositoryTest {
                 .doesNotContain(eliminado.getId());
 
         assertThat(pedidoRepository.findByIdAndActivoTrue(eliminado.getId())).isEmpty();
+
+        // Filtro saldo=con_saldo y saldo=saldado excluyen pedidos CANCELADO
+        Pedido canceladoConSaldo = pedidoRepository.saveAndFlush(Pedido.builder()
+                .numeroPedido(next + 4)
+                .cliente(cliente)
+                .fechaSolicitado(hoy)
+                .montoTotal(new BigDecimal("5000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .estado(EstadoPedido.CANCELADO)
+                .build());
+        var conSaldoIds = pedidoRepository.findIdsActivosPaginados(
+                null, cliente.getId(), null, "con_saldo", "", "", "fecha_desc",
+                hoy, hoy.plusDays(7), org.springframework.data.domain.PageRequest.of(0, 20)
+        ).getContent();
+        assertThat(conSaldoIds).doesNotContain(canceladoConSaldo.getId());
     }
 }

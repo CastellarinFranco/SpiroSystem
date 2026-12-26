@@ -1044,4 +1044,90 @@ class PedidoServiceTest {
         assertThat(response.numeroPedido()).isEqualTo(72);
         verify(pedidoRepository, times(2)).nextNumeroPedido();
     }
+
+    @Test
+    void enforcesMediumCoherenceAndValidationGuards() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Ana").build();
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(900);
+
+        // 1. No se puede cancelar el ultimo producto activo del pedido
+        Pedido unico = Pedido.builder()
+                .id(200L).numeroPedido(500).cliente(cliente)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .build();
+        PedidoProducto prodUnico = PedidoProducto.builder()
+                .id(2001L).descripcionProducto("Unico").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION).build();
+        unico.agregarProducto(prodUnico);
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(200L)).thenReturn(Optional.of(unico));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(2001L, 200L)).thenReturn(Optional.of(prodUnico));
+
+        assertThatThrownBy(() -> pedidoService.actualizarEstadoProducto(
+                200L, 2001L, new ActualizarEstadoProductoRequest(EstadoProducto.CANCELADO)
+        )).isInstanceOf(BadRequestException.class);
+
+        // 2. Pasar producto de SOLICITADO a PENDIENTE_IMPRESION sin sena exige RN-PE-03
+        Pedido solicitado = Pedido.builder()
+                .id(201L).numeroPedido(501).cliente(cliente)
+                .estado(EstadoPedido.SOLICITADO)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .build();
+        PedidoProducto prodSol = PedidoProducto.builder()
+                .id(2011L).descripcionProducto("Figura").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO).build();
+        solicitado.agregarProducto(prodSol);
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(201L)).thenReturn(Optional.of(solicitado));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(2011L, 201L)).thenReturn(Optional.of(prodSol));
+
+        assertThatThrownBy(() -> pedidoService.actualizarEstadoProducto(
+                201L, 2011L, new ActualizarEstadoProductoRequest(EstadoProducto.PENDIENTE_IMPRESION)
+        )).isInstanceOf(BusinessRuleException.class);
+
+        // 3. Overflow NUMERIC(12,2) en cantidad * precioUnitario -> BadRequestException
+        PedidoRequest overflowReq = new PedidoRequest(
+                null, 1L, LocalDate.of(2026, 12, 10), null, null,
+                null, null, null, null, EstadoPedido.SOLICITADO,
+                false, false, false, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Gigante", 10, new BigDecimal("5000000000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.crear(overflowReq))
+                .isInstanceOf(BadRequestException.class);
+
+        // 4. Filtro rapido invalido en listar() falla incluso si no hay pedidos
+        assertThatThrownBy(() -> pedidoService.listar(null, null, null, "INEXISTENTE"))
+                .isInstanceOf(BadRequestException.class);
+
+        // 5. Cambiar fechaSolicitado (sin fechaSenado) dejando fechaEstimada fuera de ventana dispara RN-PE-04
+        LocalDate fechaSolOrig = LocalDate.of(2026, 12, 1);
+        LocalDate fechaEstOrig = LocalDate.of(2026, 12, 15);
+        Pedido paraPlazo = Pedido.builder()
+                .id(202L).numeroPedido(502).cliente(cliente)
+                .fechaSolicitado(fechaSolOrig)
+                .fechaEstimada(fechaEstOrig)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .estado(EstadoPedido.SOLICITADO)
+                .build();
+        PedidoProducto prodPlazo = PedidoProducto.builder()
+                .id(2021L).descripcionProducto("Item").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO).build();
+        paraPlazo.agregarProducto(prodPlazo);
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(202L)).thenReturn(Optional.of(paraPlazo));
+
+        PedidoRequest moveBaseReq = new PedidoRequest(
+                502, 1L, LocalDate.of(2026, 12, 12), null, fechaEstOrig,
+                null, null, new BigDecimal("10000.00"), null, EstadoPedido.SOLICITADO,
+                false, false, false, null, null,
+                List.of(new PedidoProductoRequest(2021L, null, "Item", 1, new BigDecimal("10000.00"), null, EstadoProducto.SOLICITADO))
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(202L, moveBaseReq))
+                .isInstanceOf(BusinessRuleException.class);
+    }
 }

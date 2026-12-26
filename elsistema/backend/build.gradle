@@ -31,8 +31,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-database-postgresql'
 
-    // Driver PostgreSQL (Neon)
-    runtimeOnly 'org.postgresql:postgresql:42.7.3'
+    // Driver PostgreSQL (Neon) - version gestionada por BOM de Spring Boot
+    runtimeOnly 'org.postgresql:postgresql'
 
     // Lombok
     compileOnly 'org.projectlombok:lombok:1.18.48'
@@ -98,6 +98,10 @@ tasks.named('bootRun') {
         def rawDbUrl = System.getenv('DATABASE_URL_UNPOOLED') ?: fileEnv['DATABASE_URL_UNPOOLED']
             ?: System.getenv('DATABASE_URL') ?: fileEnv['DATABASE_URL']
         if (rawDbUrl) {
+            if (rawDbUrl.startsWith('jdbc:')) {
+                environment('DB_URL', rawDbUrl)
+                return
+            }
             def normalized = rawDbUrl.startsWith('postgres://')
                 ? 'postgresql://' + rawDbUrl.substring('postgres://'.length())
                 : rawDbUrl

@@ -98,6 +98,7 @@ export function PedidosView() {
   // Filters
   const [quickFilter, setQuickFilter] = useState<FiltroRapidoPedido>('ALL');
   const [filtroQ, setFiltroQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<EstadoPedido | ''>('');
   const [filtroSaldo, setFiltroSaldo] = useState<SaldoFiltro>('');
   const [filtroMedio, setFiltroMedio] = useState<MedioPago | ''>('');
@@ -140,36 +141,59 @@ export function PedidosView() {
   const [voidPagoError, setVoidPagoError] = useState<string | null>(null);
 
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
+  const actionRequestIdRef = useRef(0);
+  const [busyProductoIds, setBusyProductoIds] = useState<Record<number, boolean>>({});
   const { toastMessage, showToast } = useToast();
+
+  useEffect(() => {
+    if (!filtroQ) {
+      setDebouncedQ('');
+      return;
+    }
+    const timer = globalThis.setTimeout(() => setDebouncedQ(filtroQ), 200);
+    return () => globalThis.clearTimeout(timer);
+  }, [filtroQ]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    obtenerContadoresPedidos(controller.signal)
+      .then((counts) => {
+        if (!controller.signal.aborted) {
+          setContadores(counts);
+        }
+      })
+      .catch(() => {
+        // Mantiene los contadores actuales sin bloquear el listado de pedidos
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [reloadNonce]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
 
-    Promise.all([
-      listarPedidosPaginados(
-        {
-          page,
-          size: PAGE_SIZE,
-          ...(quickFilter !== 'ALL' ? { filtro: quickFilter } : {}),
-          ...(filtroEstado ? { estado: filtroEstado } : {}),
-          ...(filtroQ.trim() ? { q: filtroQ.trim() } : {}),
-          ...(filtroSaldo ? { saldo: filtroSaldo } : {}),
-          ...(filtroMedio ? { medioPago: filtroMedio } : {}),
-          ...(orden !== 'fecha_desc' ? { orden } : {}),
-        },
-        controller.signal,
-      ),
-      obtenerContadoresPedidos(controller.signal),
-    ])
-      .then(([paged, counts]) => {
+    listarPedidosPaginados(
+      {
+        page,
+        size: PAGE_SIZE,
+        ...(quickFilter !== 'ALL' ? { filtro: quickFilter } : {}),
+        ...(filtroEstado ? { estado: filtroEstado } : {}),
+        ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
+        ...(filtroSaldo ? { saldo: filtroSaldo } : {}),
+        ...(filtroMedio ? { medioPago: filtroMedio } : {}),
+        ...(orden !== 'fecha_desc' ? { orden } : {}),
+      },
+      controller.signal,
+    )
+      .then((paged) => {
         if (paged.content.length === 0 && page > 0 && paged.totalElements > 0) {
-          setPage((curr) => Math.max(0, curr - 1));
+          setPage(Math.max(0, paged.totalPages - 1));
           return;
         }
         setPageData(paged);
-        setContadores(counts);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -186,7 +210,7 @@ export function PedidosView() {
     return () => {
       controller.abort();
     };
-  }, [page, quickFilter, filtroEstado, filtroQ, filtroSaldo, filtroMedio, orden, reloadNonce]);
+  }, [page, quickFilter, filtroEstado, debouncedQ, filtroSaldo, filtroMedio, orden, reloadNonce]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -258,14 +282,21 @@ export function PedidosView() {
     id: number,
     onLoaded: (loaded: PedidoDetalle) => void,
   ) => {
+    const reqId = ++actionRequestIdRef.current;
     if (!detailLoading && detail && detail.id === id) {
       onLoaded(detail);
       return;
     }
     try {
       const loaded = await obtenerPedido(id);
+      if (actionRequestIdRef.current !== reqId) {
+        return;
+      }
       onLoaded(loaded);
     } catch (err: unknown) {
+      if (actionRequestIdRef.current !== reqId) {
+        return;
+      }
       showToast(extractHumanErrorMessage(err, 'No se pudo cargar el pedido.'));
     }
   };
@@ -275,6 +306,10 @@ export function PedidosView() {
     productoId: number,
     estadoProducto: EstadoProducto,
   ) => {
+    if (busyProductoIds[productoId]) {
+      return;
+    }
+    setBusyProductoIds((prev) => ({ ...prev, [productoId]: true }));
     try {
       const updated = await actualizarEstadoProducto(pedidoId, productoId, estadoProducto);
       setDetail(updated);
@@ -299,6 +334,12 @@ export function PedidosView() {
         return;
       }
       showToast(extractHumanErrorMessage(err, 'No se pudo actualizar el producto.'));
+    } finally {
+      setBusyProductoIds((prev) => {
+        const next = { ...prev };
+        delete next[productoId];
+        return next;
+      });
     }
   };
 
@@ -308,19 +349,35 @@ export function PedidosView() {
     }
     const { pedido, productoId, estadoProducto } = pendingProdExc;
     setProdExcBusy(true);
+    let updatedPedido = pedido;
     try {
       const payload = buildPedidoUpdatePayload(pedido, {
         excepcionSena: true,
         notasExcepcion: mergeExceptionNotes(pedido.notasExcepcion, notas),
       });
-      await actualizarPedido(pedido.id, payload);
+      updatedPedido = await actualizarPedido(pedido.id, payload);
+      setDetail(updatedPedido);
+      setPendingProdExc((curr) => (curr ? { ...curr, pedido: updatedPedido } : null));
       const updated = await actualizarEstadoProducto(pedido.id, productoId, estadoProducto);
       setPendingProdExc(null);
       setDetail(updated);
       setReloadNonce((n) => n + 1);
       showToast('Estado del producto actualizado.');
     } catch (err: unknown) {
-      showToast(extractHumanErrorMessage(err, 'No se pudo confirmar la excepción del producto.'));
+      const msg = extractHumanErrorMessage(err, 'No se pudo confirmar la excepción del producto.');
+      if (updatedPedido !== pedido) {
+        setPendingProdExc((curr) =>
+          curr
+            ? {
+                ...curr,
+                pedido: updatedPedido,
+                message: `La excepción quedó guardada, pero falló el cambio del producto: ${msg}`,
+              }
+            : null,
+        );
+      } else {
+        showToast(msg);
+      }
     } finally {
       setProdExcBusy(false);
     }
@@ -633,7 +690,14 @@ export function PedidosView() {
                       <tr
                         key={p.id}
                         className={`spiro-row-selectable ${selected ? 'spiro-row-selected' : ''}`}
+                        tabIndex={0}
                         onClick={() => setSelectedId((curr) => (curr === p.id ? null : p.id))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedId((curr) => (curr === p.id ? null : p.id));
+                          }
+                        }}
                       >
                         <td className="num">
                           <strong>#{p.numeroPedido}</strong>
@@ -938,6 +1002,9 @@ export function PedidosView() {
                       <div className="spiro-detail-item-row">
                         <div>
                           <strong>{item.descripcionProducto}</strong>
+                          {item.modeloNombre && (
+                            <span className="spiro-secondary-meta">Modelo: {item.modeloNombre}</span>
+                          )}
                           <span className="spiro-secondary-meta">
                             Cant.: {item.cantidad} · Unit.: {formatMoney(item.precioUnitario)} ·
                             Subtotal: {formatMoney(item.subtotal)}
@@ -950,6 +1017,7 @@ export function PedidosView() {
                             className="spiro-select spiro-select--compact"
                             aria-label={`Estado de ${item.descripcionProducto}`}
                             value={item.estadoProducto}
+                            disabled={Boolean(busyProductoIds[item.id])}
                             onChange={(e) =>
                               void handleProductoEstadoChange(
                                 detail.id,
@@ -1002,6 +1070,7 @@ export function PedidosView() {
                             </strong>
                             <span className="spiro-secondary-meta">
                               {formatMedioPagoLabel(pg.medioPago)} · {formatDateShort(pg.fechaPago)}
+                              {pg.observacion ? ` · ${pg.observacion}` : ''}
                             </span>
                           </div>
                           {detail.estado !== 'CANCELADO' && (

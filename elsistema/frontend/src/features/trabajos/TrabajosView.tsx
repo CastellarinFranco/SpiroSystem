@@ -3,7 +3,12 @@ import { CloseIcon, EditIcon, FilterIcon, SearchIcon } from '../../shared/compon
 import { ListSkeleton, TableSkeleton } from '../../shared/components/Skeleton';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { useToast } from '../../shared/hooks/useToast';
-import { extractHumanErrorMessage, formatDateShort, normalizeSearchText } from '../../shared/utils/formatters';
+import {
+  extractHumanErrorMessage,
+  formatDateShort,
+  normalizeSearchText,
+  toSafeHttpUrl,
+} from '../../shared/utils/formatters';
 import { obtenerBitacoraModelo } from '../modelos/modelosApi';
 import type { BitacoraModeloEntry } from '../modelos/types';
 import { TrabajoTechModal } from './TrabajoTechModal';
@@ -102,9 +107,11 @@ export function TrabajosView() {
           return false;
         }
         if (q) {
+          const displayNum = String(t.numeroPedido ?? t.pedidoId);
           const hay = normalizeSearchText(
             [
-              t.numeroPedido !== null ? String(t.numeroPedido) : '',
+              displayNum,
+              `#${displayNum}`,
               t.clienteDisplay,
               t.descripcionProducto,
               t.modeloNombre ?? '',
@@ -311,7 +318,14 @@ export function TrabajosView() {
                       <tr
                         key={t.id}
                         className={`spiro-row-selectable ${isRowSelected ? 'spiro-row-selected' : ''}`}
+                        tabIndex={0}
                         onClick={() => setSelectedId((curr) => (curr === t.id ? null : t.id))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedId((curr) => (curr === t.id ? null : t.id));
+                          }
+                        }}
                       >
                         <td className="num">
                           <strong>#{t.numeroPedido ?? t.pedidoId}</strong>
@@ -472,6 +486,17 @@ export function TrabajosView() {
                     )}
                     <span>{selected.notasTecnicas ?? 'Sin observaciones.'}</span>
                   </div>
+                  {toSafeHttpUrl(selected.urlFotoResultado) && (
+                    <a
+                      href={toSafeHttpUrl(selected.urlFotoResultado) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="spiro-ext-link"
+                      style={{ marginTop: 'var(--space-2)', display: 'inline-flex' }}
+                    >
+                      Ver foto
+                    </a>
+                  )}
                 </div>
 
                 <h3 className="spiro-section-subtitle">Bitácora del modelo</h3>
@@ -506,6 +531,17 @@ export function TrabajosView() {
                       <p className="spiro-trabajo-bitacora-note">
                         {entry.notasTecnicas ?? 'Sin notas técnicas.'}
                       </p>
+                      {toSafeHttpUrl(entry.urlFotoResultado) && (
+                        <a
+                          href={toSafeHttpUrl(entry.urlFotoResultado) ?? undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="spiro-ext-link"
+                          style={{ marginTop: 'var(--space-1)', display: 'inline-flex' }}
+                        >
+                          Ver foto
+                        </a>
+                      )}
                     </div>
                   ))
                 )}

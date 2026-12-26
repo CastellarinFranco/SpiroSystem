@@ -201,7 +201,7 @@ public class TrabajoImpresionService {
     }
 
     public List<BitacoraModeloEntryResponse> listarBitacoraPorModelo(Long modeloId, ResultadoBitacora resultado) {
-        modeloRepository.findByIdAndActivoTrue(modeloId)
+        modeloRepository.findById(modeloId)
                 .orElseThrow(() -> new ResourceNotFoundException("Modelo no encontrado con id: " + modeloId));
 
         return trabajoImpresionRepository.findBitacoraPorModelo(modeloId, resultado).stream()
@@ -217,6 +217,11 @@ public class TrabajoImpresionService {
     private void validateItemAndOrderEditable(PedidoProducto producto, Pedido pedido) {
         if (producto.getEstadoProducto() == EstadoProducto.CANCELADO) {
             throw new BadRequestException("No se puede operar un trabajo sobre un producto cancelado");
+        }
+        if (pedido.getEstado() == EstadoPedido.SOLICITADO) {
+            throw new BadRequestException(
+                    "No se puede operar un trabajo en un pedido en estado SOLICITADO; primero debe pasar a produccion"
+            );
         }
         if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
             throw new BadRequestException(

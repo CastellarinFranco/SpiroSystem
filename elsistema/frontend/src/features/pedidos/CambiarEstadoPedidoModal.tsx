@@ -295,8 +295,13 @@ export function CambiarEstadoPedidoModal({
     if (selectedAction === 'abono-sena') {
       const roundedSena = roundMoney(senaNum);
       if (recordedSnapshot === null) {
-        if (!montoRaw.trim() || Number.isNaN(roundedSena) || roundedSena <= 0) {
-          setError('Ingresá un monto de seña mayor a cero.');
+        if (
+          !montoRaw.trim() ||
+          !/^\d+(\.\d{1,2})?$/.test(montoRaw.trim()) ||
+          Number.isNaN(roundedSena) ||
+          roundedSena <= 0
+        ) {
+          setError('Ingresá un monto de seña mayor a cero con hasta 2 decimales.');
           return;
         }
         if (maxSenaAllowed !== null && roundedSena > roundMoney(maxSenaAllowed)) {
@@ -309,8 +314,8 @@ export function CambiarEstadoPedidoModal({
         }
       }
       setBusy(true);
+      let snapshot = recordedSnapshot;
       try {
-        let snapshot = recordedSnapshot;
         if (snapshot === null) {
           const pagoRes = await registrarPago(pedido.id, {
             tipo: 'SENA',
@@ -350,7 +355,11 @@ export function CambiarEstadoPedidoModal({
           `Seña registrada en #${pedido.numeroPedido}. Pasó a Pendiente de impresión.`,
         );
       } catch (err: unknown) {
-        setError(extractHumanErrorMessage(err, 'No se pudo registrar la seña.'));
+        setError(
+          snapshot !== null
+            ? `La seña quedó registrada, pero no se pudo actualizar el estado del pedido. ${extractHumanErrorMessage(err, 'Podés reintentar el cambio de estado.')}`
+            : extractHumanErrorMessage(err, 'No se pudo registrar la seña.'),
+        );
       } finally {
         setBusy(false);
       }
@@ -364,8 +373,8 @@ export function CambiarEstadoPedidoModal({
       }
       const eraSolicitado = pedido.estado === 'SOLICITADO';
       setBusy(true);
+      let snapshot = recordedSnapshot;
       try {
-        let snapshot = recordedSnapshot;
         if (snapshot === null) {
           const pagoRes = await registrarPago(pedido.id, {
             tipo: pedido.montoPagado === 0 ? 'TOTAL' : 'SALDO',
@@ -395,7 +404,11 @@ export function CambiarEstadoPedidoModal({
           `Pedido #${pedido.numeroPedido} saldado y pasado a Pendiente de impresión.`,
         );
       } catch (err: unknown) {
-        setError(extractHumanErrorMessage(err, 'No se pudo registrar el pago total.'));
+        setError(
+          snapshot !== null
+            ? `El pago total quedó registrado, pero no se pudo actualizar el estado del pedido. ${extractHumanErrorMessage(err, 'Podés reintentar el cambio de estado.')}`
+            : extractHumanErrorMessage(err, 'No se pudo registrar el pago total.'),
+        );
       } finally {
         setBusy(false);
       }
@@ -484,15 +497,16 @@ export function CambiarEstadoPedidoModal({
     }
   };
 
+  const currentPedido = recordedSnapshot ?? pedido;
   const headerContent = (
     <>
       <div className="spiro-modal-head-title-row">
-        <span className="spiro-modal-head-client">{pedido.clienteDisplay}</span>
-        <StatusBadge status={pedido.estado} />
+        <span className="spiro-modal-head-client">{currentPedido.clienteDisplay}</span>
+        <StatusBadge status={currentPedido.estado} />
       </div>
       <div className="spiro-modal-head-meta">
-        Total: {formatMoney(pedido.montoTotal)} · Pagado: {formatMoney(pedido.montoPagado)} · Saldo:{' '}
-        {formatMoney(pedido.saldoPendiente)}
+        Total: {formatMoney(currentPedido.montoTotal)} · Pagado: {formatMoney(currentPedido.montoPagado)} · Saldo:{' '}
+        {formatMoney(currentPedido.saldoPendiente)}
       </div>
     </>
   );

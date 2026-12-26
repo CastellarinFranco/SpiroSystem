@@ -61,4 +61,4 @@ Todos los endpoints viven bajo el prefijo `/api/v1` y devuelven JSON uniforme (i
 - **Pagos de pedido (`/api/v1/pedidos/{pedidoId}/pagos`)**: alta de seña/pago parcial/saldo con `medio_pago`, listado y anulación lógica (recalculando `monto_pagado` y fechas).
 - **Trabajos de impresión (`/api/v1/trabajos-impresion`)**: cola de productos pendientes, creación/actualización de estado (`PENDIENTE`, `IMPRIMIENDO`, `IMPRESO`; sin estado `FALLIDO`) con datos técnicos opcionales para la bitácora del modelo.
 - **Reportes (`/api/v1/reportes`)**: `/clientes-frecuentes`, `/modelos-mas-vendidos`, `/pendientes-impresion`, `/saldos-pendientes`.
-- **Migración (`/api/v1/migracion/pedidos-csv`)**: importación idempotente (o modo *dry-run* de previsualización) para los ~70 pedidos históricos de Google Sheets.
+- **Migración histórica (`C-10`)**: ejecutada una única vez directamente sobre PostgreSQL en Neon; no existe endpoint ni pantalla permanente de importación CSV en `elsistema/`.

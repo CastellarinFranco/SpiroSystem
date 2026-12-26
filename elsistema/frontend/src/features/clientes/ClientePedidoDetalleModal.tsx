@@ -33,6 +33,10 @@ export function ClientePedidoDetalleModal({
 
   useEffect(() => {
     if (!open || !pedidoResumen) {
+      setDetail(null);
+      setPagos([]);
+      setError(null);
+      setLoading(false);
       return;
     }
 

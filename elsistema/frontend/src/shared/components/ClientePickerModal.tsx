@@ -34,6 +34,7 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
 
   useEffect(() => {
     if (!open) {
+      setCreateOpen(false);
       return;
     }
     setQuery('');
@@ -181,7 +182,7 @@ export function ClientePickerModal({ open, onClose, onSelect }: ClientePickerMod
       </ModalDialog>
 
       <ClienteFormModal
-        open={createOpen}
+        open={open && createOpen}
         mode="create"
         onClose={() => {
           setCreateOpen(false);

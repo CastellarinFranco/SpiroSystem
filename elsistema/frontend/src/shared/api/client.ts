@@ -103,7 +103,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         if (isJson) {
           let errorBody: Partial<ApiErrorResponse> = {};
           try {
-            errorBody = (await response.json()) as ApiErrorResponse;
+            const parsed: unknown = await response.json();
+            if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              errorBody = parsed as Partial<ApiErrorResponse>;
+            }
           } catch {
             // Ignora JSON malformado en respuestas de error HTTP y usa fallback HTTP_status
           }
@@ -139,7 +142,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         });
       }
     } catch (err: unknown) {
-      if (timedOut && !externalSignal?.aborted) {
+      if (timedOut && !externalSignal?.aborted && !(err instanceof ApiError)) {
         throw new ApiError({
           status: 408,
           code: 'REQUEST_TIMEOUT',

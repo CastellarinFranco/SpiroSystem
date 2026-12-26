@@ -80,16 +80,9 @@ Operador → React UI → PATCH /api/v1/trabajos-impresion/{id} (PENDIENTE + not
 
 ---
 
-## Flujo 5: Migración idempotente de pedidos históricos desde Google Sheets
+## Flujo 5: Migración histórica única desde Google Sheets (completada)
 
-**Disparador**: Puesta en marcha inicial con los ~70 pedidos históricos.
+**Disparador**: Puesta en marcha inicial con los pedidos históricos.
 **Actor**: Operador (Franco).
 
-**Pasos**:
-1. El operador exporta la planilla actual de Google Sheets a CSV.
-2. Ejecuta una vista previa (*dry-run*) contra `/api/v1/migracion/pedidos-csv?dryRun=true`: el parser agrupa filas por `numero_pedido`, normaliza nombres/apodos de clientes, detecta precios pendientes (`PONER PRECIO` / vacíos) y reporta advertencias sin escribir en Neon.
-3. Tras revisar el resumen, confirma la ejecución real (`dryRun=false`) dentro de una transacción única (o por lote idempotente).
-4. Los pedidos ya existentes por `numero_pedido` se omiten sin duplicar información, dejando la base lista para operar desde el pedido siguiente.
-
-**Casos de error**:
-- Formato de fecha o monto inválido en una fila → el *dry-run* reporta número de línea y valor exacto para corregir el CSV antes de confirmar.
+**Nota de implementación real**: La migración `C-10` se ejecutó una única vez directamente sobre PostgreSQL en Neon (sin agregar endpoint `/api/v1/migracion/pedidos-csv` ni módulo permanente de importación en la SPA). Se validaron duplicados, apodos ambiguos, precios pendientes y cuadre financiero (`SUM(pagos_pedido.monto) == pedidos.monto_pagado`) antes de dar por cerrada la carga inicial.

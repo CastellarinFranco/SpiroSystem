@@ -228,9 +228,9 @@ class TrabajoImpresionServiceTest {
         verify(trabajoImpresionRepository, never()).delete(any());
         verify(trabajoImpresionRepository, never()).deleteById(any());
 
-        // Bitacora de modelo existente vs inexistente
+        // Bitacora de modelo existente (incluso dado de baja logica) vs inexistente
         Modelo modelo = prod.getModelo();
-        when(modeloRepository.findByIdAndActivoTrue(2L)).thenReturn(Optional.of(modelo));
+        when(modeloRepository.findById(2L)).thenReturn(Optional.of(modelo));
         when(trabajoImpresionRepository.findBitacoraPorModelo(2L, ResultadoBitacora.BIEN))
                 .thenReturn(List.of(trabajo));
 
@@ -240,7 +240,7 @@ class TrabajoImpresionServiceTest {
         assertThat(bitacora.get(0).trabajoId()).isEqualTo(504L);
         assertThat(bitacora.get(0).numeroPedido()).isEqualTo(71);
 
-        when(modeloRepository.findByIdAndActivoTrue(999L)).thenReturn(Optional.empty());
+        when(modeloRepository.findById(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> trabajoImpresionService.listarBitacoraPorModelo(999L, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
@@ -388,5 +388,17 @@ class TrabajoImpresionServiceTest {
         assertThat(impresoOk.isActivo()).isFalse();
         assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.IMPRIMIENDO);
         assertThat(realizado.getEstado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+    }
+
+    @Test
+    void crearBlocksJobOnSolicitadoOrder() {
+        Pedido solicitado = buildPedido(EstadoPedido.SOLICITADO, EstadoProducto.SOLICITADO);
+        when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
+                .thenReturn(Optional.of(solicitado.getProductos().get(0)));
+
+        assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
+                100L, EstadoTrabajo.IMPRIMIENDO, null, null, null, null, null, null, null, null
+        )))
+                .isInstanceOf(BadRequestException.class);
     }
 }

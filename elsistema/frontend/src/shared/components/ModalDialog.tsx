@@ -34,6 +34,8 @@ export function ModalDialog({
   const titleId = useId();
   const [closing, setClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
+  const backdropMouseDownRef = useRef(false);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -67,6 +69,20 @@ export function ModalDialog({
     if (!open) {
       return;
     }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -86,10 +102,14 @@ export function ModalDialog({
   return (
     <div
       className={`spiro-modal-backdrop ${closing ? 'spiro-modal-backdrop--closing' : ''}`}
+      onMouseDown={(event) => {
+        backdropMouseDownRef.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (backdropMouseDownRef.current && event.target === event.currentTarget) {
           requestClose();
         }
+        backdropMouseDownRef.current = false;
       }}
     >
       <div
