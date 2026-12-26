@@ -24,7 +24,7 @@ Esa dispersión generaba riesgo de inconsistencias en señas/saldos y pérdida d
    - `whatsapp` (texto plano) e `instagram` opcionales e independientes, únicos entre clientes activos.
 2. **Biblioteca de modelos 3D + bitácora técnica**:
    - Solo `nombre` es obligatorio; `categoria`, `url_origen` (enlace clicable a MakerWorld/Cults3D), `url_publicidad_drive` (enlace clicable a Google Drive), `ruta_archivo_local` y `notas_tecnicas` son opcionales.
-   - Bitácora histórica alimentada desde los trabajos de impresión vinculados al modelo (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`), con parámetros opcionales de filamento, gramos, horas y observaciones.
+   - Bitácora histórica alimentada desde los trabajos de impresión vinculados al modelo (`BIEN`, `CON_DETALLES`), con parámetros opcionales de filamento, gramos, horas y observaciones.
 3. **Pedidos multi-producto y pagos/señas**:
    - Pedidos con uno o más productos de avance independiente (`SOLICITADO`, `PENDIENTE_IMPRESION`, `IMPRIMIENDO`, `REALIZADO`, `CANCELADO`), con soporte inicial en consulta sin precio cerrado (`monto_total` y `precio_unitario` opcionales mientras está en `SOLICITADO`).
    - Cálculo automático editable de fecha estimada (`fecha_base + 14 días`).
@@ -32,9 +32,9 @@ Esa dispersión generaba riesgo de inconsistencias en señas/saldos y pérdida d
 4. **Reglas comerciales flexibles con excepción manual auditable**:
    - **Seña mínima ≥ 50%**, **ventana de entrega 7–30 días** y **entrega con saldo completo** funcionan como guías por defecto: el sistema advierte y exige confirmación explícita (`excepcion_sena`, `excepcion_plazo`, `excepcion_entrega`) para casos de familiares, conocidos o urgencias.
 5. **Trabajos de impresión ligados a pedidos**:
-   - Estados permitidos: `PENDIENTE`, `IMPRIMIENDO` e `IMPRESO` (sin estado `FALLIDO` ni trabajos huérfanos fuera de pedido; si falla una impresión, el trabajo sigue pendiente para reimprimir y guarda la observación en la bitácora).
+   - Estados permitidos: `PENDIENTE`, `IMPRIMIENDO` e `IMPRESO` (sin estado `FALLIDO` ni trabajos huérfanos fuera de pedido; si se necesita reimprimir, el trabajo vuelve a `PENDIENTE`).
 6. **Reportes y migración histórica**:
-   - Reportes de clientes frecuentes, modelos más vendidos, pendientes de impresión y saldos pendientes.
+   - Reportes de clientes frecuentes, clientes que más pagaron (con drill-down al detalle del cliente), modelos más vendidos, pendientes de impresión y saldos pendientes.
    - Carga histórica única ejecutada directamente en Neon (`clientes`, `modelos`, `pedidos`, `pedido_productos`, `pagos_pedido` y `trabajos_impresion`) a partir de la planilla operativa y la carpeta de modelos 3D, sin pantalla adicional de migración.
 7. **Baja lógica universal e integridad referencial**:
    - Ninguna entidad se elimina físicamente de la base (`activo = FALSE`, `deleted_at`) y todas las llaves foráneas mantienen `ON DELETE RESTRICT`.
@@ -59,7 +59,7 @@ Backend (http://localhost:8080)
        ├─ Controllers + DTOs (@Valid) + @RestControllerAdvice
        ├─ Services (reglas de negocio y excepciones)
        ├─ Repositories (Spring Data JPA / Hibernate, ddl-auto=validate)
-       └─ Flyway (common/V1__init_schema.sql + postgresql/V2__partial_unique_indexes.sql)
+       └─ Flyway (common/V1..V3 + postgresql/V2, V4, V5)
             │  JDBC + SSL
             ▼
 Neon PostgreSQL (Free Tier — 6 tablas en esquema public)
@@ -87,10 +87,9 @@ SpiroSystem/
 ├── knowledge-base/            # Base de conocimiento del dominio (visión, ERD, reglas RN-*, flujos)
 ├── design-system/             # Tokens CSS (#4C182E / #F0BB31), marca y vistas de referencia
 ├── openspec/                  # Especificaciones vivas (specs/) y changes OpenSpec
+├── scripts/                   # Scripts de inicio/cierre rápido en Windows
 ├── CHANGES.md                 # Roadmap de 10 changes (C-01 a C-10) y dependencias
 ├── AGENTS.md                  # Convenciones y reglas duras del proyecto
-├── neon.ts                    # Política de branches del CLI de Neon
-├── package.json               # Dependencias del CLI de Neon (@neon/config, @neon/env)
 └── .env.example               # Plantilla de variables de entorno
 ```
 
@@ -107,7 +106,7 @@ SpiroSystem/
 - Si vinculaste el proyecto con `neon init`, tus variables ya están en `.env.local` en la raíz del repositorio (ignorado por Git).
 - Alternativamente, podés copiar [.env.example](.env.example) como `.env` en la raíz y completar `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`.
 
-> **Carga automática**: la tarea `bootRun` de `elsistema/backend/build.gradle` lee automáticamente `.env` / `.env.local` y convierte `DATABASE_URL_UNPOOLED` / `DATABASE_URL` al formato JDBC de PostgreSQL. Al iniciar, **Flyway** crea/valida las tablas en Neon sin pasos manuales adicionales.
+> **Carga automática**: la tarea `bootRun` de `elsistema/backend/build.gradle` lee automáticamente `.env` / `.env.local` y convierte `DATABASE_URL_UNPOOLED` / `DATABASE_URL` al formato JDBC de PostgreSQL. Al ejecutar el JAR compilado directamente (`java -jar`), exportá `DB_URL`, `DB_USERNAME` y `DB_PASSWORD` de forma explícita en el entorno. Al iniciar, **Flyway** crea/valida las tablas en Neon sin pasos manuales adicionales.
 
 ### 2.5. Arranque rápido en Windows (1 clic)
 Desde Windows podés usar directamente:

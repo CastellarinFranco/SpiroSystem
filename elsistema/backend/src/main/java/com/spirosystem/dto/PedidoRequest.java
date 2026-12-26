@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -45,10 +46,14 @@ public record PedidoRequest(
         Boolean excepcionSena,
         Boolean excepcionPlazo,
         Boolean excepcionEntrega,
+        @Size(max = 2000, message = "Las notas de excepcion no pueden superar los 2000 caracteres")
         String notasExcepcion,
+
+        @Size(max = 2000, message = "Las notas no pueden superar los 2000 caracteres")
         String notas,
 
         @NotEmpty(message = "El pedido debe incluir al menos un producto")
+        @Size(min = 1, max = 100, message = "El pedido debe incluir entre 1 y 100 productos")
         List<@NotNull(message = "Cada producto del pedido es obligatorio") @Valid PedidoProductoRequest> productos
 ) {
 }

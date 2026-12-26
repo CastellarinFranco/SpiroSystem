@@ -114,6 +114,9 @@ export function ModelosView() {
       controller.signal,
     )
       .then((list) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setModelos(list);
         if (!hasServerFilters) {
           const fresh = new Set<string>();
@@ -180,6 +183,9 @@ export function ModelosView() {
 
     obtenerBitacoraModelo(selectedModeloId, logFilter === 'ALL' ? undefined : logFilter, controller.signal)
       .then((entries) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setBitacora(entries);
       })
       .catch((error: unknown) => {
@@ -354,7 +360,7 @@ export function ModelosView() {
 
           <div className="spiro-filters-footer">
             <span className="spiro-results-count">
-              {`Mostrando ${filteredModelos.length} modelos`}
+              {`Mostrando ${filteredModelos.length} ${filteredModelos.length === 1 ? 'modelo' : 'modelos'}`}
             </span>
             <button
               type="button"

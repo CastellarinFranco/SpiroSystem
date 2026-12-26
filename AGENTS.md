@@ -34,8 +34,6 @@ SpiroSystem centraliza clientes, pedidos multi-producto, pagos/señas, bibliotec
 | [knowledge-base/09_decisiones_y_supuestos.md](knowledge-base/09_decisiones_y_supuestos.md) | Decisiones `DD-01..09` y supuestos `SU-01..04` |
 | [knowledge-base/10_preguntas_abiertas.md](knowledge-base/10_preguntas_abiertas.md) | Inconsistencias resueltas y preguntas abiertas priorizadas |
 
-> **Atención antes de `C-10`**: [knowledge-base/10_preguntas_abiertas.md](knowledge-base/10_preguntas_abiertas.md) registra una pregunta abierta de prioridad **Alta** (consolidación de apodos repetidos o ambiguos del CSV histórico de Google Sheets) que debe validarse con el operador durante el *dry-run* de `C-10`.
-
 ## Skills Disponibles
 
 | Agente | Rol | Skills que carga |

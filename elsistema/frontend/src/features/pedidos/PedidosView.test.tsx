@@ -2141,4 +2141,38 @@ describe('PedidosView', () => {
     await user.click(screen.getByRole('button', { name: 'Usar 50% sugerido' }));
     expect((screen.getByLabelText(/Seña abonada/i) as HTMLInputElement).value).toBe('0.55');
   });
+
+  it('pluralizes item count label as 1 ítem vs N ítems', async () => {
+    const { details } = createPedidosFixture();
+    details[81] = {
+      ...details[75],
+      id: 81,
+      numeroPedido: 81,
+      clienteDisplay: 'Dos Items',
+      productos: [
+        { ...details[75].productos[0], id: 810 },
+        { ...details[75].productos[0], id: 811, descripcionProducto: 'Segundo producto' },
+      ],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    render(<PedidosView />);
+    await waitFor(() => {
+      expect(screen.getByText('Dos Items')).toBeInTheDocument();
+    });
+
+    const row81 = screen.getByText('Dos Items').closest('tr') as HTMLElement;
+    expect(within(row81).getByText('2 ítems')).toBeInTheDocument();
+    expect(screen.getAllByText('1 ítem').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/ítem\(s\)/i)).not.toBeInTheDocument();
+  });
 });

@@ -32,6 +32,7 @@ public class ClienteService {
 
     private static final int MAX_PAGE_SIZE = 50;
     private static final Set<String> ALLOWED_CANALES = Set.of("whatsapp", "instagram", "ambos", "sin_contacto");
+    private static final Set<String> ALLOWED_ORDENES = Set.of("recientes", "az", "za");
 
     private final ClienteRepository clienteRepository;
 
@@ -66,6 +67,9 @@ public class ClienteService {
         String waNorm = SearchNormalizer.normalizeForLike(whatsapp);
         String igNorm = SearchNormalizer.normalizeForLike(instagram);
         String ordenNorm = normalizeFilterLower(orden);
+        if (!ordenNorm.isEmpty() && !ALLOWED_ORDENES.contains(ordenNorm)) {
+            throw new BadRequestException("Orden no soportado: " + orden);
+        }
         Pageable pageable = PageRequest.of(page, size);
 
         Page<Cliente> result = switch (ordenNorm) {
@@ -155,7 +159,7 @@ public class ClienteService {
         String nombre = trimToNull(request.nombreCompleto());
         String apodo = trimToNull(request.apodo());
         if (nombre == null && apodo == null) {
-            throw new IllegalArgumentException("Debe informar al menos el nombre completo o el apodo");
+            throw new BadRequestException("Debe informar al menos el nombre completo o el apodo");
         }
         return new NormalizedClientData(
                 nombre,

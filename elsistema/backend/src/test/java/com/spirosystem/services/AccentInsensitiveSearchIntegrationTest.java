@@ -117,11 +117,11 @@ class AccentInsensitiveSearchIntegrationTest {
         assertThat(clientesGomez.content()).extracting(ClienteResumenResponse::id).contains(anaGomez.id());
 
         PageResponse<PedidoResumenResponse> pedidosPorCliente =
-                pedidoService.listarPaginado(0, 10, null, null, "tia", null, null, null);
+                pedidoService.listarPaginado(0, 10, null, null, "tia", null, null, null, "fecha_desc");
         assertThat(pedidosPorCliente.content()).extracting(PedidoResumenResponse::id).contains(pedido.id());
 
         PageResponse<PedidoResumenResponse> pedidosPorProducto =
-                pedidoService.listarPaginado(0, 10, null, null, "cosmica", null, null, null);
+                pedidoService.listarPaginado(0, 10, null, null, "cosmica", null, null, null, "fecha_desc");
         assertThat(pedidosPorProducto.content()).extracting(PedidoResumenResponse::id).contains(pedido.id());
 
         List<PedidoResumenResponse> pedidosListar = pedidoService.listar(null, null, "tia", null);

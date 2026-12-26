@@ -9,12 +9,11 @@ import {
 } from '../../shared/utils/formatters';
 import { formatMedioPagoLabel, formatTipoPagoLabel } from '../pedidos/pedidoHelpers';
 import { listarPagos, obtenerPedido } from '../pedidos/pedidosApi';
-import type { PagoPedido, PedidoDetalle } from '../pedidos/types';
-import type { PedidoResumenCliente } from './types';
+import type { PagoPedido, PedidoDetalle, PedidoResumen } from '../pedidos/types';
 
 export interface ClientePedidoDetalleModalProps {
   open: boolean;
-  pedidoResumen: PedidoResumenCliente | null;
+  pedidoResumen: PedidoResumen | null;
   onClose: () => void;
 }
 

@@ -56,7 +56,7 @@ export function resolveApiBaseUrl(raw?: string): string {
   return trimmed.replace(/\/+$/, '');
 }
 
-const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL as string | undefined);
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { signal: externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = options;

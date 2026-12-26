@@ -137,6 +137,7 @@ public class TrabajoImpresionService {
             if (request.fechaFin() != null) {
                 trabajo.setFechaFin(request.fechaFin());
             }
+            validateTimestampOrder(trabajo.getFechaInicio(), trabajo.getFechaFin());
             return toResponse(trabajoImpresionRepository.save(trabajo));
         }
 
@@ -286,6 +287,7 @@ public class TrabajoImpresionService {
             Instant requestedStart,
             Instant requestedEnd
     ) {
+        Instant now = Instant.now();
         if (requestedStart != null) {
             trabajo.setFechaInicio(requestedStart);
         }
@@ -293,20 +295,27 @@ public class TrabajoImpresionService {
             case PENDIENTE -> trabajo.setFechaFin(null);
             case IMPRIMIENDO -> {
                 if (trabajo.getFechaInicio() == null) {
-                    trabajo.setFechaInicio(Instant.now());
+                    trabajo.setFechaInicio(now);
                 }
                 trabajo.setFechaFin(null);
             }
             case IMPRESO -> {
                 if (trabajo.getFechaInicio() == null) {
-                    trabajo.setFechaInicio(Instant.now());
+                    trabajo.setFechaInicio(now);
                 }
                 if (requestedEnd != null) {
                     trabajo.setFechaFin(requestedEnd);
                 } else if (trabajo.getFechaFin() == null) {
-                    trabajo.setFechaFin(Instant.now());
+                    trabajo.setFechaFin(now);
                 }
             }
+        }
+        validateTimestampOrder(trabajo.getFechaInicio(), trabajo.getFechaFin());
+    }
+
+    private void validateTimestampOrder(Instant fechaInicio, Instant fechaFin) {
+        if (fechaInicio != null && fechaFin != null && fechaFin.isBefore(fechaInicio)) {
+            throw new BadRequestException("La fecha de fin no puede ser anterior a la fecha de inicio");
         }
     }
 

@@ -28,23 +28,6 @@ export interface ClienteRequest {
   notas: string | null;
 }
 
-export interface PedidoResumenCliente {
-  id: number;
-  numeroPedido: number | null;
-  clienteId: number;
-  clienteDisplay: string;
-  fechaSolicitado: string | null;
-  fechaEstimada: string | null;
-  montoSena: number | null;
-  montoPagado: number;
-  montoTotal: number | null;
-  saldoPendiente: number | null;
-  medioPago: string | null;
-  estado: string;
-  tieneExcepcion: boolean;
-  cantidadProductos: number;
-}
-
 export type CanalContactoFiltro = '' | 'whatsapp' | 'instagram' | 'ambos' | 'sin_contacto';
 
 export type ClienteOrden = 'recientes' | 'az' | 'za';

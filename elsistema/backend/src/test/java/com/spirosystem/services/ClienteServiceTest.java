@@ -4,6 +4,7 @@ import com.spirosystem.dto.ClienteRequest;
 import com.spirosystem.dto.ClienteResponse;
 import com.spirosystem.dto.ClienteResumenResponse;
 import com.spirosystem.entities.Cliente;
+import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.ConflictException;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ClienteRepository;
@@ -177,5 +178,17 @@ class ClienteServiceTest {
                 .isInstanceOf(ConflictException.class);
         assertThat(ocupado.isActivo()).isTrue();
         assertThat(ocupado.getDeletedAt()).isNull();
+    }
+
+    @Test
+    void listarPaginadoRejectsUnknownOrden() {
+        assertThatThrownBy(() -> clienteService.listarPaginado(0, 10, null, null, null, null, "invalido"))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void crearRejectsMissingNombreAndApodoWithBadRequest() {
+        assertThatThrownBy(() -> clienteService.crear(new ClienteRequest("   ", "  ", null, null, null)))
+                .isInstanceOf(BadRequestException.class);
     }
 }

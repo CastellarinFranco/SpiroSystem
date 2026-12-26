@@ -3,6 +3,7 @@ package com.spirosystem.services;
 import com.spirosystem.dto.ModeloRequest;
 import com.spirosystem.dto.ModeloResponse;
 import com.spirosystem.entities.Modelo;
+import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ModeloRepository;
 import org.junit.jupiter.api.Test;
@@ -136,5 +137,11 @@ class ModeloServiceTest {
 
         assertThatThrownBy(() -> modeloService.eliminar(999L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void crearRejectsBlankNombreWithBadRequest() {
+        assertThatThrownBy(() -> modeloService.crear(new ModeloRequest("   ", null, null, null, null, null)))
+                .isInstanceOf(BadRequestException.class);
     }
 }

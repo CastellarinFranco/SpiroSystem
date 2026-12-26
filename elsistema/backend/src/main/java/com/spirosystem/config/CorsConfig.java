@@ -1,5 +1,6 @@
 package com.spirosystem.config;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -7,6 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Arrays;
 
+@Slf4j
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
@@ -14,9 +16,12 @@ public class CorsConfig implements WebMvcConfigurer {
 
     public CorsConfig(@Value("${app.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
         this.allowedOrigins = Arrays.stream(allowedOrigin.split(","))
-                .map(String::trim)
+                .map(origin -> origin.trim().replaceAll("/+$", ""))
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new);
+        if (Arrays.asList(this.allowedOrigins).contains("*")) {
+            log.warn("CORS configurado con wildcard '*'; restringi CORS_ALLOWED_ORIGINS en entornos no locales.");
+        }
     }
 
     @Override

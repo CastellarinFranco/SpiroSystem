@@ -34,7 +34,7 @@ export interface StatusBadgeProps {
 
 export function StatusBadge({ status }: StatusBadgeProps) {
   const mapped =
-    status in STATUS_MAP
+    Object.prototype.hasOwnProperty.call(STATUS_MAP, status)
       ? STATUS_MAP[status as SpiroStatus]
       : { label: status, variant: 'neutral' as const };
 

@@ -78,6 +78,9 @@ export function TrabajosView() {
 
     listarTrabajos({}, controller.signal)
       .then((list) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setTrabajos(list);
       })
       .catch((err: unknown) => {
@@ -146,6 +149,9 @@ export function TrabajosView() {
 
     obtenerBitacoraModelo(selected.modeloId, undefined, controller.signal)
       .then((entries) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setBitacora(entries);
       })
       .catch((err: unknown) => {
@@ -280,9 +286,9 @@ export function TrabajosView() {
       >
         <div className="spiro-card">
           {loading ? (
-            <TableSkeleton rows={6} columns={5} label="Cargando cola de trabajos..." />
+            <TableSkeleton rows={6} columns={6} label="Cargando cola de trabajos..." />
           ) : loadError ? (
-            <div className="spiro-trabajos-state-msg">
+            <div className="spiro-trabajos-state-msg" role="alert">
               <p>{loadError}</p>
               <button
                 type="button"
@@ -302,7 +308,7 @@ export function TrabajosView() {
               <table className="spiro-table">
                 <thead>
                   <tr>
-                    <th>Pedido</th>
+                    <th className="num">Pedido</th>
                     <th>Producto / Modelo</th>
                     <th>Cliente</th>
                     <th className="num">Entrega est.</th>
@@ -477,8 +483,14 @@ export function TrabajosView() {
                   </div>
                   <div className="spiro-secondary-meta">
                     Filamento: {selected.tipoFilamento ?? '—'} ·{' '}
-                    {selected.cantidadFilamentoG ?? '—'} g ·{' '}
-                    {selected.horasImpresion ?? '—'} h
+                    {selected.cantidadFilamentoG !== null
+                      ? selected.cantidadFilamentoG.toLocaleString('es-AR', { maximumFractionDigits: 2 })
+                      : '—'}{' '}
+                    g ·{' '}
+                    {selected.horasImpresion !== null
+                      ? selected.horasImpresion.toLocaleString('es-AR', { maximumFractionDigits: 2 })
+                      : '—'}{' '}
+                    h
                   </div>
                   <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {selected.resultadoBitacora && (

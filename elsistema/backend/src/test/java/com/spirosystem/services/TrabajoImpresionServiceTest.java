@@ -401,4 +401,59 @@ class TrabajoImpresionServiceTest {
         )))
                 .isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void actualizarRejectsFechaFinBeforeFechaInicioOnTransitionAndTechnicalEdit() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.IMPRIMIENDO);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        Instant start = Instant.parse("2026-12-10T15:00:00Z");
+        Instant beforeStart = Instant.parse("2026-12-10T14:59:59Z");
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(700L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .fechaInicio(start)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(700L)).thenReturn(Optional.of(trabajo));
+
+        assertThatThrownBy(() -> trabajoImpresionService.actualizar(700L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, null, null, null, null, null, null, start, beforeStart
+        )))
+                .isInstanceOf(BadRequestException.class);
+
+        assertThatThrownBy(() -> trabajoImpresionService.actualizar(700L, new ActualizarTrabajoImpresionRequest(
+                null, "PLA", null, null, null, "nota", null, start, beforeStart
+        )))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void actualizarAcceptsFechaFinEqualOrAfterFechaInicio() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.IMPRIMIENDO);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        Instant start = Instant.parse("2026-12-10T15:00:00Z");
+        Instant after = Instant.parse("2026-12-10T17:00:00Z");
+        TrabajoImpresion trabajo = TrabajoImpresion.builder()
+                .id(701L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRIMIENDO)
+                .fechaInicio(start)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(701L)).thenReturn(Optional.of(trabajo));
+        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L)).thenReturn(List.of(trabajo));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrabajoImpresionResponse same = trabajoImpresionService.actualizar(701L, new ActualizarTrabajoImpresionRequest(
+                null, null, null, null, null, null, null, start, start
+        ));
+        assertThat(same.fechaFin()).isEqualTo(start);
+
+        TrabajoImpresionResponse done = trabajoImpresionService.actualizar(701L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, null, null, null, null, null, null, start, after
+        ));
+        assertThat(done.fechaFin()).isEqualTo(after);
+    }
 }

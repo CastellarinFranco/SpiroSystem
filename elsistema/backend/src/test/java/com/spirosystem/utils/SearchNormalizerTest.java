@@ -18,9 +18,6 @@ class SearchNormalizerTest {
     void normalizeForSearchHandlesNullAndBlankStrings() {
         assertThat(SearchNormalizer.normalizeForSearch(null)).isEmpty();
         assertThat(SearchNormalizer.normalizeForSearch("   ")).isEmpty();
-        assertThat(SearchNormalizer.normalizeForSearchOrNull(null)).isNull();
-        assertThat(SearchNormalizer.normalizeForSearchOrNull("  \t ")).isNull();
-        assertThat(SearchNormalizer.normalizeForSearchOrNull("Dragón")).isEqualTo("dragon");
     }
 
     @Test

@@ -7,11 +7,11 @@ import {
   formatDateShort,
   formatMoney,
 } from '../../shared/utils/formatters';
+import type { PedidoResumen } from '../pedidos/types';
 import { ClientePedidoDetalleModal } from './ClientePedidoDetalleModal';
 import { listarPedidosPorCliente, obtenerCliente } from './clientesApi';
 import {
   type ClienteDetalle,
-  type PedidoResumenCliente,
   getClienteDisplayName,
 } from './types';
 import './ClientesView.css';
@@ -35,10 +35,10 @@ export function ClienteDetalleModal({
   onClose,
 }: ClienteDetalleModalProps) {
   const [detail, setDetail] = useState<ClienteDetalle | null>(null);
-  const [pedidos, setPedidos] = useState<PedidoResumenCliente[]>([]);
+  const [pedidos, setPedidos] = useState<PedidoResumen[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPedido, setSelectedPedido] = useState<PedidoResumenCliente | null>(null);
+  const [selectedPedido, setSelectedPedido] = useState<PedidoResumen | null>(null);
 
   useEffect(() => {
     setSelectedPedido(null);
@@ -154,11 +154,11 @@ export function ClienteDetalleModal({
                   <table className="spiro-table">
                     <thead>
                       <tr>
-                        <th>#</th>
-                        <th>Entrega est.</th>
+                        <th className="num">#</th>
+                        <th className="num">Entrega est.</th>
                         <th>Estado</th>
                         <th className="num">Total</th>
-                        <th className="actions-col" />
+                        <th className="actions-col"><span className="sr-only">Acciones</span></th>
                       </tr>
                     </thead>
                     <tbody>

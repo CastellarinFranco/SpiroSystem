@@ -189,6 +189,9 @@ export function PedidosView() {
       controller.signal,
     )
       .then((paged) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         if (paged.content.length === 0 && page > 0 && paged.totalElements > 0) {
           setPage(Math.max(0, paged.totalPages - 1));
           return;
@@ -233,6 +236,9 @@ export function PedidosView() {
       listarPagos(selectedId, controller.signal),
     ])
       .then(([pedidoDetail, pagosList]) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setDetail(pedidoDetail);
         setPagos(pagosList);
       })
@@ -483,6 +489,7 @@ export function PedidosView() {
             <button
               key={pill.key}
               type="button"
+              aria-pressed={active}
               className={`spiro-quick-pill ${active ? 'spiro-quick-pill--active' : ''}`}
               onClick={() => {
                 setPage(0);
@@ -503,6 +510,8 @@ export function PedidosView() {
       <button
         type="button"
         className="spiro-btn spiro-btn--neutral spiro-btn--sm spiro-filters-toggle"
+        aria-expanded={filtersOpenMobile}
+        aria-controls="pedidos-filters-panel"
         onClick={() => setFiltersOpenMobile((prev) => !prev)}
       >
         <FilterIcon />
@@ -513,6 +522,7 @@ export function PedidosView() {
       </button>
 
       <section
+        id="pedidos-filters-panel"
         className={`spiro-card spiro-filters-card ${!filtersOpenMobile ? 'spiro-filters-card--collapsed' : ''}`}
         aria-label="Filtros de pedidos"
       >
@@ -650,7 +660,7 @@ export function PedidosView() {
           {loading ? (
             <TableSkeleton rows={6} columns={5} label="Cargando pedidos..." />
           ) : loadError ? (
-            <div className="spiro-pedidos-state-msg">
+            <div className="spiro-pedidos-state-msg" role="alert">
               <p>{loadError}</p>
               <button
                 type="button"
@@ -670,7 +680,7 @@ export function PedidosView() {
               <table className="spiro-table">
                 <thead>
                   <tr>
-                    <th>N°</th>
+                    <th className="num">N°</th>
                     <th>Cliente / Ítems</th>
                     <th className="num">Entrega est.</th>
                     <th className="num spiro-hide-on-split">Seña</th>
@@ -705,7 +715,7 @@ export function PedidosView() {
                         <td>
                           <span className="spiro-primary-name">{p.clienteDisplay}</span>
                           <span className="spiro-secondary-meta">
-                            {p.cantidadProductos} ítem(s)
+                            {p.cantidadProductos} {p.cantidadProductos === 1 ? 'ítem' : 'ítems'}
                           </span>
                         </td>
                         <td className={`num ${overdue ? 'spiro-overdue-text' : ''}`}>
@@ -864,7 +874,7 @@ export function PedidosView() {
               </div>
 
               <div className="spiro-detail-header-actions">
-                {detail && detail.estado !== 'CANCELADO' && detail.estado !== 'SOLICITADO' && (
+                {detail && !detailLoading && !detailError && detail.estado !== 'CANCELADO' && detail.estado !== 'SOLICITADO' && (
                   <label
                     className={`spiro-entregado-check-label ${detail.estado === 'ENTREGADO' ? 'spiro-entregado-check-label--done' : ''}`}
                   >
@@ -879,7 +889,7 @@ export function PedidosView() {
                   </label>
                 )}
 
-                {detail && canQuickSettleDelivered(detail) && (
+                {detail && !detailLoading && !detailError && canQuickSettleDelivered(detail) && (
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--gold spiro-btn--sm"
@@ -892,7 +902,7 @@ export function PedidosView() {
                   </button>
                 )}
 
-                {detail && !detailClosed && (
+                {detail && !detailLoading && !detailError && !detailClosed && (
                   <>
                     <button
                       type="button"
@@ -921,7 +931,7 @@ export function PedidosView() {
                   </>
                 )}
 
-                {detail && (
+                {detail && !detailLoading && !detailError && (
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--danger spiro-btn--sm"

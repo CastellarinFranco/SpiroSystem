@@ -83,6 +83,9 @@ export function EntregarPedidoModal({
   const confirmLabel = requiresException ? 'Sí, finalizar con excepción' : 'Sí, dar por finalizado';
 
   const handleConfirm = async () => {
+    if (busy) {
+      return;
+    }
     setBusy(true);
     setError(null);
     const trimmedMotivo = motivo.trim();

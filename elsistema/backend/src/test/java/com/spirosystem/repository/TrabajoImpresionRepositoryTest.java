@@ -208,4 +208,42 @@ class TrabajoImpresionRepositoryTest {
                 .extracting(TrabajoImpresion::getId)
                 .containsExactly(antiguoConDetalles.getId());
     }
+
+    @Test
+    void excludesBlankPendingPlaceholdersFromModelBitacoraWhileKeepingAnnotatedOnes() {
+        Cliente cliente = clienteRepository.saveAndFlush(Cliente.builder().apodo("Mia").build());
+        Modelo modelo = modeloRepository.saveAndFlush(Modelo.builder().nombre("Llama Bitacora").build());
+
+        int base = pedidoRepository.findMaxNumeroPedido() + 1;
+        Pedido pedido = Pedido.builder()
+                .numeroPedido(base)
+                .cliente(cliente)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto prod = PedidoProducto.builder()
+                .modelo(modelo)
+                .descripcionProducto("Llama")
+                .cantidad(1)
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
+                .build();
+        pedido.agregarProducto(prod);
+        pedidoRepository.saveAndFlush(pedido);
+
+        TrabajoImpresion blankPending = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .build());
+
+        TrabajoImpresion pendingWithNote = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .notasTecnicas("Probar boquilla 0.4")
+                .build());
+
+        List<TrabajoImpresion> bitacora = trabajoImpresionRepository.findBitacoraPorModelo(modelo.getId(), null);
+        assertThat(bitacora)
+                .extracting(TrabajoImpresion::getId)
+                .contains(pendingWithNote.getId())
+                .doesNotContain(blankPending.getId());
+    }
 }

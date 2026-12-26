@@ -24,9 +24,10 @@ export function PaginationBar({
     return null;
   }
 
-  const from = page * size + 1;
-  const to = Math.min((page + 1) * size, totalElements);
   const effectiveTotalPages = Math.max(1, totalPages);
+  const safePage = Math.max(0, Math.min(page, effectiveTotalPages - 1));
+  const from = safePage * size + 1;
+  const to = Math.min((safePage + 1) * size, totalElements);
 
   return (
     <nav className="spiro-pagination" aria-label={`Paginación de ${itemLabel}`}>
@@ -38,19 +39,19 @@ export function PaginationBar({
         <button
           type="button"
           className="spiro-btn spiro-btn--neutral spiro-btn--sm"
-          disabled={loading || page <= 0}
-          onClick={() => onPageChange(page - 1)}
+          disabled={loading || safePage <= 0}
+          onClick={() => onPageChange(safePage - 1)}
         >
           Anterior
         </button>
         <span className="spiro-pagination-page">
-          Página {page + 1} de {effectiveTotalPages}
+          Página {safePage + 1} de {effectiveTotalPages}
         </span>
         <button
           type="button"
           className="spiro-btn spiro-btn--neutral spiro-btn--sm"
-          disabled={loading || page + 1 >= effectiveTotalPages}
-          onClick={() => onPageChange(page + 1)}
+          disabled={loading || safePage + 1 >= effectiveTotalPages}
+          onClick={() => onPageChange(safePage + 1)}
         >
           Siguiente
         </button>

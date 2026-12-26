@@ -22,12 +22,12 @@ import {
   listarPedidosPorCliente,
   obtenerCliente,
 } from './clientesApi';
+import type { PedidoResumen } from '../pedidos/types';
 import {
   type CanalContactoFiltro,
   type ClienteDetalle,
   type ClienteOrden,
   type ClienteResumen,
-  type PedidoResumenCliente,
   getClienteDisplayName,
 } from './types';
 import './ClientesView.css';
@@ -68,11 +68,11 @@ export function ClientesView() {
   // Selection & Detail
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<ClienteDetalle | null>(null);
-  const [pedidos, setPedidos] = useState<PedidoResumenCliente[]>([]);
+  const [pedidos, setPedidos] = useState<PedidoResumen[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [selectedPedidoResumen, setSelectedPedidoResumen] =
-    useState<PedidoResumenCliente | null>(null);
+    useState<PedidoResumen | null>(null);
 
   // Modals & Toast
   const [formModal, setFormModal] = useState<ModalState>({ open: false, mode: 'create' });
@@ -112,6 +112,9 @@ export function ClientesView() {
       controller.signal,
     )
       .then((res) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         if (res.content.length === 0 && page > 0 && res.totalElements > 0) {
           setPage(Math.max(0, res.totalPages - 1));
           return;
@@ -156,6 +159,9 @@ export function ClientesView() {
       listarPedidosPorCliente(selectedId, controller.signal),
     ])
       .then(([clienteDetail, clienteOrders]) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setDetail(clienteDetail);
         setPedidos(clienteOrders);
       })

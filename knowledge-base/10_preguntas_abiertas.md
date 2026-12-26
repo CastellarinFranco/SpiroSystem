@@ -28,10 +28,10 @@
 
 ---
 
-## Preguntas abiertas (priorizadas)
+## Preguntas abiertas (resueltas en v1.0)
 
-| Prioridad | Pregunta | Bloquea | Decisor |
+| Prioridad | Pregunta | Estado / Resolución | Decisor |
 |---|---|---|---|
-| Alta | ¿Cómo consolidar los apodos repetidos o ambiguos de la planilla CSV (ej. variantes de un mismo apodo o etiquetas familiares) durante la carga inicial? | Resuelto durante la migración histórica única `C-10` | Operador |
-| Media | ¿El formato exacto del número de pedido en la interfaz mantiene enteros correlativos (`1, 2, ... 70`) o prefijo visual (`#00070`)? | Change de Pedidos | Operador (Franco) |
-| Baja | ¿Querés configurar un *shortcut* o carpeta base única en el frontend para construir rutas locales relativas de `.stl`/`.gcode`? | Change de Biblioteca de Modelos | Operador (Franco) |
+| Alta | ¿Cómo consolidar los apodos repetidos o ambiguos de la planilla CSV (ej. variantes de un mismo apodo o etiquetas familiares) durante la carga inicial? | Resuelto en la migración histórica única `C-10` | Operador |
+| Media | ¿El formato exacto del número de pedido en la interfaz mantiene enteros correlativos (`1, 2, ... 70`) o prefijo visual (`#00070`)? | Resuelto: numeración correlativa `#N` implementada en Pedidos | Operador (Franco) |
+| Baja | ¿Querés configurar un *shortcut* o carpeta base única en el frontend para construir rutas locales relativas de `.stl`/`.gcode`? | Resuelto: rutas locales como texto plano copiable implementadas en Modelos (sin prefijo fijo) | Operador (Franco) |

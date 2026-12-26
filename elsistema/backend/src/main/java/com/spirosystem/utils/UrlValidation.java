@@ -1,4 +1,4 @@
-package com.spirosystem.util;
+package com.spirosystem.utils;
 
 import java.net.URI;
 

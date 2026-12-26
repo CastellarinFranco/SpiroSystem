@@ -124,7 +124,7 @@ class PaginacionIntegrationTest {
             ));
         }
 
-        PageResponse<PedidoResumenResponse> page0 = pedidoService.listarPaginado(0, 10, null, cliente.id(), null, null, null, null);
+        PageResponse<PedidoResumenResponse> page0 = pedidoService.listarPaginado(0, 10, null, cliente.id(), null, null, null, null, "fecha_desc");
         assertThat(page0.content()).hasSize(10);
         assertThat(page0.totalElements()).isEqualTo(15);
         assertThat(page0.totalPages()).isEqualTo(2);
@@ -132,17 +132,17 @@ class PaginacionIntegrationTest {
         assertThat(page0.last()).isFalse();
         assertThat(page0.content().get(0).numeroPedido()).isGreaterThan(page0.content().get(9).numeroPedido());
 
-        PageResponse<PedidoResumenResponse> page1 = pedidoService.listarPaginado(1, 10, null, cliente.id(), null, null, null, null);
+        PageResponse<PedidoResumenResponse> page1 = pedidoService.listarPaginado(1, 10, null, cliente.id(), null, null, null, null, "fecha_desc");
         assertThat(page1.content()).hasSize(5);
         assertThat(page1.first()).isFalse();
         assertThat(page1.last()).isTrue();
 
         // Buscar por descripcion de producto
-        PageResponse<PedidoResumenResponse> byProd = pedidoService.listarPaginado(0, 10, null, cliente.id(), "Especial 14", null, null, null);
+        PageResponse<PedidoResumenResponse> byProd = pedidoService.listarPaginado(0, 10, null, cliente.id(), "Especial 14", null, null, null, "fecha_desc");
         assertThat(byProd.totalElements()).isEqualTo(1);
 
         // Filtrar saldo=saldado + medio=EFECTIVO (i=8..12 => 5 pedidos)
-        PageResponse<PedidoResumenResponse> saldados = pedidoService.listarPaginado(0, 10, null, cliente.id(), null, null, "saldado", MedioPago.EFECTIVO);
+        PageResponse<PedidoResumenResponse> saldados = pedidoService.listarPaginado(0, 10, null, cliente.id(), null, null, "saldado", MedioPago.EFECTIVO, "fecha_desc");
         assertThat(saldados.totalElements()).isEqualTo(5);
 
         // Contadores agregados (delta sobre baseline)

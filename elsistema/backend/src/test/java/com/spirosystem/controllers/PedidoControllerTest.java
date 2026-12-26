@@ -310,4 +310,54 @@ class PedidoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].numeroPedido").value(71));
     }
+
+    @Test
+    void crearAndEntregarRejectOversizedNotasAndTooManyProductos() throws Exception {
+        String longNotas = "a".repeat(2001);
+        String bodyLongNotas = """
+                {
+                  "clienteId": 1,
+                  "notas": "%s",
+                  "productos": [{"descripcionProducto": "Item", "cantidad": 1}]
+                }
+                """.formatted(longNotas);
+
+        mockMvc.perform(post("/api/v1/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyLongNotas))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.notas").exists());
+
+        StringBuilder itemsJson = new StringBuilder();
+        for (int i = 0; i < 101; i++) {
+            if (i > 0) {
+                itemsJson.append(',');
+            }
+            itemsJson.append("{\"descripcionProducto\":\"Item ").append(i).append("\",\"cantidad\":1}");
+        }
+        String bodyTooManyItems = """
+                {
+                  "clienteId": 1,
+                  "productos": [%s]
+                }
+                """.formatted(itemsJson);
+
+        mockMvc.perform(post("/api/v1/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyTooManyItems))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.productos").exists());
+
+        String bodyLongEntrega = """
+                {
+                  "notasExcepcion": "%s"
+                }
+                """.formatted(longNotas);
+
+        mockMvc.perform(patch("/api/v1/pedidos/10/entregar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyLongEntrega))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.notasExcepcion").exists());
+    }
 }

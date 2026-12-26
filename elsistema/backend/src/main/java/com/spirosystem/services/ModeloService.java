@@ -3,6 +3,7 @@ package com.spirosystem.services;
 import com.spirosystem.dto.ModeloRequest;
 import com.spirosystem.dto.ModeloResponse;
 import com.spirosystem.entities.Modelo;
+import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.ResourceNotFoundException;
 import com.spirosystem.repository.ModeloRepository;
 import com.spirosystem.utils.SearchNormalizer;
@@ -79,7 +80,7 @@ public class ModeloService {
     private NormalizedModelData normalize(ModeloRequest request) {
         String nombre = trimToNull(request.nombre());
         if (nombre == null) {
-            throw new IllegalArgumentException("El nombre del modelo es obligatorio");
+            throw new BadRequestException("El nombre del modelo es obligatorio");
         }
         return new NormalizedModelData(
                 nombre,

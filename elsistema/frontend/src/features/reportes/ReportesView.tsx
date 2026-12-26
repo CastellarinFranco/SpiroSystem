@@ -390,7 +390,7 @@ export function ReportesView() {
         </section>
       ) : activeError ? (
         <section className="spiro-card">
-          <div className="spiro-reportes-state-msg">
+          <div className="spiro-reportes-state-msg" role="alert">
             <p>{activeError}</p>
             <button
               type="button"

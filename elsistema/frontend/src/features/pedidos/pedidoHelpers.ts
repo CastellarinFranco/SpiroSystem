@@ -1,7 +1,6 @@
 import type {
   EstadoPedido,
   EstadoProducto,
-  FiltroRapidoPedido,
   MedioPago,
   PedidoDetalle,
   PedidoRequest,
@@ -92,38 +91,6 @@ export function isPedidoAtrasado(pedido: Pick<PedidoResumen, 'estado' | 'fechaEs
     return false;
   }
   return pedido.fechaEstimada < todayIso();
-}
-
-export function matchesQuickFilterClient(
-  pedido: PedidoResumen,
-  filtro: FiltroRapidoPedido,
-): boolean {
-  const today = todayIso();
-  const weekEnd = addDaysIso(today, 7);
-  switch (filtro) {
-    case 'EN_CONSULTA':
-      return pedido.estado === 'SOLICITADO';
-    case 'POR_IMPRIMIR':
-      return pedido.estado === 'PENDIENTE_IMPRESION';
-    case 'SALDO_PENDIENTE':
-      return (
-        pedido.estado !== 'CANCELADO' &&
-        (pedido.montoTotal === null || pedido.montoPagado < pedido.montoTotal)
-      );
-    case 'ENTREGAS_SEMANA':
-      return (
-        pedido.estado !== 'ENTREGADO' &&
-        pedido.estado !== 'CANCELADO' &&
-        pedido.fechaEstimada !== null &&
-        pedido.fechaEstimada >= today &&
-        pedido.fechaEstimada <= weekEnd
-      );
-    case 'ATRASADOS':
-      return isPedidoAtrasado(pedido);
-    case 'ALL':
-    default:
-      return true;
-  }
 }
 
 export interface BuildUpdateOverrides {

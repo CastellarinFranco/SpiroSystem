@@ -2,7 +2,7 @@ package com.spirosystem.dto;
 
 import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.ResultadoBitacora;
-import com.spirosystem.util.UrlValidation;
+import com.spirosystem.utils.UrlValidation;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;

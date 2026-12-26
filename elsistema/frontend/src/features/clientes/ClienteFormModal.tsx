@@ -68,8 +68,15 @@ export function ClienteFormModal({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     if (!draft.nombreCompleto.trim() && !draft.apodo.trim()) {
       setError('Ingresá al menos un nombre completo o un apodo.');
+      return;
+    }
+    if (mode === 'edit' && draft.id === undefined) {
+      setError('No se pudo identificar el cliente a editar.');
       return;
     }
 

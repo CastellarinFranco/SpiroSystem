@@ -67,7 +67,8 @@ public class ReporteService {
                 .sorted(Comparator
                         .comparingLong(ClienteFrecuenteResponse::cantidadPedidos).reversed()
                         .thenComparing(ClienteFrecuenteResponse::montoTotalFacturado, Comparator.reverseOrder())
-                        .thenComparing(ClienteFrecuenteResponse::clienteDisplay, String.CASE_INSENSITIVE_ORDER));
+                        .thenComparing(ClienteFrecuenteResponse::clienteDisplay, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(ClienteFrecuenteResponse::clienteId));
 
         if (limit != null) {
             stream = stream.limit(limit);
@@ -108,7 +109,8 @@ public class ReporteService {
                 .sorted(Comparator
                         .comparingLong(ModeloMasVendidoResponse::unidadesVendidas).reversed()
                         .thenComparing(ModeloMasVendidoResponse::ingresosGenerados, Comparator.reverseOrder())
-                        .thenComparing(ModeloMasVendidoResponse::nombre, String.CASE_INSENSITIVE_ORDER));
+                        .thenComparing(ModeloMasVendidoResponse::nombre, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(ModeloMasVendidoResponse::modeloId));
 
         if (limit != null) {
             stream = stream.limit(limit);

@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/api/client';
 import { ModalDialog } from '../../shared/components/ModalDialog';
 import { extractHumanErrorMessage, formatMoney } from '../../shared/utils/formatters';
 import { ExceptionConfirmModal } from './ExceptionConfirmModal';
-import { buildPedidoUpdatePayload, mergeExceptionNotes, roundMoney } from './pedidoHelpers';
+import { buildPedidoUpdatePayload, ceilHalfMoney, mergeExceptionNotes, roundMoney } from './pedidoHelpers';
 import { actualizarPedido, registrarPago } from './pedidosApi';
 import type { MedioPagoIndividual, PedidoDetalle, PedidoRequest, TipoPago } from './types';
 
@@ -63,6 +63,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
   const executePromotion = async (payload: PedidoRequest): Promise<void> => {
     try {
       await actualizarPedido(pedido.id, payload);
+      setPendingException(null);
       onSaved(
         `Pago registrado en #${pedido.numeroPedido}. Pasó automáticamente a Pendiente de impresión.`,
       );
@@ -82,6 +83,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
         });
         return;
       }
+      setPendingException(null);
       setError(
         extractHumanErrorMessage(
           err,
@@ -101,6 +103,9 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setError(null);
 
     if (recordedSnapshot !== null) {
@@ -184,7 +189,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
   };
 
   const handleConfirmException = async (notas: string | null) => {
-    if (!pendingException) {
+    if (!pendingException || submitting) {
       return;
     }
     setSubmitting(true);
@@ -194,7 +199,6 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
       [pendingException.field]: true,
       ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
     };
-    setPendingException(null);
     try {
       await executePromotion(nextPayload);
     } finally {
@@ -205,7 +209,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
   const infoText =
     pedido.saldoPendiente !== null
       ? pedido.montoTotal !== null
-        ? `Saldo pendiente actual: ${formatMoney(pedido.saldoPendiente)} · Seña sugerida (50%): ${formatMoney(pedido.montoTotal * 0.5)}`
+        ? `Saldo pendiente actual: ${formatMoney(pedido.saldoPendiente)} · Seña sugerida (50%): ${formatMoney(ceilHalfMoney(pedido.montoTotal))}`
         : `Saldo pendiente actual: ${formatMoney(pedido.saldoPendiente)}`
       : 'Pedido a cotizar (sin monto total definido).';
 
@@ -231,7 +235,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
             </p>
 
             {pedido.estado === 'SOLICITADO' && (
-              <div className="spiro-alert spiro-alert--warn">
+              <div className="spiro-alert spiro-alert--warn" role="status">
                 Al registrar una seña o pago total, el pedido pasará automáticamente a{' '}
                 <strong>Pendiente de impresión</strong>.
               </div>

@@ -1,6 +1,6 @@
 package com.spirosystem.dto;
 
-import com.spirosystem.util.UrlValidation;
+import com.spirosystem.utils.UrlValidation;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

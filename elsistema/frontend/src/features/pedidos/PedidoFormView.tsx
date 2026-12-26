@@ -273,6 +273,7 @@ export function PedidoFormView({
         isEdit && initialOrder
           ? await actualizarPedido(initialOrder.id, payload)
           : await crearPedido(payload);
+      setPendingException(null);
       onSaved(saved);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.confirmationField) {
@@ -290,6 +291,7 @@ export function PedidoFormView({
         });
         return;
       }
+      setPendingException(null);
       setError(extractHumanErrorMessage(err, 'No se pudo guardar el pedido.'));
     } finally {
       setSubmitting(false);
@@ -298,6 +300,9 @@ export function PedidoFormView({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     setError(null);
 
     if (!selectedClient) {
@@ -393,7 +398,7 @@ export function PedidoFormView({
   };
 
   const handleConfirmException = async (notasExc: string | null) => {
-    if (!pendingException) {
+    if (!pendingException || submitting) {
       return;
     }
     const mergedNotes = mergeExceptionNotes(pendingException.payload.notasExcepcion, notasExc);
@@ -402,7 +407,6 @@ export function PedidoFormView({
       [pendingException.field]: true,
       ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
     };
-    setPendingException(null);
     await submitPayload(nextPayload);
   };
 

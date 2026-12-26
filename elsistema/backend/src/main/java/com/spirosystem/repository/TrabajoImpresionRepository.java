@@ -59,6 +59,17 @@ public interface TrabajoImpresionRepository extends JpaRepository<TrabajoImpresi
               AND p.activo = true
               AND m.id = :modeloId
               AND (:resultado IS NULL OR t.resultadoBitacora = :resultado)
+              AND (
+                    t.estado <> com.spirosystem.enums.EstadoTrabajo.PENDIENTE
+                    OR t.resultadoBitacora IS NOT NULL
+                    OR t.tipoFilamento IS NOT NULL
+                    OR t.cantidadFilamentoG IS NOT NULL
+                    OR t.horasImpresion IS NOT NULL
+                    OR t.notasTecnicas IS NOT NULL
+                    OR t.urlFotoResultado IS NOT NULL
+                    OR t.fechaInicio IS NOT NULL
+                    OR t.fechaFin IS NOT NULL
+                  )
             ORDER BY COALESCE(t.fechaFin, t.fechaInicio, t.createdAt) DESC, t.id DESC
             """)
     List<TrabajoImpresion> findBitacoraPorModelo(

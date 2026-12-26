@@ -46,15 +46,4 @@ public final class SearchNormalizer {
                 .replace("%", "!%")
                 .replace("_", "!_");
     }
-
-    /**
-     * Normaliza un texto de búsqueda devolviendo {@code null} cuando está vacío o en blanco.
-     *
-     * @param value texto de entrada
-     * @return texto normalizado o {@code null}
-     */
-    public static String normalizeForSearchOrNull(String value) {
-        String normalized = normalizeForSearch(value);
-        return normalized.isEmpty() ? null : normalized;
-    }
 }

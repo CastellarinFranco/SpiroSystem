@@ -223,6 +223,7 @@ export function CambiarEstadoPedidoModal({
   ): Promise<void> => {
     try {
       const updated = await actualizarPedido(orderId, payload);
+      setPendingException(null);
       onUpdated(updated, successMessage);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.confirmationField) {
@@ -241,6 +242,7 @@ export function CambiarEstadoPedidoModal({
         });
         return;
       }
+      setPendingException(null);
       throw err;
     }
   };
@@ -263,7 +265,7 @@ export function CambiarEstadoPedidoModal({
   };
 
   const handleConfirmException = async (notasExc: string | null) => {
-    if (!pendingException) {
+    if (!pendingException || busy) {
       return;
     }
     const mergedNotes = mergeExceptionNotes(pendingException.payload.notasExcepcion, notasExc);
@@ -273,7 +275,6 @@ export function CambiarEstadoPedidoModal({
       ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
     };
     const successMessage = pendingException.successMessage;
-    setPendingException(null);
     setBusy(true);
     setError(null);
     try {
@@ -286,7 +287,7 @@ export function CambiarEstadoPedidoModal({
   };
 
   const handleConfirm = async () => {
-    if (!selectedAction) {
+    if (!selectedAction || busy) {
       return;
     }
     setError(null);

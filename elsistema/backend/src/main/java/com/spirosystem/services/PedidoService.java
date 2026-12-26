@@ -107,19 +107,6 @@ public class PedidoService {
             String q,
             String filtro,
             String saldo,
-            MedioPago medioPago
-    ) {
-        return listarPaginado(page, size, estado, clienteId, q, filtro, saldo, medioPago, "fecha_desc");
-    }
-
-    public PageResponse<PedidoResumenResponse> listarPaginado(
-            int page,
-            int size,
-            EstadoPedido estado,
-            Long clienteId,
-            String q,
-            String filtro,
-            String saldo,
             MedioPago medioPago,
             String orden
     ) {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { extractHumanErrorMessage, isValidOptionalHttpUrl } from './formatters';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { copyTextToClipboard, extractHumanErrorMessage, isValidOptionalHttpUrl } from './formatters';
 
 describe('isValidOptionalHttpUrl', () => {
   it('accepts empty values and valid HTTP/HTTPS URLs matching Java URI.create', () => {
@@ -23,5 +23,55 @@ describe('isValidOptionalHttpUrl', () => {
     const msg = extractHumanErrorMessage(new TypeError('Failed to fetch'), 'Error genérico');
     expect(msg).not.toMatch(/Failed to fetch/i);
     expect(msg).toMatch(/conectar|servidor/i);
+  });
+});
+
+describe('copyTextToClipboard', () => {
+  const originalClipboard = navigator.clipboard;
+  const originalExecCommand = document.execCommand;
+
+  afterEach(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: originalClipboard,
+      configurable: true,
+    });
+    Object.defineProperty(document, 'execCommand', {
+      value: originalExecCommand,
+      configurable: true,
+      writable: true,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('falls back to execCommand when navigator.clipboard is unavailable', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    const execMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', {
+      value: execMock,
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(copyTextToClipboard('C:\\STL\\dragon.stl')).resolves.toBe(true);
+    expect(execMock).toHaveBeenCalledWith('copy');
+  });
+
+  it('returns false when both clipboard API and execCommand fail', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    });
+    const execMock = vi.fn().mockReturnValue(false);
+    Object.defineProperty(document, 'execCommand', {
+      value: execMock,
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(copyTextToClipboard('ruta')).resolves.toBe(false);
+    expect(execMock).toHaveBeenCalledWith('copy');
   });
 });

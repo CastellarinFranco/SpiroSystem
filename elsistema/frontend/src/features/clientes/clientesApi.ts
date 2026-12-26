@@ -1,11 +1,11 @@
 import { apiRequest, type PageResponse } from '../../shared/api/client';
+import type { PedidoResumen } from '../pedidos/types';
 import type {
   CanalContactoFiltro,
   ClienteDetalle,
   ClienteOrden,
   ClienteRequest,
   ClienteResumen,
-  PedidoResumenCliente,
 } from './types';
 
 export interface ListarClientesPaginadosParams {
@@ -85,8 +85,8 @@ export function eliminarCliente(id: number): Promise<void> {
 export function listarPedidosPorCliente(
   clienteId: number,
   signal?: AbortSignal,
-): Promise<PedidoResumenCliente[]> {
-  return apiRequest<PedidoResumenCliente[]>(`/pedidos?clienteId=${clienteId}`, {
+): Promise<PedidoResumen[]> {
+  return apiRequest<PedidoResumen[]>(`/pedidos?clienteId=${clienteId}`, {
     method: 'GET',
     signal,
   });

@@ -2,6 +2,7 @@ package com.spirosystem.entities;
 
 import com.spirosystem.enums.MedioPago;
 import com.spirosystem.enums.TipoPago;
+import com.spirosystem.utils.BusinessTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -55,7 +56,7 @@ public class PagoPedido extends BaseEntity {
 
     @Builder.Default
     @Column(name = "fecha_pago", nullable = false)
-    private LocalDate fechaPago = LocalDate.now();
+    private LocalDate fechaPago = BusinessTime.today();
 
     @Column(name = "observacion", length = 255)
     private String observacion;
