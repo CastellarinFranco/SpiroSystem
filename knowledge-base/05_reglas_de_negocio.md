@@ -11,7 +11,7 @@ Cada regla tiene un código único `RN-{DOMINIO}-{NN}` para trazabilidad entre l
 
 ## Dominio: Pedidos y Pagos (RN-PE)
 
-- **RN-PE-01 — Soporte de pedidos en consulta**: Un pedido puede crearse en estado `SOLICITADO` sin `monto_total` ni `precio_unitario` definidos (casos de presupuesto pendiente), permaneciendo bloqueado para marcarse como `ENTREGADO` hasta definir el monto total o registrar excepción.
+- **RN-PE-01 — Soporte de pedidos en consulta**: Un pedido puede crearse en estado `SOLICITADO` sin `monto_total` ni `precio_unitario` definidos (casos de presupuesto pendiente), y permanece bloqueado para marcarse como `ENTREGADO` mientras continúe en estado `SOLICITADO` (primero debe pasar a producción en `PENDIENTE_IMPRESION` o `REALIZADO`).
 - **RN-PE-02 — Cálculo automático de fecha estimada**: Al registrar la seña (o confirmar inicio de producción si se aplica excepción de seña), el sistema calcula por defecto `fecha_estimada = fecha_base + 14 días` (estático editable en v1).
 - **RN-PE-03 — Regla flexible de seña mínima (≥ 50%)**: Antes de pasar un pedido a producción (`PENDIENTE_IMPRESION`), el monto señado/pagado debe ser al menos el `50%` del `monto_total`. Si es menor (ej. familiares o conocidos), el sistema muestra una advertencia y exige marcar `excepcion_sena = TRUE` (con motivo opcional) para continuar.
 - **RN-PE-04 — Regla flexible de ventana de entrega (7–30 días)**: La `fecha_estimada` debe ubicarse entre `+7` y `+30` días desde la fecha de seña/confirmación. Si el operador elige una fecha fuera de ese rango (ej. pedido urgente), el sistema advierte y registra `excepcion_plazo = TRUE`.
@@ -23,13 +23,13 @@ Cada regla tiene un código único `RN-{DOMINIO}-{NN}` para trazabilidad entre l
 ## Dominio: Biblioteca de Modelos y Bitácora (RN-MO)
 
 - **RN-MO-01 — Campos complementarios opcionales**: Solo `nombre` es obligatorio al registrar un modelo; `categoria`, `url_origen` (MakerWorld/Cults3D), `ruta_archivo_local`, `url_publicidad_drive` y `notas_tecnicas` son opcionales.
-- **RN-MO-02 — Bitácora técnica sin pruebas sueltas**: El historial de impresiones exitosas o fallidas de un modelo se construye a partir de los `trabajos_impresion` realizados sobre `pedido_productos` vinculados a ese modelo (en v1 no existen trabajos sueltos fuera de un pedido).
+- **RN-MO-02 — Bitácora técnica sin pruebas sueltas**: El historial técnico de un modelo se construye a partir de los `trabajos_impresion` realizados sobre `pedido_productos` vinculados a ese modelo (en v1 no existen trabajos sueltos fuera de un pedido ni registro de fallos).
 - **RN-MO-03 — Integridad de catálogo**: Un modelo referenciado por al menos un `pedido_producto` activo no puede eliminarse; solo admite baja lógica conservando su historial.
 
 ## Dominio: Trabajos de Impresión (RN-TI)
 
 - **RN-TI-01 — Trazabilidad obligatoria al producto**: Todo `trabajo_impresion` pertenece a un `pedido_producto` (no hay trabajos huérfanos ni entidad de impresora asociada).
-- **RN-TI-02 — Manejo de problemas sin estado fallido**: No existe estado `FALLIDO` en los trabajos de impresión. Si una impresión sale mal, el trabajo y el `pedido_producto` permanecen pendientes (`PENDIENTE` / `PENDIENTE_IMPRESION`) para volver a imprimir, y el operador puede registrar opcionalmente una nota en `notas_tecnicas` (`resultado_bitacora = 'PROBLEMA_DETECTADO'`) para la bitácora del modelo.
+- **RN-TI-02 — Reimpresión sin estado fallido ni registro de fallos**: No existe estado `FALLIDO` ni resultado `PROBLEMA_DETECTADO` en los trabajos de impresión. Si una impresión debe repetirse, el trabajo y el `pedido_producto` simplemente vuelven a `PENDIENTE` / `PENDIENTE_IMPRESION` para volver a imprimir; la bitácora solo registra `BIEN` o `CON_DETALLES` (opcional).
 - **RN-TI-03 — Datos técnicos opcionales al cerrar trabajo**: Parámetros como `tipo_filamento`, `cantidad_filamento_g`, `horas_impresion`, `notas_tecnicas` y `url_foto_resultado` son opcionales para no frenar la operación cuando se desconoce algún dato.
 
 ## Dominio: Reglas Globales (RN-GL)

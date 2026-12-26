@@ -135,19 +135,19 @@ class TrabajoImpresionControllerTest {
                 .andExpect(jsonPath("$.confirmationField").value("excepcionSena"));
 
         when(trabajoImpresionService.actualizar(eq(500L), any(ActualizarTrabajoImpresionRequest.class)))
-                .thenReturn(sampleResponse(EstadoTrabajo.PENDIENTE, ResultadoBitacora.PROBLEMA_DETECTADO));
+                .thenReturn(sampleResponse(EstadoTrabajo.PENDIENTE, ResultadoBitacora.CON_DETALLES));
 
         mockMvc.perform(patch("/api/v1/trabajos-impresion/500")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "estado": "PENDIENTE",
-                                  "resultadoBitacora": "PROBLEMA_DETECTADO",
+                                  "resultadoBitacora": "CON_DETALLES",
                                   "notasTecnicas": "Ajustar retraccion"
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultadoBitacora").value("PROBLEMA_DETECTADO"));
+                .andExpect(jsonPath("$.resultadoBitacora").value("CON_DETALLES"));
     }
 
     @Test

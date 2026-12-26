@@ -46,7 +46,7 @@ describe('modelosApi', () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify([{ trabajoId: 4, pedidoId: 74, numeroPedido: 74, pedidoProductoId: 8, descripcionProducto: 'Dragón', clienteDisplay: 'Ana', estado: 'IMPRESO', resultadoBitacora: 'PROBLEMA_DETECTADO', tipoFilamento: null, cantidadFilamentoG: null, horasImpresion: null, notasTecnicas: 'Subir cama', urlFotoResultado: null, fechaInicio: null, fechaFin: null, createdAt: '2026-12-10T12:00:00Z' }]), {
+        new Response(JSON.stringify([{ trabajoId: 4, pedidoId: 74, numeroPedido: 74, pedidoProductoId: 8, descripcionProducto: 'Dragón', clienteDisplay: 'Ana', estado: 'IMPRESO', resultadoBitacora: 'CON_DETALLES', tipoFilamento: null, cantidadFilamentoG: null, horasImpresion: null, notasTecnicas: 'Subir cama', urlFotoResultado: null, fechaInicio: null, fechaFin: null, createdAt: '2026-12-10T12:00:00Z' }]), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -58,11 +58,11 @@ describe('modelosApi', () => {
     await obtenerBitacoraModelo(2);
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/modelos/2/bitacora', expect.objectContaining({ method: 'GET' }));
 
-    const filtered = await obtenerBitacoraModelo(2, 'PROBLEMA_DETECTADO');
-    expect(filtered[0].resultadoBitacora).toBe('PROBLEMA_DETECTADO');
+    const filtered = await obtenerBitacoraModelo(2, 'CON_DETALLES');
+    expect(filtered[0].resultadoBitacora).toBe('CON_DETALLES');
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      '/api/v1/modelos/2/bitacora?resultado=PROBLEMA_DETECTADO',
+      '/api/v1/modelos/2/bitacora?resultado=CON_DETALLES',
       expect.objectContaining({ method: 'GET' }),
     );
   });

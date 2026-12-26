@@ -34,12 +34,16 @@ export function EntregarPedidoModal({
   const [motivo, setMotivo] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [serverRequiresException, setServerRequiresException] = useState(false);
+  const [serverExceptionMessage, setServerExceptionMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setMotivo('');
       setBusy(false);
       setError(null);
+      setServerRequiresException(false);
+      setServerExceptionMessage(null);
     }
   }, [open, pedido?.id]);
 
@@ -51,6 +55,7 @@ export function EntregarPedidoModal({
     pedido.montoTotal === null ||
     pedido.saldoPendiente === null ||
     pedido.saldoPendiente > 0;
+  const requiresException = tieneSaldo || serverRequiresException;
   const noRealizado = pedido.estado !== 'REALIZADO';
 
   const warnings: string[] = [];
@@ -60,6 +65,8 @@ export function EntregarPedidoModal({
         ? 'El pedido todavía está A cotizar (sin precio total definido).'
         : `Todavía queda un saldo pendiente de ${formatMoney(pedido.saldoPendiente)} sin abonar.`,
     );
+  } else if (serverExceptionMessage) {
+    warnings.push(serverExceptionMessage);
   }
   if (noRealizado) {
     const label = ESTADO_LABEL_HUMAN[pedido.estado] ?? pedido.estado;
@@ -68,12 +75,12 @@ export function EntregarPedidoModal({
 
   const question =
     warnings.length > 0
-      ? tieneSaldo
+      ? requiresException
         ? `¿Seguro que querés dar por finalizado y entregado el pedido #${pedido.numeroPedido} antes de que se abone el total?`
         : `¿Seguro que querés dar por finalizado y entregado el pedido #${pedido.numeroPedido} igualmente?`
       : `¿Querés dar por finalizado el pedido #${pedido.numeroPedido}? Al confirmar quedará marcado como Entregado (concluido).`;
 
-  const confirmLabel = tieneSaldo ? 'Sí, finalizar con excepción' : 'Sí, dar por finalizado';
+  const confirmLabel = requiresException ? 'Sí, finalizar con excepción' : 'Sí, dar por finalizado';
 
   const handleConfirm = async () => {
     setBusy(true);
@@ -82,33 +89,25 @@ export function EntregarPedidoModal({
     const mergedNotes = mergeExceptionNotes(pedido.notasExcepcion, trimmedMotivo);
     try {
       const updated = await entregarPedido(pedido.id, {
-        ...(tieneSaldo ? { excepcionEntrega: true } : {}),
+        ...(requiresException ? { excepcionEntrega: true } : {}),
         ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
       });
       onDelivered(
         updated,
-        tieneSaldo
+        requiresException
           ? `Pedido #${pedido.numeroPedido} finalizado y entregado con excepción.`
           : `Pedido #${pedido.numeroPedido} finalizado y entregado.`,
       );
     } catch (err: unknown) {
       if (err instanceof ApiError && err.confirmationField === 'excepcionEntrega') {
-        try {
-          const retried = await entregarPedido(pedido.id, {
-            excepcionEntrega: true,
-            ...(mergedNotes ? { notasExcepcion: mergedNotes } : {}),
-          });
-          onDelivered(
-            retried,
-            `Pedido #${pedido.numeroPedido} finalizado y entregado con excepción.`,
-          );
-          return;
-        } catch (retryErr: unknown) {
-          setError(
-            extractHumanErrorMessage(retryErr, 'No se pudo marcar el pedido como entregado.'),
-          );
-          return;
-        }
+        setServerRequiresException(true);
+        setServerExceptionMessage(
+          extractHumanErrorMessage(
+            err,
+            'El pedido tiene saldo pendiente; confirmá si deseás entregarlo con excepción.',
+          ),
+        );
+        return;
       }
       setError(extractHumanErrorMessage(err, 'No se pudo marcar el pedido como entregado.'));
     } finally {
@@ -155,7 +154,7 @@ export function EntregarPedidoModal({
           {question}
         </p>
 
-        {tieneSaldo && (
+        {requiresException && (
           <div className="spiro-field">
             <label htmlFor="ent-motivo">Motivo de la excepción (opcional)</label>
             <input

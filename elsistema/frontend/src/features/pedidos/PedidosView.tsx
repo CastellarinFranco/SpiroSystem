@@ -672,8 +672,17 @@ export function PedidosView() {
                               />
                               <span>Concluido</span>
                             </label>
-                          ) : p.estado === 'CANCELADO' ? (
-                            <span className="spiro-muted-dash">—</span>
+                          ) : p.estado === 'CANCELADO' || p.estado === 'SOLICITADO' ? (
+                            <span
+                              className="spiro-muted-dash"
+                              title={
+                                p.estado === 'SOLICITADO'
+                                  ? 'Pasá el pedido a producción para habilitar la entrega'
+                                  : undefined
+                              }
+                            >
+                              —
+                            </span>
                           ) : (
                             <label
                               className="spiro-entregado-check-label"
@@ -791,7 +800,7 @@ export function PedidosView() {
               </div>
 
               <div className="spiro-detail-header-actions">
-                {detail && detail.estado !== 'CANCELADO' && (
+                {detail && detail.estado !== 'CANCELADO' && detail.estado !== 'SOLICITADO' && (
                   <label
                     className={`spiro-entregado-check-label ${detail.estado === 'ENTREGADO' ? 'spiro-entregado-check-label--done' : ''}`}
                   >

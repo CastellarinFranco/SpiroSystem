@@ -99,8 +99,8 @@ describe('trabajosApi', () => {
             tipoFilamento: 'PLA Blanco',
             cantidadFilamentoG: 95,
             horasImpresion: 4,
-            resultadoBitacora: 'PROBLEMA_DETECTADO',
-            notasTecnicas: 'Warping en esquina',
+            resultadoBitacora: 'CON_DETALLES',
+            notasTecnicas: 'Detalle leve en esquina',
             urlFotoResultado: null,
             fechaInicio: null,
             fechaFin: null,
@@ -129,10 +129,10 @@ describe('trabajosApi', () => {
 
     const updated = await actualizarTrabajo(10, {
       estado: 'PENDIENTE',
-      resultadoBitacora: 'PROBLEMA_DETECTADO',
-      notasTecnicas: 'Warping en esquina',
+      resultadoBitacora: 'CON_DETALLES',
+      notasTecnicas: 'Detalle leve en esquina',
     });
-    expect(updated.resultadoBitacora).toBe('PROBLEMA_DETECTADO');
+    expect(updated.resultadoBitacora).toBe('CON_DETALLES');
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       '/api/v1/trabajos-impresion/10',

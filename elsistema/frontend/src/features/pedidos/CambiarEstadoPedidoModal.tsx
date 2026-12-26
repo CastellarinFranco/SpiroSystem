@@ -4,7 +4,13 @@ import { ModalDialog } from '../../shared/components/ModalDialog';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { extractHumanErrorMessage, formatMoney } from '../../shared/utils/formatters';
 import { ExceptionConfirmModal } from './ExceptionConfirmModal';
-import { buildPedidoUpdatePayload, mergeExceptionNotes, roundMoney } from './pedidoHelpers';
+import {
+  buildPedidoUpdatePayload,
+  ceilHalfMoney,
+  isBelowHalfDeposit,
+  mergeExceptionNotes,
+  roundMoney,
+} from './pedidoHelpers';
 import { actualizarPedido, cancelarPedido, registrarPago } from './pedidosApi';
 import type { MedioPagoIndividual, PedidoDetalle, PedidoRequest } from './types';
 
@@ -105,7 +111,7 @@ export function CambiarEstadoPedidoModal({
         title: 'Abonó seña → Pendiente de impresión',
         desc:
           pedido.montoTotal !== null
-            ? `Registra la seña (50% sugerido: ${formatMoney(pedido.montoTotal * 0.5)}) y lo pasa a Pendiente de impresión.`
+            ? `Registra la seña (50% sugerido: ${formatMoney(ceilHalfMoney(pedido.montoTotal))}) y lo pasa a Pendiente de impresión.`
             : 'Registra la seña inicial y lo pasa a Pendiente de impresión.',
         badge: <StatusBadge status="PENDIENTE_IMPRESION" />,
       });
@@ -183,7 +189,7 @@ export function CambiarEstadoPedidoModal({
     if (key === 'abono-sena') {
       let suggested = '';
       if (pedido.montoTotal !== null && pedido.montoTotal > 0) {
-        const remainingToHalf = roundMoney(pedido.montoTotal * 0.5 - pedido.montoPagado);
+        const remainingToHalf = roundMoney(ceilHalfMoney(pedido.montoTotal) - pedido.montoPagado);
         const cap = maxSenaAllowed ?? pedido.montoTotal;
         const val = remainingToHalf > 0 ? Math.min(cap, remainingToHalf) : cap;
         suggested = val > 0 ? String(roundMoney(val)) : '';
@@ -208,7 +214,7 @@ export function CambiarEstadoPedidoModal({
     montoRaw.trim() !== '' &&
     !Number.isNaN(senaNum) &&
     senaNum > 0 &&
-    totalWithNewSena < roundMoney(pedido.montoTotal * 0.5);
+    isBelowHalfDeposit(totalWithNewSena, pedido.montoTotal);
 
   const submitOrderPayload = async (
     orderId: number,
@@ -325,7 +331,7 @@ export function CambiarEstadoPedidoModal({
 
         const needsSenaExc =
           snapshot.montoTotal === null ||
-          snapshot.montoPagado < roundMoney(snapshot.montoTotal * 0.5);
+          isBelowHalfDeposit(snapshot.montoPagado, snapshot.montoTotal);
         await executeOrderUpdate(
           snapshot,
           {
@@ -513,7 +519,7 @@ export function CambiarEstadoPedidoModal({
     } else if (senaUnderHalf) {
       step2Alert = {
         variant: 'warn',
-        text: `El monto acumulado (${formatMoney(totalWithNewSena)}) es menor al 50% sugerido (${formatMoney(pedido.montoTotal * 0.5)}). ¿Seguro que deseás pasarlo a impresión como excepción?`,
+        text: `El monto acumulado (${formatMoney(totalWithNewSena)}) es menor al 50% sugerido (${formatMoney(ceilHalfMoney(pedido.montoTotal))}). ¿Seguro que deseás pasarlo a impresión como excepción?`,
       };
       showMotivoField = true;
     }

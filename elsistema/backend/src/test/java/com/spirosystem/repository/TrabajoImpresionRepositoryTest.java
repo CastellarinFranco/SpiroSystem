@@ -173,11 +173,11 @@ class TrabajoImpresionRepositoryTest {
         pedido.agregarProducto(prodMaceta);
         pedidoRepository.saveAndFlush(pedido);
 
-        TrabajoImpresion antiguoProblema = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
+        TrabajoImpresion antiguoConDetalles = trabajoImpresionRepository.saveAndFlush(TrabajoImpresion.builder()
                 .pedidoProducto(prodDragon)
-                .estado(EstadoTrabajo.PENDIENTE)
-                .resultadoBitacora(ResultadoBitacora.PROBLEMA_DETECTADO)
-                .notasTecnicas("Se despego de la cama a las 2h")
+                .estado(EstadoTrabajo.IMPRESO)
+                .resultadoBitacora(ResultadoBitacora.CON_DETALLES)
+                .notasTecnicas("Detalle leve en base")
                 .fechaInicio(Instant.parse("2026-12-08T10:00:00Z"))
                 .build());
 
@@ -200,12 +200,12 @@ class TrabajoImpresionRepositoryTest {
         List<TrabajoImpresion> todaBitacora = trabajoImpresionRepository.findBitacoraPorModelo(dragon.getId(), null);
         assertThat(todaBitacora)
                 .extracting(TrabajoImpresion::getId)
-                .containsExactly(recienteBien.getId(), antiguoProblema.getId());
+                .containsExactly(recienteBien.getId(), antiguoConDetalles.getId());
 
-        List<TrabajoImpresion> soloProblemas = trabajoImpresionRepository
-                .findBitacoraPorModelo(dragon.getId(), ResultadoBitacora.PROBLEMA_DETECTADO);
-        assertThat(soloProblemas)
+        List<TrabajoImpresion> soloDetalles = trabajoImpresionRepository
+                .findBitacoraPorModelo(dragon.getId(), ResultadoBitacora.CON_DETALLES);
+        assertThat(soloDetalles)
                 .extracting(TrabajoImpresion::getId)
-                .containsExactly(antiguoProblema.getId());
+                .containsExactly(antiguoConDetalles.getId());
     }
 }

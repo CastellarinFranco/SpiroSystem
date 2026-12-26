@@ -31,6 +31,9 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("SELECT COALESCE(MAX(p.numeroPedido), 0) FROM Pedido p")
     int findMaxNumeroPedido();
 
+    @Query(value = "SELECT NEXTVAL('seq_pedidos_numero_pedido')", nativeQuery = true)
+    int nextNumeroPedido();
+
     @Query("""
             SELECT DISTINCT p FROM Pedido p
             JOIN FETCH p.cliente c

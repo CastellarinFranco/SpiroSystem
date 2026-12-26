@@ -136,7 +136,6 @@ export function TrabajoTechModal({
                 <option value="">Sin evaluar</option>
                 <option value="BIEN">Bien</option>
                 <option value="CON_DETALLES">Con detalles</option>
-                <option value="PROBLEMA_DETECTADO">Problema detectado</option>
               </select>
             </div>
 

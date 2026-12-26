@@ -263,6 +263,7 @@ describe('ClientesView', () => {
     await user.click(screen.getByRole('button', { name: /Nuevo cliente/i }));
 
     const dialog = screen.getByRole('dialog', { name: 'Nuevo cliente' });
+    expect(within(dialog).getByLabelText('WhatsApp')).toHaveAttribute('maxlength', '30');
     expect(within(dialog).queryByLabelText(/dni/i)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/correo|email/i)).not.toBeInTheDocument();
 

@@ -9,7 +9,13 @@ import { ClienteFormModal } from '../clientes/ClienteFormModal';
 import { type ClienteDetalle, getClienteDisplayName } from '../clientes/types';
 import type { Modelo } from '../modelos/types';
 import { ExceptionConfirmModal } from './ExceptionConfirmModal';
-import { mergeExceptionNotes, plus14DaysIso, roundMoney, todayIso } from './pedidoHelpers';
+import {
+  ceilHalfMoney,
+  mergeExceptionNotes,
+  plus14DaysIso,
+  roundMoney,
+  todayIso,
+} from './pedidoHelpers';
 import { actualizarPedido, crearPedido } from './pedidosApi';
 import type {
   EstadoPedido,
@@ -705,7 +711,7 @@ export function PedidoFormView({
                           disabled={!canAbonoTotal}
                           onClick={() => {
                             if (computedTotal !== null && computedTotal > 0) {
-                              setSenaRaw(String(Math.ceil(computedTotal * 50) / 100));
+                              setSenaRaw(String(ceilHalfMoney(computedTotal)));
                             }
                           }}
                         >
@@ -778,7 +784,7 @@ export function PedidoFormView({
                 className="spiro-summary-metric-value spiro-summary-metric-value--gold"
                 data-testid="pedido-sena-sugerida"
               >
-                {computedTotal === null ? 'A definir' : formatMoney(computedTotal * 0.5)}
+                {computedTotal === null ? 'A definir' : formatMoney(ceilHalfMoney(computedTotal))}
               </span>
             </div>
           </div>

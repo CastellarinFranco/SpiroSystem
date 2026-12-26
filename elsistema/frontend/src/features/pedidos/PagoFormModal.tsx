@@ -295,6 +295,7 @@ export function PagoFormModal({ open, pedido, onClose, onSaved }: PagoFormModalP
                   id="pago-obs"
                   className="spiro-input"
                   type="text"
+                  maxLength={255}
                   placeholder="Opcional..."
                   value={observacion}
                   disabled={submitting || recordedSnapshot !== null}

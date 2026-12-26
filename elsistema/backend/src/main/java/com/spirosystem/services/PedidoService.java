@@ -19,7 +19,6 @@ import com.spirosystem.enums.EstadoPedido;
 import com.spirosystem.enums.EstadoProducto;
 import com.spirosystem.enums.EstadoTrabajo;
 import com.spirosystem.enums.MedioPago;
-import com.spirosystem.enums.ResultadoBitacora;
 import com.spirosystem.enums.TipoPago;
 import com.spirosystem.exceptions.BadRequestException;
 import com.spirosystem.exceptions.BusinessRuleException;
@@ -78,7 +77,6 @@ public class PedidoService {
     private final ClienteRepository clienteRepository;
     private final ModeloRepository modeloRepository;
     private final TrabajoImpresionRepository trabajoImpresionRepository;
-    private final Object numeroPedidoLock = new Object();
 
     public List<PedidoResumenResponse> listar(EstadoPedido estado, Long clienteId, String q, String filtro) {
         String normalizedQuery = trimToNull(q);
@@ -219,12 +217,17 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse actualizar(Long id, PedidoRequest request) {
-        Pedido pedido = findActivePedido(id);
+        Pedido pedido = findActivePedidoForUpdate(id);
         if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
             throw new BadRequestException("No se puede editar un pedido en estado " + pedido.getEstado());
         }
         if (pedido.getEstado() == EstadoPedido.REALIZADO && request.estado() == EstadoPedido.CANCELADO) {
             throw new BadRequestException("No se puede cancelar un pedido en estado REALIZADO");
+        }
+        if (pedido.getEstado() == EstadoPedido.SOLICITADO && request.estado() == EstadoPedido.ENTREGADO) {
+            throw new BadRequestException(
+                    "No se puede pasar un pedido en estado SOLICITADO directamente a ENTREGADO"
+            );
         }
         Cliente cliente = findActiveCliente(request.clienteId());
 
@@ -248,7 +251,7 @@ public class PedidoService {
             Long productoId,
             ActualizarEstadoProductoRequest request
     ) {
-        Pedido pedido = findActivePedido(pedidoId);
+        Pedido pedido = findActivePedidoForUpdate(pedidoId);
         if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
             throw new BadRequestException("No se puede cambiar el estado de productos en un pedido " + pedido.getEstado());
         }
@@ -291,12 +294,17 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse entregar(Long id, EntregarPedidoRequest request) {
-        Pedido pedido = findActivePedido(id);
+        Pedido pedido = findActivePedidoForUpdate(id);
         if (pedido.getEstado() == EstadoPedido.CANCELADO) {
             throw new BadRequestException("No se puede entregar un pedido cancelado");
         }
         if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
             throw new BadRequestException("El pedido ya se encuentra entregado");
+        }
+        if (pedido.getEstado() == EstadoPedido.SOLICITADO) {
+            throw new BadRequestException(
+                    "No se puede entregar un pedido en estado SOLICITADO; primero debe pasar a produccion"
+            );
         }
 
         boolean excepcionEntrega = request != null && request.excepcionEntrega();
@@ -325,7 +333,7 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse cancelar(Long id) {
-        Pedido pedido = findActivePedido(id);
+        Pedido pedido = findActivePedidoForUpdate(id);
         if (pedido.getEstado() == EstadoPedido.ENTREGADO || pedido.getEstado() == EstadoPedido.REALIZADO) {
             throw new BadRequestException("No se puede cancelar un pedido en estado " + pedido.getEstado());
         }
@@ -343,7 +351,7 @@ public class PedidoService {
 
     @Transactional
     public void eliminar(Long id) {
-        Pedido pedido = findActivePedido(id);
+        Pedido pedido = findActivePedidoForUpdate(id);
         pedido.setEstado(EstadoPedido.CANCELADO);
         pedido.markDeleted();
         for (PedidoProducto producto : pedido.getProductos()) {
@@ -744,15 +752,16 @@ public class PedidoService {
     }
 
     private void softDeleteTrabajos(List<TrabajoImpresion> activos) {
-        if (!activos.isEmpty()) {
-            activos.forEach(TrabajoImpresion::markDeleted);
-            trabajoImpresionRepository.saveAll(activos);
+        List<TrabajoImpresion> operables = filterOperableTrabajos(activos);
+        if (!operables.isEmpty()) {
+            operables.forEach(TrabajoImpresion::markDeleted);
+            trabajoImpresionRepository.saveAll(operables);
         }
     }
 
     private List<TrabajoImpresion> filterOperableTrabajos(List<TrabajoImpresion> activos) {
         return activos.stream()
-                .filter(t -> t.getResultadoBitacora() != ResultadoBitacora.PROBLEMA_DETECTADO)
+                .filter(t -> t.getEstado() != EstadoTrabajo.IMPRESO)
                 .toList();
     }
 
@@ -870,9 +879,11 @@ public class PedidoService {
 
     private Integer resolveNumeroPedidoForCreate(Integer requestedNumber) {
         if (requestedNumber == null) {
-            synchronized (numeroPedidoLock) {
-                return pedidoRepository.findMaxNumeroPedido() + 1;
-            }
+            int candidate;
+            do {
+                candidate = pedidoRepository.nextNumeroPedido();
+            } while (pedidoRepository.existsByNumeroPedido(candidate));
+            return candidate;
         }
         if (pedidoRepository.existsByNumeroPedido(requestedNumber)) {
             throw new ConflictException("Ya existe un pedido con el numero: " + requestedNumber);
@@ -902,6 +913,11 @@ public class PedidoService {
 
     private Pedido findActivePedido(Long id) {
         return pedidoRepository.findByIdAndActivoTrue(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
+    }
+
+    private Pedido findActivePedidoForUpdate(Long id) {
+        return pedidoRepository.findByIdAndActivoTrueForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
     }
 

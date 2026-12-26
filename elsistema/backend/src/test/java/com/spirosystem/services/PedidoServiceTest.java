@@ -76,7 +76,7 @@ class PedidoServiceTest {
     void crearAllowsQuotePendingWithoutPricesAndAutoAssignsNumeroPedido() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(70);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(71);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             p.setId(100L);
@@ -122,7 +122,7 @@ class PedidoServiceTest {
         Modelo modelo = Modelo.builder().id(2L).nombre("Maceta Groot").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
         when(modeloRepository.findByIdAndActivoTrue(2L)).thenReturn(Optional.of(modelo));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(71);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(72);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             p.setId(101L);
@@ -150,7 +150,7 @@ class PedidoServiceTest {
     void crearEnforces50PercentDepositAnd7To30DayWindowWithExplicitExceptions() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Familiar").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(72);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(73);
 
         LocalDate base = LocalDate.of(2026, 12, 10);
 
@@ -217,7 +217,7 @@ class PedidoServiceTest {
                 .montoPagado(new BigDecimal("6000.00"))
                 .estado(EstadoPedido.REALIZADO)
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(20L)).thenReturn(Optional.of(conSaldo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(20L)).thenReturn(Optional.of(conSaldo));
 
         assertThatThrownBy(() -> pedidoService.entregar(20L, new EntregarPedidoRequest(null, false, null)))
                 .isInstanceOf(BusinessRuleException.class)
@@ -242,7 +242,7 @@ class PedidoServiceTest {
                 .cliente(cliente)
                 .estado(EstadoPedido.CANCELADO)
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(21L)).thenReturn(Optional.of(cancelado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(21L)).thenReturn(Optional.of(cancelado));
 
         assertThatThrownBy(() -> pedidoService.entregar(21L, new EntregarPedidoRequest(null, true, null)))
                 .isInstanceOf(BadRequestException.class);
@@ -272,7 +272,7 @@ class PedidoServiceTest {
         pedido.agregarProducto(prod1);
         pedido.agregarProducto(prod2);
 
-        when(pedidoRepository.findByIdAndActivoTrue(30L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(30L)).thenReturn(Optional.of(pedido));
         when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(302L, 30L)).thenReturn(Optional.of(prod2));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -313,7 +313,7 @@ class PedidoServiceTest {
         assertThat(saldoPendiente).hasSize(1);
         assertThat(saldoPendiente.get(0).saldoPendiente()).isEqualByComparingTo("5000.00");
 
-        when(pedidoRepository.findByIdAndActivoTrue(40L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(40L)).thenReturn(Optional.of(pedido));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PedidoResponse cancelado = pedidoService.cancelar(40L);
@@ -334,7 +334,7 @@ class PedidoServiceTest {
     void crearPersistsInitialPagoPedidoRowsAndRejectsMissingOrMixtoMedioPago() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(70);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(71);
 
         LocalDate base = LocalDate.of(2026, 12, 10);
 
@@ -399,12 +399,12 @@ class PedidoServiceTest {
         );
 
         Pedido cancelado = Pedido.builder().id(50L).numeroPedido(50).cliente(cliente).estado(EstadoPedido.CANCELADO).build();
-        when(pedidoRepository.findByIdAndActivoTrue(50L)).thenReturn(Optional.of(cancelado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(50L)).thenReturn(Optional.of(cancelado));
         assertThatThrownBy(() -> pedidoService.actualizar(50L, dummyReq))
                 .isInstanceOf(BadRequestException.class);
 
         Pedido entregado = Pedido.builder().id(51L).numeroPedido(51).cliente(cliente).estado(EstadoPedido.ENTREGADO).build();
-        when(pedidoRepository.findByIdAndActivoTrue(51L)).thenReturn(Optional.of(entregado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(51L)).thenReturn(Optional.of(entregado));
         assertThatThrownBy(() -> pedidoService.actualizar(51L, dummyReq))
                 .isInstanceOf(BadRequestException.class);
 
@@ -438,7 +438,7 @@ class PedidoServiceTest {
                 .build();
         enCurso.agregarProducto(itemExistente);
 
-        when(pedidoRepository.findByIdAndActivoTrue(52L)).thenReturn(Optional.of(enCurso));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(52L)).thenReturn(Optional.of(enCurso));
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -515,7 +515,7 @@ class PedidoServiceTest {
                 .fechaPago(LocalDate.now())
                 .build();
 
-        when(pedidoRepository.findByIdAndActivoTrue(60L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(60L)).thenReturn(Optional.of(pedido));
         when(pagoPedidoRepository.findAllByPedidoIdAndActivoTrueOrderByFechaPagoAscIdAsc(60L))
                 .thenReturn(List.of(pagoActivo));
 
@@ -548,7 +548,7 @@ class PedidoServiceTest {
                 .build();
         pedido.agregarProducto(prod);
 
-        when(pedidoRepository.findByIdAndActivoTrue(70L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(70L)).thenReturn(Optional.of(pedido));
         when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(701L, 70L)).thenReturn(Optional.of(prod));
 
         // Sin sena >= 50% ni excepcionSena -> 422 RN-PE-03
@@ -589,7 +589,7 @@ class PedidoServiceTest {
                 .build();
         pedido.agregarProducto(itemExistente);
 
-        when(pedidoRepository.findByIdAndActivoTrue(80L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(80L)).thenReturn(Optional.of(pedido));
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -627,7 +627,7 @@ class PedidoServiceTest {
                 .estado(EstadoPedido.REALIZADO)
                 .build();
 
-        when(pedidoRepository.findByIdAndActivoTrue(90L)).thenReturn(Optional.of(realizado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(90L)).thenReturn(Optional.of(realizado));
 
         assertThatThrownBy(() -> pedidoService.cancelar(90L))
                 .isInstanceOf(BadRequestException.class);
@@ -638,7 +638,7 @@ class PedidoServiceTest {
     void crearAndEntregarAndCancelarSynchronizePrintJobs() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Tomi").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(200);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(201);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido saved = inv.getArgument(0);
             if (saved.getId() == null) {
@@ -688,7 +688,7 @@ class PedidoServiceTest {
                 .estado(EstadoTrabajo.PENDIENTE)
                 .build();
 
-        when(pedidoRepository.findByIdAndActivoTrue(92L)).thenReturn(Optional.of(enProduccion));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(92L)).thenReturn(Optional.of(enProduccion));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(92L))
                 .thenReturn(List.of(jobPendiente));
 
@@ -746,7 +746,7 @@ class PedidoServiceTest {
         TrabajoImpresion job2 = TrabajoImpresion.builder()
                 .id(1220L).pedidoProducto(prod2).estado(EstadoTrabajo.PENDIENTE).build();
 
-        when(pedidoRepository.findByIdAndActivoTrue(120L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(120L)).thenReturn(Optional.of(pedido));
         when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1202L, 120L)).thenReturn(Optional.of(prod2));
         when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1201L, 120L)).thenReturn(Optional.of(prod1));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -776,18 +776,19 @@ class PedidoServiceTest {
         assertThat(afterReactivate.fechaSaldado()).isNull();
         assertThat(afterReactivate.estado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
 
-        // Revertir Item A a SOLICITADO -> da de baja logica su trabajo activo y preserva total manual fuera de cancelacion
+        // Revertir Item A a SOLICITADO -> preserva trabajo ya IMPRESO (no borra historial) y preserva total manual fuera de cancelacion
         pedido.setMontoTotal(new BigDecimal("9200.00"));
         PedidoResponse backSolicitado = pedidoService.actualizarEstadoProducto(
                 120L, 1201L, new ActualizarEstadoProductoRequest(EstadoProducto.SOLICITADO)
         );
         assertThat(backSolicitado.montoTotal()).isEqualByComparingTo("9200.00");
-        assertThat(job1.isActivo()).isFalse();
-        assertThat(job1.getDeletedAt()).isNotNull();
+        assertThat(job1.getEstado()).isEqualTo(EstadoTrabajo.IMPRESO);
+        assertThat(job1.isActivo()).isTrue();
+        assertThat(job1.getDeletedAt()).isNull();
     }
 
     @Test
-    void actualizarBlocksRealizadoToCanceladoPreservesTotalOnCancelAndKeepsProblemaBitacora() {
+    void actualizarBlocksRealizadoToCanceladoPreservesTotalOnCancelAndKeepsImpresoJob() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Nora").build();
         Pedido realizado = Pedido.builder()
                 .id(130L)
@@ -795,7 +796,7 @@ class PedidoServiceTest {
                 .cliente(cliente)
                 .estado(EstadoPedido.REALIZADO)
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(130L)).thenReturn(Optional.of(realizado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(130L)).thenReturn(Optional.of(realizado));
 
         PedidoRequest cancelRealizadoReq = new PedidoRequest(
                 null, 1L, null, null, null, null, null, null, null, EstadoPedido.CANCELADO,
@@ -827,7 +828,7 @@ class PedidoServiceTest {
         pendiente.agregarProducto(prodConFallo);
 
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findByIdAndActivoTrue(131L)).thenReturn(Optional.of(pendiente));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(131L)).thenReturn(Optional.of(pendiente));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(131L)).thenReturn(List.of());
 
@@ -839,8 +840,8 @@ class PedidoServiceTest {
         assertThat(canceledByPut.montoTotal()).isEqualByComparingTo("9500.00");
         assertThat(canceledByPut.fechaSaldado()).isEqualTo(fechaSaldado);
 
-        // syncTrabajosForPedido no sobrescribe un intento previo con PROBLEMA_DETECTADO
-        Pedido conFalloPrevio = Pedido.builder()
+        // syncTrabajosForPedido no sobrescribe un trabajo IMPRESO previo al pasar a IMPRIMIENDO
+        Pedido conTrabajoImpreso = Pedido.builder()
                 .id(132L)
                 .numeroPedido(332)
                 .cliente(cliente)
@@ -848,37 +849,43 @@ class PedidoServiceTest {
                 .montoPagado(new BigDecimal("5000.00"))
                 .estado(EstadoPedido.PENDIENTE_IMPRESION)
                 .build();
-        PedidoProducto itemFallo = PedidoProducto.builder()
+        PedidoProducto itemReimpresion = PedidoProducto.builder()
                 .id(1321L)
                 .descripcionProducto("Figura")
                 .cantidad(1)
                 .precioUnitario(new BigDecimal("10000.00"))
                 .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
                 .build();
-        conFalloPrevio.agregarProducto(itemFallo);
-        TrabajoImpresion intentoFallido = TrabajoImpresion.builder()
+        conTrabajoImpreso.agregarProducto(itemReimpresion);
+        java.time.Instant fechaFinPrevia = java.time.Instant.parse("2026-12-09T14:00:00Z");
+        TrabajoImpresion intentoImpreso = TrabajoImpresion.builder()
                 .id(1390L)
-                .pedidoProducto(itemFallo)
-                .estado(EstadoTrabajo.PENDIENTE)
-                .resultadoBitacora(ResultadoBitacora.PROBLEMA_DETECTADO)
-                .notasTecnicas("Se corto luz")
+                .pedidoProducto(itemReimpresion)
+                .estado(EstadoTrabajo.IMPRESO)
+                .resultadoBitacora(ResultadoBitacora.BIEN)
+                .fechaFin(fechaFinPrevia)
                 .build();
 
-        when(pedidoRepository.findByIdAndActivoTrue(132L)).thenReturn(Optional.of(conFalloPrevio));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(132L)).thenReturn(Optional.of(conTrabajoImpreso));
         when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(1321L, 132L))
-                .thenReturn(Optional.of(itemFallo));
+                .thenReturn(Optional.of(itemReimpresion));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(132L))
-                .thenReturn(List.of(intentoFallido));
+                .thenReturn(List.of(intentoImpreso));
 
         pedidoService.actualizarEstadoProducto(
                 132L, 1321L, new ActualizarEstadoProductoRequest(EstadoProducto.IMPRIMIENDO)
         );
-        assertThat(intentoFallido.getEstado()).isEqualTo(EstadoTrabajo.PENDIENTE);
-        assertThat(intentoFallido.getResultadoBitacora()).isEqualTo(ResultadoBitacora.PROBLEMA_DETECTADO);
+        assertThat(intentoImpreso.getEstado()).isEqualTo(EstadoTrabajo.IMPRESO);
+        assertThat(intentoImpreso.getFechaFin()).isEqualTo(fechaFinPrevia);
         ArgumentCaptor<TrabajoImpresion> newJobCaptor = ArgumentCaptor.forClass(TrabajoImpresion.class);
         verify(trabajoImpresionRepository).save(newJobCaptor.capture());
         assertThat(newJobCaptor.getValue().getEstado()).isEqualTo(EstadoTrabajo.IMPRIMIENDO);
         assertThat(newJobCaptor.getValue().getResultadoBitacora()).isNull();
+
+        // Tampoco da de baja logica un trabajo IMPRESO al cancelar el pedido
+        pedidoService.cancelar(132L);
+        assertThat(intentoImpreso.isActivo()).isTrue();
+        verify(trabajoImpresionRepository, never()).saveAll(any());
     }
 
     @Test
@@ -890,7 +897,7 @@ class PedidoServiceTest {
                 .montoTotal(new BigDecimal("1000.00"))
                 .montoPagado(new BigDecimal("1000.00"))
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(140L)).thenReturn(Optional.of(yaEntregado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(140L)).thenReturn(Optional.of(yaEntregado));
         assertThatThrownBy(() -> pedidoService.entregar(140L, new EntregarPedidoRequest(LocalDate.now(), false, null)))
                 .isInstanceOf(BadRequestException.class);
 
@@ -903,7 +910,7 @@ class PedidoServiceTest {
                 .excepcionSena(true)
                 .notasExcepcion("Sena acordada 20%")
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(141L)).thenReturn(Optional.of(realizado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(141L)).thenReturn(Optional.of(realizado));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(141L)).thenReturn(List.of());
 
@@ -922,7 +929,7 @@ class PedidoServiceTest {
                 .excepcionSena(true)
                 .notasExcepcion("Sena acordada 20%")
                 .build();
-        when(pedidoRepository.findByIdAndActivoTrue(143L)).thenReturn(Optional.of(conNotaPrevia));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(143L)).thenReturn(Optional.of(conNotaPrevia));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(143L)).thenReturn(List.of());
         PedidoResponse deliveredNoDup = pedidoService.entregar(
                 143L,
@@ -932,7 +939,7 @@ class PedidoServiceTest {
 
         // Crear pedido CANCELADO con pago inicial > 0 falla
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.findMaxNumeroPedido()).thenReturn(341);
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(342);
         PedidoRequest canceledWithPayment = new PedidoRequest(
                 null, 1L, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15),
                 new BigDecimal("5000.00"), null, new BigDecimal("10000.00"), MedioPago.EFECTIVO,
@@ -960,7 +967,7 @@ class PedidoServiceTest {
                 .precioUnitario(new BigDecimal("10000.00")).estadoProducto(EstadoProducto.PENDIENTE_IMPRESION)
                 .build();
         conSenaTardia.agregarProducto(prod);
-        when(pedidoRepository.findByIdAndActivoTrue(142L)).thenReturn(Optional.of(conSenaTardia));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(142L)).thenReturn(Optional.of(conSenaTardia));
         when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(142L)).thenReturn(List.of());
 
         PedidoResponse updatedNotasOnly = pedidoService.actualizar(142L, new PedidoRequest(
@@ -969,5 +976,72 @@ class PedidoServiceTest {
                 List.of(new PedidoProductoRequest(1421L, null, "Pieza", 1, new BigDecimal("10000.00"), null, EstadoProducto.PENDIENTE_IMPRESION))
         ));
         assertThat(updatedNotasOnly.notas()).isEqualTo("Nota editada");
+    }
+
+    @Test
+    void entregarAndActualizarBlockSolicitadoOrders() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Mario").build();
+        Pedido solicitadoSinPrecio = Pedido.builder()
+                .id(150L)
+                .numeroPedido(69)
+                .cliente(cliente)
+                .estado(EstadoPedido.SOLICITADO)
+                .montoTotal(null)
+                .montoPagado(BigDecimal.ZERO)
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(150L)).thenReturn(Optional.of(solicitadoSinPrecio));
+
+        assertThatThrownBy(() -> pedidoService.entregar(150L, new EntregarPedidoRequest(null, false, null)))
+                .isInstanceOf(BadRequestException.class);
+
+        Pedido solicitadoConPrecio = Pedido.builder()
+                .id(151L)
+                .numeroPedido(68)
+                .cliente(cliente)
+                .estado(EstadoPedido.SOLICITADO)
+                .montoTotal(new BigDecimal("15000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .build();
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(151L)).thenReturn(Optional.of(solicitadoConPrecio));
+
+        assertThatThrownBy(() -> pedidoService.entregar(
+                151L,
+                new EntregarPedidoRequest(LocalDate.of(2026, 12, 15), true, "Excepcion")
+        ))
+                .isInstanceOf(BadRequestException.class);
+
+        PedidoRequest updateToEntregadoReq = new PedidoRequest(
+                68, 1L, LocalDate.of(2026, 12, 10), null, null, null, null, new BigDecimal("15000.00"),
+                null, EstadoPedido.ENTREGADO, false, false, true, "Excepcion", null,
+                List.of(new PedidoProductoRequest(null, null, "Pieza", 1, new BigDecimal("15000.00"), null, null))
+        );
+        assertThatThrownBy(() -> pedidoService.actualizar(151L, updateToEntregadoReq))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
+    void crearSkipsOccupiedSequenceNumberUntilFree() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Ana").build();
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.nextNumeroPedido()).thenReturn(71, 72);
+        when(pedidoRepository.existsByNumeroPedido(71)).thenReturn(true);
+        when(pedidoRepository.existsByNumeroPedido(72)).thenReturn(false);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
+            Pedido p = inv.getArgument(0);
+            p.setId(200L);
+            return p;
+        });
+
+        PedidoResponse response = pedidoService.crear(new PedidoRequest(
+                null, 1L, LocalDate.of(2026, 12, 10), null, null,
+                null, null, null, null, EstadoPedido.SOLICITADO,
+                false, false, false, null, null,
+                List.of(new PedidoProductoRequest(null, null, "Llavero", 1, null, null, null))
+        ));
+
+        assertThat(response.numeroPedido()).isEqualTo(72);
+        verify(pedidoRepository, times(2)).nextNumeroPedido();
     }
 }

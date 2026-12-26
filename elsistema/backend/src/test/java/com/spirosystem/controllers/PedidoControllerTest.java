@@ -209,6 +209,10 @@ class PedidoControllerTest {
                 .thenThrow(new BusinessRuleException("RN-PE-05", "excepcionEntrega", "Saldo pendiente"));
         when(pedidoService.cancelar(10L)).thenReturn(sampleDetail(EstadoPedido.CANCELADO));
         when(pedidoService.cancelar(12L)).thenThrow(new BadRequestException("Pedido ya entregado"));
+        when(pedidoService.entregar(eq(13L), any()))
+                .thenThrow(new BadRequestException(
+                        "No se puede entregar un pedido en estado SOLICITADO; primero debe pasar a produccion"
+                ));
         doNothing().when(pedidoService).eliminar(10L);
         doThrow(new ResourceNotFoundException("No encontrado")).when(pedidoService).eliminar(999L);
 
@@ -232,6 +236,10 @@ class PedidoControllerTest {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("RN-PE-05"))
                 .andExpect(jsonPath("$.confirmationField").value("excepcionEntrega"));
+
+        mockMvc.perform(patch("/api/v1/pedidos/13/entregar"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
 
         mockMvc.perform(patch("/api/v1/pedidos/10/cancelar"))
                 .andExpect(status().isOk())

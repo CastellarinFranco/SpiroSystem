@@ -47,7 +47,7 @@ class TrabajoImpresionRequestValidationTest {
         assertThat(validator.validate(full)).isEmpty();
         assertThat(validator.validate(new ActualizarTrabajoImpresionRequest(
                 EstadoTrabajo.PENDIENTE, null, null, null,
-                ResultadoBitacora.PROBLEMA_DETECTADO, "Se despego", null, null, null
+                ResultadoBitacora.CON_DETALLES, "Ajustar retraccion", null, null, null
         ))).isEmpty();
     }
 

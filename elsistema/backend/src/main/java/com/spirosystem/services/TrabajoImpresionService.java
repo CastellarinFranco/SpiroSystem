@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -101,7 +102,7 @@ public class TrabajoImpresionService {
         }
 
         applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
-        sincronizarProductoYPedido(producto, pedido, targetEstado);
+        sincronizarProductoYPedidoDesdeTrabajos(producto, pedido, trabajo, false);
 
         TrabajoImpresion saved = trabajoImpresionRepository.save(trabajo);
         pedidoRepository.save(pedido);
@@ -117,7 +118,29 @@ public class TrabajoImpresionService {
             throw new BadRequestException("No se puede operar un trabajo en un pedido o producto cancelado");
         }
 
-        EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : trabajo.getEstado();
+        if (request.estado() == null) {
+            applyTechnicalFields(
+                    trabajo,
+                    request.tipoFilamento(),
+                    request.cantidadFilamentoG(),
+                    request.horasImpresion(),
+                    request.resultadoBitacora(),
+                    request.notasTecnicas(),
+                    request.urlFotoResultado(),
+                    Boolean.TRUE.equals(request.limpiarCantidadFilamentoG()),
+                    Boolean.TRUE.equals(request.limpiarHorasImpresion()),
+                    Boolean.TRUE.equals(request.limpiarResultadoBitacora())
+            );
+            if (request.fechaInicio() != null) {
+                trabajo.setFechaInicio(request.fechaInicio());
+            }
+            if (request.fechaFin() != null) {
+                trabajo.setFechaFin(request.fechaFin());
+            }
+            return toResponse(trabajoImpresionRepository.save(trabajo));
+        }
+
+        EstadoTrabajo targetEstado = request.estado();
         if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
             if (targetEstado != trabajo.getEstado()) {
                 throw new BadRequestException("No se puede cambiar el estado de un trabajo de un pedido ya entregado");
@@ -152,7 +175,7 @@ public class TrabajoImpresionService {
 
         trabajo.setEstado(targetEstado);
         applyTransitionTimestamps(trabajo, targetEstado, request.fechaInicio(), request.fechaFin());
-        sincronizarProductoYPedido(producto, pedido, targetEstado);
+        sincronizarProductoYPedidoDesdeTrabajos(producto, pedido, trabajo, false);
 
         TrabajoImpresion saved = trabajoImpresionRepository.save(trabajo);
         pedidoRepository.save(pedido);
@@ -172,23 +195,9 @@ public class TrabajoImpresionService {
             return;
         }
 
-        if (producto.getEstadoProducto() == EstadoProducto.IMPRIMIENDO
-                && !trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
-                producto.getId(), EstadoTrabajo.IMPRIMIENDO, id
-        )) {
-            producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
-            pedidoProductoRepository.save(producto);
-        } else if (producto.getEstadoProducto() == EstadoProducto.REALIZADO
-                && !trabajoImpresionRepository.existsByPedidoProductoIdAndEstadoAndActivoTrueAndIdNot(
-                producto.getId(), EstadoTrabajo.IMPRESO, id
-        )) {
-            producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
-            pedidoProductoRepository.save(producto);
-            if (pedido.getEstado() == EstadoPedido.REALIZADO) {
-                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
-                pedidoRepository.save(pedido);
-            }
-        }
+        sincronizarProductoYPedidoDesdeTrabajos(producto, pedido, trabajo, true);
+        pedidoProductoRepository.save(producto);
+        pedidoRepository.save(pedido);
     }
 
     public List<BitacoraModeloEntryResponse> listarBitacoraPorModelo(Long modeloId, ResultadoBitacora resultado) {
@@ -296,25 +305,40 @@ public class TrabajoImpresionService {
         }
     }
 
-    private void sincronizarProductoYPedido(PedidoProducto producto, Pedido pedido, EstadoTrabajo estadoTrabajo) {
-        switch (estadoTrabajo) {
-            case PENDIENTE -> {
-                if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
-                    producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
-                }
-                if (pedido.getEstado() == EstadoPedido.REALIZADO) {
-                    pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+    private void sincronizarProductoYPedidoDesdeTrabajos(
+            PedidoProducto producto,
+            Pedido pedido,
+            TrabajoImpresion currentTrabajo,
+            boolean deletingCurrent
+    ) {
+        List<TrabajoImpresion> dbActivos = trabajoImpresionRepository
+                .findAllByPedidoProductoIdAndActivoTrue(producto.getId());
+        List<TrabajoImpresion> effective = new ArrayList<>();
+        if (dbActivos != null) {
+            for (TrabajoImpresion t : dbActivos) {
+                if (t.isActivo() && (currentTrabajo.getId() == null || !currentTrabajo.getId().equals(t.getId()))) {
+                    effective.add(t);
                 }
             }
-            case IMPRIMIENDO -> {
-                producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
-                if (pedido.getEstado() == EstadoPedido.REALIZADO) {
-                    pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
-                }
+        }
+        if (!deletingCurrent && currentTrabajo.isActivo()) {
+            effective.add(currentTrabajo);
+        }
+
+        if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRESO)) {
+            producto.setEstadoProducto(EstadoProducto.REALIZADO);
+            maybePromoteOrderToRealizado(pedido);
+        } else if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRIMIENDO)) {
+            producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
+            if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
             }
-            case IMPRESO -> {
-                producto.setEstadoProducto(EstadoProducto.REALIZADO);
-                maybePromoteOrderToRealizado(pedido);
+        } else {
+            if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
+                producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+            }
+            if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
             }
         }
     }

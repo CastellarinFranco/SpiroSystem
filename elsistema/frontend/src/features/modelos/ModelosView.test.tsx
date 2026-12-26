@@ -117,7 +117,7 @@ describe('ModelosView', () => {
           },
         ]);
       }
-      if (url === '/api/v1/modelos/1/bitacora?resultado=PROBLEMA_DETECTADO') {
+      if (url === '/api/v1/modelos/1/bitacora?resultado=CON_DETALLES') {
         return jsonResponse([
           {
             trabajoId: 5,
@@ -127,11 +127,11 @@ describe('ModelosView', () => {
             descripcionProducto: 'Dragón negro',
             clienteDisplay: 'Frida',
             estado: 'IMPRESO',
-            resultadoBitacora: 'PROBLEMA_DETECTADO',
+            resultadoBitacora: 'CON_DETALLES',
             tipoFilamento: null,
             cantidadFilamentoG: null,
             horasImpresion: null,
-            notasTecnicas: 'Se despegó la cola a las 2 h.',
+            notasTecnicas: 'Detalle leve en cola.',
             urlFotoResultado: null,
             fechaInicio: null,
             fechaFin: null,
@@ -153,11 +153,12 @@ describe('ModelosView', () => {
     expect(await within(detail).findByText('Impecable con brim.')).toBeInTheDocument();
     expect(within(detail).getByText(/Usar brim de 6 mm/)).toBeInTheDocument();
 
-    await user.click(within(detail).getByRole('button', { name: 'Problema detectado' }));
-    expect(await within(detail).findByText('Se despegó la cola a las 2 h.')).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Problema detectado' })).not.toBeInTheDocument();
+    await user.click(within(detail).getByRole('button', { name: 'Con detalles' }));
+    expect(await within(detail).findByText('Detalle leve en cola.')).toBeInTheDocument();
     expect(within(detail).getByText(/Filamento: —/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/modelos/1/bitacora?resultado=PROBLEMA_DETECTADO',
+      '/api/v1/modelos/1/bitacora?resultado=CON_DETALLES',
       expect.anything(),
     );
 

@@ -96,7 +96,7 @@ class TrabajoImpresionIntegrationTest {
         // 0. Pedido creado en PENDIENTE_IMPRESION ya genera trabajos PENDIENTE sin duplicarlos al iniciar manualmente
         assertThat(trabajoImpresionService.listar(EstadoTrabajo.PENDIENTE, pedido.id(), null)).hasSize(2);
 
-        // 1. Iniciar trabajo y reportar problema volviendo a PENDIENTE (sin FALLIDO)
+        // 1. Iniciar trabajo y volver a PENDIENTE para reimprimir (sin estado FALLIDO ni PROBLEMA_DETECTADO)
         TrabajoImpresionResponse trabajo1 = trabajoImpresionService.crear(new TrabajoImpresionRequest(
                 prodDragonId,
                 EstadoTrabajo.IMPRIMIENDO,
@@ -111,18 +111,18 @@ class TrabajoImpresionIntegrationTest {
         ));
         assertThat(trabajo1.estadoProducto()).isEqualTo(EstadoProducto.IMPRIMIENDO);
 
-        TrabajoImpresionResponse conProblema = trabajoImpresionService.actualizar(
+        TrabajoImpresionResponse vueltoAPendiente = trabajoImpresionService.actualizar(
                 trabajo1.id(),
                 new ActualizarTrabajoImpresionRequest(
                         EstadoTrabajo.PENDIENTE,
                         null, null, null,
-                        ResultadoBitacora.PROBLEMA_DETECTADO,
+                        null,
                         "Subir temperatura a 210C",
                         null, null, null
                 )
         );
-        assertThat(conProblema.estado()).isEqualTo(EstadoTrabajo.PENDIENTE);
-        assertThat(conProblema.estadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+        assertThat(vueltoAPendiente.estado()).isEqualTo(EstadoTrabajo.PENDIENTE);
+        assertThat(vueltoAPendiente.estadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
 
         // 2. Completar primer y segundo producto -> pedido pasa a REALIZADO
         TrabajoImpresionResponse impreso1 = trabajoImpresionService.actualizar(

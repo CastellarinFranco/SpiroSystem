@@ -42,7 +42,6 @@ const LOG_FILTER_OPTIONS: ReadonlyArray<{ value: 'ALL' | ResultadoBitacora; labe
   { value: 'ALL', label: 'Todos' },
   { value: 'BIEN', label: 'Bien' },
   { value: 'CON_DETALLES', label: 'Con detalles' },
-  { value: 'PROBLEMA_DETECTADO', label: 'Problema detectado' },
 ];
 
 function formatDecimalMetric(val: number | null | undefined, unit: string): string {

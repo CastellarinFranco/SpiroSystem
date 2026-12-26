@@ -247,7 +247,7 @@ describe('TrabajosView', () => {
       );
     });
 
-    // Open technical log modal & test URL validation + save PROBLEMA_DETECTADO
+    // Open technical log modal & test URL validation + save CON_DETALLES (no PROBLEMA_DETECTADO option)
     await user.click(screen.getByRole('button', { name: 'Editar registro' }));
     const techDialog = await screen.findByRole('dialog', { name: /Registro técnico del trabajo/i });
 
@@ -257,13 +257,12 @@ describe('TrabajosView', () => {
     expect(within(techDialog).getByRole('alert')).toHaveTextContent(/http:\/\//i);
 
     await user.clear(fotoInput);
-    await user.selectOptions(
-      within(techDialog).getByLabelText('Resultado'),
-      'PROBLEMA_DETECTADO',
-    );
+    const resultadoSelect = within(techDialog).getByLabelText('Resultado');
+    expect(within(resultadoSelect).queryByRole('option', { name: /Problema detectado/i })).not.toBeInTheDocument();
+    await user.selectOptions(resultadoSelect, 'CON_DETALLES');
     const notasInput = within(techDialog).getByLabelText('Notas técnicas');
     await user.clear(notasInput);
-    await user.type(notasInput, 'Se despegó esquina izquierda');
+    await user.type(notasInput, 'Detalle leve en esquina izquierda');
     await user.click(within(techDialog).getByRole('button', { name: 'Guardar registro' }));
 
     await waitFor(() => {
@@ -271,7 +270,7 @@ describe('TrabajosView', () => {
         '/api/v1/trabajos-impresion/10',
         expect.objectContaining({
           method: 'PATCH',
-          body: expect.stringContaining('"resultadoBitacora":"PROBLEMA_DETECTADO"'),
+          body: expect.stringContaining('"resultadoBitacora":"CON_DETALLES"'),
         }),
       );
     });

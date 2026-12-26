@@ -193,23 +193,23 @@ class ModeloControllerTest {
     void obtenerBitacoraReturnsModelHistoryWithFilterAndMaps404() throws Exception {
         BitacoraModeloEntryResponse entry = new BitacoraModeloEntryResponse(
                 500L, 10L, 71, 100L, "Dragon dorado", "Frida",
-                EstadoTrabajo.PENDIENTE, ResultadoBitacora.PROBLEMA_DETECTADO,
+                EstadoTrabajo.IMPRESO, ResultadoBitacora.CON_DETALLES,
                 "PLA Dorado", new BigDecimal("85.00"), new BigDecimal("3.50"),
                 "Subir cama a 65C", null,
                 Instant.parse("2026-12-10T10:00:00Z"),
                 null,
                 Instant.parse("2026-12-10T10:00:00Z")
         );
-        when(trabajoImpresionService.listarBitacoraPorModelo(2L, ResultadoBitacora.PROBLEMA_DETECTADO))
+        when(trabajoImpresionService.listarBitacoraPorModelo(2L, ResultadoBitacora.CON_DETALLES))
                 .thenReturn(List.of(entry));
         when(trabajoImpresionService.listarBitacoraPorModelo(999L, null))
                 .thenThrow(new ResourceNotFoundException("Modelo no encontrado"));
 
         mockMvc.perform(get("/api/v1/modelos/2/bitacora")
-                        .param("resultado", "PROBLEMA_DETECTADO"))
+                        .param("resultado", "CON_DETALLES"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trabajoId").value(500))
-                .andExpect(jsonPath("$[0].resultadoBitacora").value("PROBLEMA_DETECTADO"));
+                .andExpect(jsonPath("$[0].resultadoBitacora").value("CON_DETALLES"));
 
         mockMvc.perform(get("/api/v1/modelos/999/bitacora"))
                 .andExpect(status().isNotFound())

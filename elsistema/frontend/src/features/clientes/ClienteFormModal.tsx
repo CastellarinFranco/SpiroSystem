@@ -146,7 +146,7 @@ export function ClienteFormModal({
                 id="cliente-wa"
                 className="spiro-input"
                 type="text"
-                maxLength={40}
+                maxLength={30}
                 placeholder="Ej: +54 9 351 444-5555"
                 value={draft.whatsapp}
                 onChange={(e) => setDraft((prev) => ({ ...prev, whatsapp: e.target.value }))}

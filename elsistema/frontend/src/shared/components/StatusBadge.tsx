@@ -9,7 +9,7 @@ export type EstadoPedido =
 
 export type EstadoTrabajo = 'PENDIENTE' | 'IMPRIMIENDO' | 'IMPRESO';
 
-export type ResultadoBitacora = 'BIEN' | 'CON_DETALLES' | 'PROBLEMA_DETECTADO';
+export type ResultadoBitacora = 'BIEN' | 'CON_DETALLES';
 
 export type SpiroStatus = EstadoPedido | EstadoTrabajo | ResultadoBitacora;
 
@@ -26,7 +26,6 @@ const STATUS_MAP: Record<SpiroStatus, { label: string; variant: BadgeVariant }> 
   IMPRESO: { label: 'Impreso', variant: 'ok' },
   BIEN: { label: 'Bien', variant: 'ok' },
   CON_DETALLES: { label: 'Con detalles', variant: 'warn' },
-  PROBLEMA_DETECTADO: { label: 'Problema detectado', variant: 'danger' },
 };
 
 export interface StatusBadgeProps {

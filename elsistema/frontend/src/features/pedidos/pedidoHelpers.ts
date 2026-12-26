@@ -13,6 +13,15 @@ export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+export function ceilHalfMoney(total: number): number {
+  const totalCents = Math.round(total * 100);
+  return Math.ceil(totalCents / 2) / 100;
+}
+
+export function isBelowHalfDeposit(paid: number, total: number): boolean {
+  return Math.round(paid * 100) * 2 < Math.round(total * 100);
+}
+
 export function mergeExceptionNotes(
   existing: string | null | undefined,
   extra: string | null | undefined,

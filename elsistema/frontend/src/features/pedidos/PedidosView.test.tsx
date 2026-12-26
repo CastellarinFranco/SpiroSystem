@@ -1834,13 +1834,25 @@ describe('PedidosView', () => {
       if (url === '/api/v1/pedidos/78/pagos' && method === 'GET') {
         return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-      if (url === '/api/v1/pedidos/78/entregar' && method === 'PATCH') {
+      if (url === '/api/v1/pedidos/74' && method === 'GET') {
+        return new Response(JSON.stringify(details[74]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === '/api/v1/pedidos/74/pagos' && method === 'GET') {
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url === '/api/v1/pedidos/74/entregar' && method === 'PATCH') {
         deliverPayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
-        details[78] = { ...details[78], estado: 'ENTREGADO', excepcionEntrega: true, notasExcepcion: deliverPayload.notasExcepcion as string };
-        return new Response(JSON.stringify(details[78]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        details[74] = { ...details[74], estado: 'ENTREGADO', excepcionEntrega: true, notasExcepcion: deliverPayload.notasExcepcion as string };
+        return new Response(JSON.stringify(details[74]), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       throw new Error(`Unexpected ${method} ${url}`);
     });
+
+    details[74] = {
+      ...details[74],
+      excepcionSena: true,
+      notasExcepcion: 'Seña acordada',
+    };
 
     const user = userEvent.setup();
     render(<PedidosView />);
@@ -1849,6 +1861,7 @@ describe('PedidosView', () => {
     });
 
     const row78 = screen.getByText('#78').closest('tr') as HTMLElement;
+    expect(within(row78).queryByRole('checkbox', { name: /Marcar pedido #78 como entregado/i })).not.toBeInTheDocument();
     await user.click(within(row78).getByRole('button', { name: 'Editar' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Editar pedido #78' })).toBeInTheDocument();
@@ -1876,8 +1889,8 @@ describe('PedidosView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/decimales/i);
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    await user.click(within(screen.getByText('#78').closest('tr') as HTMLElement).getByRole('checkbox', { name: /Marcar pedido #78 como entregado/i }));
-    const entDialog = await screen.findByRole('dialog', { name: /Entregar y finalizar — Pedido #78/i });
+    await user.click(within(screen.getByText('#74').closest('tr') as HTMLElement).getByRole('checkbox', { name: /Marcar pedido #74 como entregado/i }));
+    const entDialog = await screen.findByRole('dialog', { name: /Entregar y finalizar — Pedido #74/i });
     await user.type(within(entDialog).getByLabelText(/Motivo de la excepción/i), 'Paga viernes');
     await user.click(within(entDialog).getByRole('button', { name: /Sí, finalizar con excepción/i }));
 
@@ -1885,5 +1898,247 @@ describe('PedidosView', () => {
       expect(deliverPayload).not.toBeNull();
     });
     expect((deliverPayload as unknown as Record<string, unknown>).notasExcepcion).toBe('Seña acordada · Paga viernes');
+  });
+
+  it('hides delivery checkbox in table and detail panel for SOLICITADO orders (both priced and A cotizar)', async () => {
+    const { details, pagosByPedido } = createPedidosFixture();
+    details[69] = {
+      id: 69,
+      numeroPedido: 69,
+      clienteId: 4,
+      clienteDisplay: 'Tío Mario',
+      fechaSolicitado: '2026-12-09',
+      fechaSenado: null,
+      fechaEstimada: null,
+      fechaSaldado: null,
+      fechaEntregado: null,
+      montoSena: 0,
+      montoPagado: 0,
+      montoTotal: null,
+      saldoPendiente: null,
+      medioPago: null,
+      estado: 'SOLICITADO',
+      excepcionSena: false,
+      excepcionPlazo: false,
+      excepcionEntrega: false,
+      notasExcepcion: null,
+      notas: null,
+      productos: [
+        {
+          id: 690,
+          modeloId: null,
+          modeloNombre: null,
+          descripcionProducto: 'Consulta especial',
+          cantidad: 1,
+          precioUnitario: null,
+          subtotal: null,
+          rutaArchivoAjustado: null,
+          estadoProducto: 'SOLICITADO',
+        },
+      ],
+      createdAt: '2026-12-09T10:00:00Z',
+      updatedAt: '2026-12-09T10:00:00Z',
+    };
+    pagosByPedido[69] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+        const matchDetail = /^\/api\/v1\/pedidos\/(\d+)$/.exec(url);
+        if (matchDetail) {
+          const id = Number(matchDetail[1]);
+          return new Response(JSON.stringify(details[id]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        const matchPagos = /^\/api\/v1\/pedidos\/(\d+)\/pagos$/.exec(url);
+        if (matchPagos) {
+          const id = Number(matchPagos[1]);
+          return new Response(JSON.stringify(pagosByPedido[id] ?? []), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Tío Mario')).toBeInTheDocument();
+    });
+
+    // SOLICITADO sin precio (#69) -> sin checkbox, muestra guion
+    const marioRow = screen.getByText('Tío Mario').closest('tr') as HTMLElement;
+    expect(within(marioRow).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(marioRow).getAllByText('—').length).toBeGreaterThanOrEqual(1);
+
+    // SOLICITADO con precio (#75) -> sin checkbox, muestra guion
+    const carlosRow = screen.getByText('Carlos Ruiz').closest('tr') as HTMLElement;
+    expect(within(carlosRow).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(carlosRow).getAllByText('—').length).toBeGreaterThanOrEqual(1);
+
+    // PENDIENTE_IMPRESION (#74) y REALIZADO (#73) siguen mostrando checkbox Entregar
+    const anaRow = screen.getByText('Ana Gómez').closest('tr') as HTMLElement;
+    expect(within(anaRow).getByRole('checkbox', { name: /Marcar pedido #74 como entregado/i })).toBeInTheDocument();
+    const valRow = screen.getByText('Valentina Torres').closest('tr') as HTMLElement;
+    expect(within(valRow).getByRole('checkbox', { name: /Marcar pedido #73 como entregado/i })).toBeInTheDocument();
+
+    // Panel de detalle para SOLICITADO sin precio (#69) tampoco muestra checkbox Entregado
+    await user.click(within(marioRow).getByRole('button', { name: 'Ver' }));
+    const detailPanel = screen.getByLabelText('Detalle del pedido');
+    await waitFor(() => {
+      expect(within(detailPanel).getByRole('heading', { name: 'Pedido #69' })).toBeInTheDocument();
+    });
+    expect(within(detailPanel).queryByRole('checkbox', { name: /Entregado pedido #69/i })).not.toBeInTheDocument();
+
+    // Panel de detalle para SOLICITADO con precio (#75) tampoco muestra checkbox Entregado
+    await user.click(within(carlosRow).getByRole('button', { name: 'Ver' }));
+    await waitFor(() => {
+      expect(within(detailPanel).getByRole('heading', { name: 'Pedido #75' })).toBeInTheDocument();
+    });
+    expect(within(detailPanel).queryByRole('checkbox', { name: /Entregado pedido #75/i })).not.toBeInTheDocument();
+
+    // Panel de detalle para PENDIENTE_IMPRESION (#74) sí muestra checkbox Entregado
+    await user.click(within(anaRow).getByRole('button', { name: 'Ver' }));
+    await waitFor(() => {
+      expect(within(detailPanel).getByRole('heading', { name: 'Pedido #74' })).toBeInTheDocument();
+    });
+    expect(within(detailPanel).getByRole('checkbox', { name: /Entregado pedido #74/i })).toBeInTheDocument();
+  });
+
+  it('requires explicit confirmation on unexpected 422 excepcionEntrega instead of silently retrying', async () => {
+    const { details, pagosByPedido } = createPedidosFixture();
+    let patchCalls = 0;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+      }
+      if (url === '/api/v1/pedidos/73' && method === 'GET') {
+        return new Response(JSON.stringify(details[73]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/pedidos/73/pagos' && method === 'GET') {
+        return new Response(JSON.stringify(pagosByPedido[73]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/pedidos/73/entregar' && method === 'PATCH') {
+        patchCalls += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { excepcionEntrega?: boolean; notasExcepcion?: string };
+        if (!body.excepcionEntrega) {
+          return new Response(
+            JSON.stringify({
+              status: 422,
+              code: 'RN-PE-05',
+              message: 'El pedido tiene saldo pendiente.',
+              confirmationField: 'excepcionEntrega',
+              requiresExceptionConfirmation: true,
+            }),
+            { status: 422, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        details[73] = { ...details[73], estado: 'ENTREGADO', excepcionEntrega: true, notasExcepcion: body.notasExcepcion ?? null };
+        return new Response(JSON.stringify(details[73]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+    await waitFor(() => {
+      expect(screen.getByText('Valentina Torres')).toBeInTheDocument();
+    });
+
+    const valRow = screen.getByText('Valentina Torres').closest('tr') as HTMLElement;
+    await user.click(within(valRow).getByRole('checkbox', { name: /Marcar pedido #73 como entregado/i }));
+    const entDialog = await screen.findByRole('dialog', { name: /Entregar y finalizar — Pedido #73/i });
+
+    // Primer clic NO debe reintentar silenciosamente con excepcionEntrega: true
+    await user.click(within(entDialog).getByRole('button', { name: 'Sí, dar por finalizado' }));
+    expect(await within(entDialog).findByText(/El pedido tiene saldo pendiente/i)).toBeInTheDocument();
+    expect(patchCalls).toBe(1);
+
+    // Recién al confirmar explícitamente se envía el segundo PATCH con excepcionEntrega: true
+    await user.type(within(entDialog).getByLabelText(/Motivo de la excepción/i), 'Pago diferido');
+    await user.click(within(entDialog).getByRole('button', { name: 'Sí, finalizar con excepción' }));
+    await waitFor(() => {
+      expect(patchCalls).toBe(2);
+    });
+  });
+
+  it('computes exact 50% deposit in integer cents in PedidoFormView and CambiarEstadoPedidoModal', async () => {
+    const { details, pagosByPedido } = createPedidosFixture();
+    details[80] = {
+      ...details[75],
+      id: 80,
+      numeroPedido: 80,
+      clienteDisplay: 'Carlos Centavos',
+      montoTotal: 4.27,
+      saldoPendiente: 4.27,
+      productos: [
+        {
+          ...details[75].productos[0],
+          id: 800,
+          precioUnitario: 4.27,
+          subtotal: 4.27,
+        },
+      ],
+    };
+    pagosByPedido[80] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+        if (url === '/api/v1/pedidos/80') {
+          return new Response(JSON.stringify(details[80]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+    await waitFor(() => {
+      expect(screen.getByText('Carlos Centavos')).toBeInTheDocument();
+    });
+
+    // CambiarEstadoPedidoModal con total 4.27 -> ceilHalfMoney = 2.14 (no 2.13)
+    const row80 = screen.getByText('Carlos Centavos').closest('tr') as HTMLElement;
+    await user.click(within(row80).getByRole('button', { name: 'Cambiar estado' }));
+    const ceDialog = await screen.findByRole('dialog', { name: /Cambiar estado — Pedido #80/i });
+    await user.click(within(ceDialog).getByRole('button', { name: /Abonó seña/i }));
+    expect((within(ceDialog).getByLabelText(/Monto \(\$\)/i) as HTMLInputElement).value).toBe('2.14');
+    await user.click(within(ceDialog).getByRole('button', { name: 'Volver' }));
+    await user.click(within(ceDialog).getAllByRole('button', { name: 'Cerrar' })[0]);
+
+    // PedidoFormView con total 1.10 -> "Usar 50% sugerido" = 0.55 (no 0.56)
+    await user.click(screen.getByRole('button', { name: /Nuevo pedido/i }));
+    await user.type(screen.getByLabelText('Precio unitario ($)'), '1.10');
+    await user.click(screen.getByLabelText(/Abonó seña/i));
+    await user.click(screen.getByRole('button', { name: 'Usar 50% sugerido' }));
+    expect((screen.getByLabelText(/Seña abonada/i) as HTMLInputElement).value).toBe('0.55');
   });
 });

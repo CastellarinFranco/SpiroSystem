@@ -67,7 +67,7 @@ describe('Shared UI components', () => {
         <StatusBadge status="PENDIENTE_IMPRESION" />
         <StatusBadge status="ENTREGADO" />
         <StatusBadge status="CANCELADO" />
-        <StatusBadge status="PROBLEMA_DETECTADO" />
+        <StatusBadge status="CON_DETALLES" />
       </div>,
     );
 
@@ -75,7 +75,7 @@ describe('Shared UI components', () => {
     expect(screen.getByText('Pendiente de impresión')).toBeInTheDocument();
     expect(screen.getByText('Entregado')).toBeInTheDocument();
     expect(screen.getByText('Cancelado')).toBeInTheDocument();
-    expect(screen.getByText('Problema detectado')).toBeInTheDocument();
+    expect(screen.getByText('Con detalles')).toBeInTheDocument();
   });
 
   it('supports size="lg" and optional stacked headerContent without breaking close actions', async () => {

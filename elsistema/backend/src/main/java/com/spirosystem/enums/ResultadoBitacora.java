@@ -5,6 +5,5 @@ package com.spirosystem.enums;
  */
 public enum ResultadoBitacora {
     BIEN,
-    CON_DETALLES,
-    PROBLEMA_DETECTADO
+    CON_DETALLES
 }
