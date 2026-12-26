@@ -72,6 +72,13 @@
   color: rgba(255, 253, 251, 0.85);
 }
 
+.spiro-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .spiro-api-status {
   display: inline-flex;
   align-items: center;
@@ -124,6 +131,33 @@
 }
 
 .spiro-api-retry:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.spiro-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(240, 187, 49, 0.55);
+  background-color: transparent;
+  color: var(--text-on-wine);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
+}
+
+.spiro-logout-btn:hover {
+  background-color: rgba(255, 253, 251, 0.12);
+  border-color: var(--brand-gold);
+}
+
+.spiro-logout-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }

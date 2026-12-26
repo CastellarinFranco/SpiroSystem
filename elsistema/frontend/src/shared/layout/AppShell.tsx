@@ -32,6 +32,8 @@ type ConnectionState = 'checking' | 'up' | 'down';
 
 export interface AppShellProps {
   healthRetryDelayMs?: number;
+  authEnabled?: boolean;
+  onLogout?: () => void;
 }
 
 function waitWithAbort(delayMs: number, signal: AbortSignal): Promise<void> {
@@ -52,7 +54,11 @@ function waitWithAbort(delayMs: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
+export function AppShell({
+  healthRetryDelayMs = 250,
+  authEnabled = false,
+  onLogout,
+}: AppShellProps = {}) {
   const [activeModule, setActiveModule] = useState<ModuleId>('pedidos');
   const [connectionState, setConnectionState] = useState<ConnectionState>('checking');
   const [retryNonce, setRetryNonce] = useState(0);
@@ -132,16 +138,36 @@ export function AppShell({ healthRetryDelayMs = 250 }: AppShellProps = {}) {
             </div>
           </button>
 
-          <div className="spiro-api-status" role="status" aria-live="polite">
-            <span className={`spiro-api-dot ${dotModifier}`} aria-hidden="true" />
-            <span>{statusText}</span>
-            {connectionState === 'down' && (
-              <button
-                type="button"
-                className="spiro-api-retry"
-                onClick={() => setRetryNonce((current) => current + 1)}
-              >
-                Reintentar
+          <div className="spiro-topbar-actions">
+            <div className="spiro-api-status" role="status" aria-live="polite">
+              <span className={`spiro-api-dot ${dotModifier}`} aria-hidden="true" />
+              <span>{statusText}</span>
+              {connectionState === 'down' && (
+                <button
+                  type="button"
+                  className="spiro-api-retry"
+                  onClick={() => setRetryNonce((current) => current + 1)}
+                >
+                  Reintentar
+                </button>
+              )}
+            </div>
+            {authEnabled && onLogout && (
+              <button type="button" className="spiro-logout-btn" onClick={onLogout}>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>Cerrar sesión</span>
               </button>
             )}
           </div>

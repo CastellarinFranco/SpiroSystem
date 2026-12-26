@@ -26,6 +26,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // Solo crypto (BCrypt) sin autoconfig de Spring Security
+    implementation 'org.springframework.security:spring-security-crypto'
 
     // Migraciones Flyway (Spring Boot 4 modularizado + soporte PostgreSQL)
     implementation 'org.springframework.boot:spring-boot-starter-flyway'

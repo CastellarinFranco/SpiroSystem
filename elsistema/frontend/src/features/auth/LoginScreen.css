@@ -1,0 +1,273 @@
+.spiro-login-stage {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4) var(--space-10);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(240, 187, 49, 0.14), transparent 36%),
+    radial-gradient(circle at 88% 90%, rgba(76, 24, 46, 0.08), transparent 40%),
+    var(--bg-canvas);
+}
+
+.spiro-login-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 4px solid var(--brand-gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.spiro-login-brand-band {
+  background-color: var(--brand-wine);
+  color: var(--text-on-wine);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.spiro-login-logo {
+  height: 54px;
+  width: auto;
+  display: block;
+  clip-path: inset(1px);
+  flex-shrink: 0;
+}
+
+.spiro-login-brand-name {
+  display: block;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+
+.spiro-login-brand-tagline {
+  display: block;
+  font-size: var(--text-sm);
+  color: rgba(255, 253, 251, 0.85);
+  margin-top: 2px;
+}
+
+.spiro-login-body {
+  padding: var(--space-6);
+}
+
+.spiro-login-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.spiro-login-subtitle {
+  margin: var(--space-2) 0 var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.spiro-login-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  margin-bottom: var(--space-4);
+  border: 1px solid transparent;
+}
+
+.spiro-login-alert--danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  border-color: var(--status-danger-border);
+}
+
+.spiro-login-alert--warn {
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-color: var(--status-warn-border);
+}
+
+.spiro-login-alert-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.spiro-login-spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(125, 91, 4, 0.28);
+  border-top-color: var(--status-warn-fg);
+  animation: spiro-login-spin 0.85s linear infinite;
+}
+
+@keyframes spiro-login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spiro-login-spinner {
+    animation: none;
+  }
+}
+
+.spiro-login-field {
+  margin-bottom: var(--space-5);
+}
+
+.spiro-login-label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.spiro-login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.spiro-login-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 46px 0 var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  transition: border-color var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.spiro-login-input::placeholder {
+  color: var(--text-muted);
+}
+
+.spiro-login-input:focus {
+  outline: none;
+  border-color: var(--brand-wine);
+  box-shadow: var(--focus-ring);
+}
+
+.spiro-login-input--error {
+  border-color: var(--status-danger-fg);
+  background-color: var(--status-danger-input-bg);
+}
+
+.spiro-login-input:disabled {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.spiro-login-toggle {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.spiro-login-toggle:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.spiro-login-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.spiro-login-toggle:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.spiro-login-submit {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--brand-wine);
+  color: var(--text-on-wine);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 700;
+  box-shadow: var(--shadow-btn-wine);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out),
+              opacity var(--duration-fast) var(--ease-out);
+}
+
+.spiro-login-submit:hover:not(:disabled) {
+  background-color: var(--brand-wine-hover);
+}
+
+.spiro-login-submit:active:not(:disabled) {
+  background-color: var(--brand-wine-active);
+  transform: translateY(1px);
+}
+
+.spiro-login-submit:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.spiro-login-submit:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.spiro-login-footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .spiro-login-brand-band {
+    padding: var(--space-5) var(--space-4);
+  }
+  .spiro-login-body {
+    padding: var(--space-5) var(--space-4);
+  }
+}

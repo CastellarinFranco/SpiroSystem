@@ -15,3 +15,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration/common
+
+app:
+  auth:
+    enabled: false

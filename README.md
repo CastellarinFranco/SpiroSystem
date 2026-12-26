@@ -159,6 +159,38 @@ npm run build
 
 ---
 
+### 6. Despliegue gratuito en la nube (Cloudflare Pages + Koyeb/Render + Neon)
+
+Esta configuración permite que otra persona use SpiroSystem desde su navegador sin clonar el repositorio ni instalar Java/Node, manteniendo el repositorio público y **sin exponer contraseñas ni credenciales**.
+
+1. **Generar secretos privados (en tu PC, nunca en GitHub):**
+   - Elegí una clave de acceso larga (16+ caracteres) y, opcionalmente, generá su hash BCrypt.
+   - Generá `AUTH_TOKEN_SECRET` (32+ caracteres aleatorios, por ejemplo en PowerShell):
+     ```powershell
+     [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+     ```
+2. **Backend en Koyeb Free (o Render Free):**
+   - Creá un nuevo servicio conectado al repo de GitHub usando **Docker** con root/contexto `elsistema/backend` (`elsistema/backend/Dockerfile`).
+   - Cargá como variables de entorno privadas:
+     - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (de tu proyecto en Neon)
+     - `APP_AUTH_ENABLED=true`
+     - `APP_AUTH_PASSWORD` (o `APP_AUTH_PASSWORD_HASH`)
+     - `AUTH_TOKEN_SECRET` (el secreto de 32+ caracteres)
+     - `APP_AUTH_COOKIE_SECURE=true`
+     - `APP_AUTH_TRUST_PROXY_HEADERS=true`
+     - `CORS_ALLOWED_ORIGIN=https://<tu-proyecto>.pages.dev`
+3. **Frontend en Cloudflare Pages:**
+   - Conectá el repo de GitHub con:
+     - **Root directory:** `elsistema/frontend`
+     - **Build command:** `npm run build`
+     - **Build output directory:** `dist`
+   - En **Settings → Environment variables** agregá `BACKEND_ORIGIN=https://<tu-servicio>.koyeb.app` (sin barra final). La función `elsistema/frontend/functions/api/[[path]].ts` reenvía `/api/*` como *same-origin* para que la cookie `HttpOnly` de 24 horas funcione en todos los navegadores.
+4. **Uso remoto:**
+   - Si Koyeb/Render estuvo inactivo (1 h en Koyeb, 15 min en Render), la primera carga muestra *"Despertando el servidor en la nube..."* y puede tardar unos segundos. La sesión dura **24 horas** aunque el servidor se suspenda.
+   - Las rutas locales (`ruta_archivo_local` tipo `C:\...`) solo existen en la PC donde se guardaron; para compartir archivos entre computadoras usá los enlaces de Google Drive o MakerWorld.
+
+---
+
 ## Documentación y Roadmap
 
 - Índice técnico completo: [knowledge-base/README.md](knowledge-base/README.md)

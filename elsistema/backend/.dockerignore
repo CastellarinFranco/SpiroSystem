@@ -1,0 +1,9 @@
+.gradle/
+build/
+bin/
+out/
+.env
+.env.*
+.neon
+*.log
+*.class

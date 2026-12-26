@@ -47,6 +47,20 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'headers'> {
 }
 
 const DEFAULT_TIMEOUT_MS = 10000;
+const unauthorizedListeners = new Set<() => void>();
+
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    listener();
+  }
+}
 
 export function resolveApiBaseUrl(raw?: string): string {
   const trimmed = raw?.trim();
@@ -84,6 +98,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     try {
       response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
         ...rest,
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
           ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -100,6 +115,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       const isJson = contentType.toLowerCase().includes('json');
 
       if (!response.ok) {
+        if (response.status === 401 && normalizedPath !== '/auth/login') {
+          notifyUnauthorized();
+        }
         if (isJson) {
           let errorBody: Partial<ApiErrorResponse> = {};
           try {

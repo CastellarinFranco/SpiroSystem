@@ -7,6 +7,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CorsConfigTest {
 
@@ -18,7 +19,7 @@ class CorsConfigTest {
 
     @Test
     void stripsTrailingSlashesAndIgnoresBlankOrigins() {
-        CorsConfig config = new CorsConfig(" https://spiro.example.com/// , , http://localhost:5173/ ");
+        CorsConfig config = new CorsConfig(" https://spiro.example.com/// , , http://localhost:5173/ ", false);
         TestCorsRegistry registry = new TestCorsRegistry();
 
         config.addCorsMappings(registry);
@@ -27,11 +28,12 @@ class CorsConfigTest {
         assertThat(cors).isNotNull();
         assertThat(cors.getAllowedOrigins())
                 .containsExactly("https://spiro.example.com", "http://localhost:5173");
+        assertThat(cors.getAllowCredentials()).isTrue();
     }
 
     @Test
     void fallsBackToLocalhostWhenAllOriginsAreBlankOrSlashes() {
-        CorsConfig config = new CorsConfig("  , /// ");
+        CorsConfig config = new CorsConfig("  , /// ", false);
         TestCorsRegistry registry = new TestCorsRegistry();
 
         config.addCorsMappings(registry);
@@ -39,5 +41,13 @@ class CorsConfigTest {
         CorsConfiguration cors = registry.getMappings().get("/api/**");
         assertThat(cors).isNotNull();
         assertThat(cors.getAllowedOrigins()).containsExactly("http://localhost:5173");
+        assertThat(cors.getAllowCredentials()).isTrue();
+    }
+
+    @Test
+    void rejectsWildcardOriginWhenAuthIsEnabled() {
+        assertThatThrownBy(() -> new CorsConfig("*", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CORS_ALLOWED_ORIGIN");
     }
 }

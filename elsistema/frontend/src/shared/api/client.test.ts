@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, fetchHealthStatus, resolveApiBaseUrl } from './client';
+import { ApiError, apiRequest, fetchHealthStatus, onUnauthorized, resolveApiBaseUrl } from './client';
 
 describe('API client', () => {
   afterEach(() => {
@@ -116,5 +116,36 @@ describe('API client', () => {
     await expect(fetchHealthStatus()).rejects.toSatisfy(
       (err: unknown) => err instanceof ApiError && err.status === 200 && err.code === 'INVALID_JSON',
     );
+  });
+
+  it('sends credentials include and notifies onUnauthorized on 401 except /auth/login', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const listener = vi.fn();
+    const unsubscribe = onUnauthorized(listener);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 401, code: 'INVALID_CREDENTIALS', message: 'Mal' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(apiRequest('/auth/login', { method: 'POST', body: '{}' })).rejects.toThrow('Mal');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/v1/auth/login',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    expect(listener).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 401, code: 'UNAUTHORIZED', message: 'Expirada' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(apiRequest('/pedidos')).rejects.toThrow('Expirada');
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });

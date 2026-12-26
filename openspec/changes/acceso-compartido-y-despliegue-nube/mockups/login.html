@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup — Acceso a SpiroSystem</title>
+  <link rel="stylesheet" href="../../../../design-system/tokens.css" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(240, 187, 49, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 90%, rgba(76, 24, 46, 0.08), transparent 40%),
+        var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Barra de vista previa para probar los 5 estados */
+    .preview-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: var(--space-3) var(--space-4);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .preview-bar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .preview-label {
+      font-size: var(--text-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .preview-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .preview-tab {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out);
+    }
+
+    .preview-tab:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .preview-tab[aria-pressed="true"] {
+      background-color: var(--brand-wine);
+      border-color: var(--brand-wine);
+      color: var(--text-on-wine);
+    }
+
+    .preview-tab:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Escenario centrado de login */
+    .login-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-6) var(--space-4) var(--space-10);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-top: 4px solid var(--brand-gold);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .login-brand-band {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      padding: var(--space-6) var(--space-6) var(--space-5);
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .login-logo {
+      height: 54px;
+      width: auto;
+      display: block;
+      clip-path: inset(1px);
+      flex-shrink: 0;
+    }
+
+    .login-brand-name {
+      display: block;
+      font-size: var(--text-xl);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+    }
+
+    .login-brand-tagline {
+      display: block;
+      font-size: var(--text-sm);
+      color: rgba(255, 253, 251, 0.85);
+      margin-top: 2px;
+    }
+
+    .login-body {
+      padding: var(--space-6);
+    }
+
+    .login-title {
+      margin: 0;
+      font-size: var(--text-xl);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .login-subtitle {
+      margin: var(--space-2) 0 var(--space-5);
+      font-size: var(--text-sm);
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .alert-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      line-height: 1.45;
+      margin-bottom: var(--space-4);
+      border: 1px solid transparent;
+    }
+
+    .alert-banner--danger {
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+      border-color: var(--status-danger-border);
+    }
+
+    .alert-banner--warn {
+      background-color: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+      border-color: var(--status-warn-border);
+    }
+
+    .alert-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(125, 91, 4, 0.28);
+      border-top-color: var(--status-warn-fg);
+      animation: spiro-spin 0.85s linear infinite;
+    }
+
+    @keyframes spiro-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spinner {
+        animation: none;
+        border-top-color: var(--status-warn-fg);
+      }
+    }
+
+    .field-group {
+      margin-bottom: var(--space-5);
+    }
+
+    .field-label {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: var(--space-2);
+    }
+
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 46px 0 var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-base);
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  box-shadow var(--duration-fast) var(--ease-out);
+    }
+
+    .password-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .password-input:focus {
+      outline: none;
+      border-color: var(--brand-wine);
+      box-shadow: var(--focus-ring);
+    }
+
+    .password-input--error {
+      border-color: var(--status-danger-fg);
+      background-color: var(--status-danger-input-bg);
+    }
+
+    .password-input:disabled {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .toggle-visibility {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out);
+    }
+
+    .toggle-visibility:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .toggle-visibility:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .toggle-visibility:disabled {
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: var(--radius-md);
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      font-family: var(--font-sans);
+      font-size: var(--text-base);
+      font-weight: 700;
+      box-shadow: var(--shadow-btn-wine);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  transform var(--duration-fast) var(--ease-out),
+                  opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--brand-wine-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      background-color: var(--brand-wine-active);
+      transform: translateY(1px);
+    }
+
+    .btn-primary:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.62;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .login-footer {
+      margin-top: var(--space-5);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+
+    /* Estado 5: Vista previa de AppShell topbar autenticada */
+    .topbar-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .spiro-topbar {
+      background-color: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-bottom: 4px solid var(--brand-gold);
+      box-shadow: var(--shadow-md);
+    }
+
+    .spiro-topbar-inner {
+      max-width: 1360px;
+      min-height: 84px;
+      margin: 0 auto;
+      padding: var(--space-4) var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+
+    .spiro-brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .spiro-brand-logo {
+      height: 58px;
+      width: auto;
+      display: block;
+      clip-path: inset(1px);
+    }
+
+    .spiro-brand-title {
+      display: block;
+      font-size: var(--text-xl);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+    }
+
+    .spiro-brand-subtitle {
+      display: block;
+      font-size: var(--text-sm);
+      color: rgba(255, 253, 251, 0.85);
+    }
+
+    .spiro-topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .spiro-api-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background-color: rgba(255, 253, 251, 0.14);
+      border: 1px solid rgba(255, 253, 251, 0.25);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+
+    .spiro-api-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background-color: var(--status-ok-border);
+      flex-shrink: 0;
+    }
+
+    .spiro-logout-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(240, 187, 49, 0.55);
+      background-color: transparent;
+      color: var(--text-on-wine);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out);
+    }
+
+    .spiro-logout-btn:hover {
+      background-color: rgba(255, 253, 251, 0.12);
+      border-color: var(--brand-gold);
+    }
+
+    .spiro-logout-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .spiro-nav-mock {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 var(--space-5);
+    }
+
+    .spiro-nav-mock-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      gap: var(--space-5);
+      overflow-x: auto;
+    }
+
+    .spiro-nav-tab-mock {
+      padding: var(--space-3) var(--space-1);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+    }
+
+    .spiro-nav-tab-mock--active {
+      color: var(--brand-wine);
+      border-bottom-color: var(--brand-gold);
+    }
+
+    .mock-content-placeholder {
+      max-width: 1360px;
+      width: 100%;
+      margin: var(--space-6) auto;
+      padding: 0 var(--space-5);
+    }
+
+    .mock-note-card {
+      background-color: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      color: var(--text-secondary);
+      font-size: var(--text-sm);
+      line-height: 1.5;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 480px) {
+      .login-brand-band {
+        padding: var(--space-5) var(--space-4);
+      }
+      .login-body {
+        padding: var(--space-5) var(--space-4);
+      }
+      .spiro-topbar-inner {
+        padding: var(--space-3) var(--space-4);
+      }
+      .spiro-brand-logo {
+        height: 44px;
+      }
+      .spiro-brand-title {
+        font-size: var(--text-lg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="preview-bar" aria-label="Selector de estados del mockup">
+    <div class="preview-bar-inner">
+      <span class="preview-label">Mockup — Pantalla de acceso (Revision 1)</span>
+      <div class="preview-tabs" role="group" aria-label="Estados de la pantalla de login">
+        <button type="button" class="preview-tab" data-state="normal" aria-pressed="true">1. Normal</button>
+        <button type="button" class="preview-tab" data-state="error" aria-pressed="false">2. Clave incorrecta</button>
+        <button type="button" class="preview-tab" data-state="locked" aria-pressed="false">3. Bloqueado (429)</button>
+        <button type="button" class="preview-tab" data-state="waking" aria-pressed="false">4. Despertando</button>
+        <button type="button" class="preview-tab" data-state="topbar" aria-pressed="false">5. Topbar autenticada</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="login-stage" class="login-stage">
+    <section class="login-card" aria-labelledby="login-heading">
+      <div class="login-brand-band">
+        <img
+          class="login-logo"
+          src="../../../../design-system/assets/logo-wordmark-dark.jpg"
+          alt="Logo de Spiro"
+        />
+        <div>
+          <span class="login-brand-name" data-brand-app-name>SpiroSystem</span>
+          <span class="login-brand-tagline" data-brand-tagline>Taller de Impresión 3D</span>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <h1 id="login-heading" class="login-title">Acceso al taller</h1>
+        <p class="login-subtitle">Ingresá la clave de SpiroSystem para continuar.</p>
+
+        <div id="alert-error" class="alert-banner alert-banner--danger hidden" role="alert">
+          <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span>La clave ingresada no es correcta. Te quedan 3 intentos.</span>
+        </div>
+
+        <div id="alert-locked" class="alert-banner alert-banner--danger hidden" role="alert">
+          <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Demasiados intentos fallidos. Volvé a intentar en 14 minutos.</span>
+        </div>
+
+        <div id="alert-waking" class="alert-banner alert-banner--warn hidden" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Despertando el servidor en la nube... esto puede tardar unos segundos la primera vez.</span>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="access-password">Clave de acceso</label>
+            <div class="password-wrap">
+              <input
+                id="access-password"
+                class="password-input"
+                type="password"
+                placeholder="Ingresá tu clave"
+                autocomplete="current-password"
+              />
+              <button
+                id="toggle-pw"
+                type="button"
+                class="toggle-visibility"
+                aria-label="Mostrar clave"
+              >
+                <svg id="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg id="icon-eye-off" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button id="submit-btn" type="submit" class="btn-primary">Ingresar</button>
+        </form>
+
+        <div class="login-footer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Sesión válida por 24 horas</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section id="topbar-stage" class="topbar-stage hidden" aria-label="Vista previa de barra superior autenticada">
+    <div class="spiro-topbar">
+      <div class="spiro-topbar-inner">
+        <div class="spiro-brand">
+          <img
+            class="spiro-brand-logo"
+            src="../../../../design-system/assets/logo-wordmark-dark.jpg"
+            alt="Logo de Spiro"
+          />
+          <div>
+            <strong class="spiro-brand-title">SPIRO 3D</strong>
+            <span class="spiro-brand-subtitle">Emprendimiento de impresiones 3D</span>
+          </div>
+        </div>
+
+        <div class="spiro-topbar-actions">
+          <div class="spiro-api-status" role="status">
+            <span class="spiro-api-dot" aria-hidden="true"></span>
+            <span>API conectada</span>
+          </div>
+          <button type="button" class="spiro-logout-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="spiro-nav-mock" aria-hidden="true">
+      <div class="spiro-nav-mock-inner">
+        <span class="spiro-nav-tab-mock spiro-nav-tab-mock--active">Pedidos</span>
+        <span class="spiro-nav-tab-mock">Clientes</span>
+        <span class="spiro-nav-tab-mock">Modelos</span>
+        <span class="spiro-nav-tab-mock">Trabajos</span>
+        <span class="spiro-nav-tab-mock">Reportes</span>
+      </div>
+    </div>
+
+    <div class="mock-content-placeholder">
+      <div class="mock-note-card">
+        <strong>Detalle de comportamiento:</strong> el botón <em>Cerrar sesión</em> solo se muestra cuando la autenticación está habilitada (despliegue en la nube). En modo local loopback (<code>127.0.0.1</code>) sin clave configurada, la barra superior permanece idéntica a la actual.
+      </div>
+    </div>
+  </section>
+
+  <script src="../../../../design-system/brand.js"></script>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.preview-tab');
+      var loginStage = document.getElementById('login-stage');
+      var topbarStage = document.getElementById('topbar-stage');
+      var alertError = document.getElementById('alert-error');
+      var alertLocked = document.getElementById('alert-locked');
+      var alertWaking = document.getElementById('alert-waking');
+      var input = document.getElementById('access-password');
+      var toggleBtn = document.getElementById('toggle-pw');
+      var submitBtn = document.getElementById('submit-btn');
+      var iconEye = document.getElementById('icon-eye');
+      var iconEyeOff = document.getElementById('icon-eye-off');
+      var form = document.getElementById('login-form');
+
+      function applyState(state) {
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].setAttribute('aria-pressed', tabs[i].dataset.state === state ? 'true' : 'false');
+        }
+
+        if (state === 'topbar') {
+          loginStage.classList.add('hidden');
+          topbarStage.classList.remove('hidden');
+          return;
+        }
+
+        topbarStage.classList.add('hidden');
+        loginStage.classList.remove('hidden');
+
+        alertError.classList.toggle('hidden', state !== 'error');
+        alertLocked.classList.toggle('hidden', state !== 'locked');
+        alertWaking.classList.toggle('hidden', state !== 'waking');
+
+        input.classList.toggle('password-input--error', state === 'error');
+        input.disabled = state === 'locked' || state === 'waking';
+        toggleBtn.disabled = state === 'locked' || state === 'waking';
+        submitBtn.disabled = state === 'locked' || state === 'waking';
+
+        if (state === 'error') {
+          input.value = 'clave-incorrecta';
+          submitBtn.textContent = 'Ingresar';
+        } else if (state === 'locked') {
+          input.value = '';
+          submitBtn.textContent = 'Acceso bloqueado temporalmente';
+        } else if (state === 'waking') {
+          input.value = '••••••••••••';
+          submitBtn.textContent = 'Conectando...';
+        } else {
+          input.value = '';
+          submitBtn.textContent = 'Ingresar';
+        }
+      }
+
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].addEventListener('click', function () {
+          applyState(this.dataset.state);
+        });
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        var showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        toggleBtn.setAttribute('aria-label', showing ? 'Mostrar clave' : 'Ocultar clave');
+        iconEye.classList.toggle('hidden', !showing);
+        iconEyeOff.classList.toggle('hidden', showing);
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+      });
+
+      applyState('normal');
+    })();
+  </script>
+</body>
+</html>
