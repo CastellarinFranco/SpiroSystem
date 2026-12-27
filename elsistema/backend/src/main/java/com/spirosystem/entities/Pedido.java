@@ -44,7 +44,7 @@ public class Pedido extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "numero_pedido", nullable = false, unique = true)
+    @Column(name = "numero_pedido", nullable = true, unique = true)
     private Integer numeroPedido;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

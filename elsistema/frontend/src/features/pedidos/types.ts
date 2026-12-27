@@ -21,7 +21,8 @@ export type FiltroRapidoPedido =
   | 'POR_IMPRIMIR'
   | 'SALDO_PENDIENTE'
   | 'ENTREGAS_SEMANA'
-  | 'ATRASADOS';
+  | 'ATRASADOS'
+  | 'ELIMINADOS';
 
 export type PedidoOrden =
   | 'fecha_desc'
@@ -33,7 +34,7 @@ export type PedidoOrden =
 
 export interface PedidoResumen {
   id: number;
-  numeroPedido: number;
+  numeroPedido: number | null;
   clienteId: number;
   clienteDisplay: string;
   fechaSolicitado: string | null;
@@ -62,7 +63,7 @@ export interface PedidoProducto {
 
 export interface PedidoDetalle {
   id: number;
-  numeroPedido: number;
+  numeroPedido: number | null;
   clienteId: number;
   clienteDisplay: string;
   fechaSolicitado: string | null;
@@ -84,6 +85,8 @@ export interface PedidoDetalle {
   productos: PedidoProducto[];
   createdAt: string;
   updatedAt: string;
+  clienteActivo?: boolean;
+  deletedAt?: string | null;
 }
 
 export interface PedidoProductoRequest {
@@ -151,4 +154,5 @@ export interface PedidoContadores {
   saldoPendiente: number;
   entregasSemana: number;
   atrasados: number;
+  eliminados?: number;
 }

@@ -75,7 +75,9 @@ class PedidoControllerTest {
                         null, EstadoProducto.PENDIENTE_IMPRESION
                 )),
                 Instant.parse("2026-12-10T10:00:00Z"),
-                Instant.parse("2026-12-10T10:00:00Z")
+                Instant.parse("2026-12-10T10:00:00Z"),
+                true,
+                null
         );
     }
 
@@ -268,7 +270,7 @@ class PedidoControllerTest {
         when(pedidoService.listarPaginado(0, 10, null, null, "frida", "POR_IMPRIMIR", "con_saldo", MedioPago.TRANSFERENCIA, "fecha_desc"))
                 .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1, true, true));
         when(pedidoService.obtenerContadores())
-                .thenReturn(new PedidoContadoresResponse(10, 2, 3, 4, 1, 1));
+                .thenReturn(new PedidoContadoresResponse(10, 2, 3, 4, 1, 1, 2));
 
         mockMvc.perform(get("/api/v1/pedidos/paginado")
                         .param("page", "0")

@@ -65,7 +65,7 @@ public class PedidoService {
     private static final long MAX_DELIVERY_DAYS = 30L;
     private static final int MAX_PAGE_SIZE = 50;
     private static final Set<String> ALLOWED_QUICK_FILTERS = Set.of(
-            "EN_CONSULTA", "POR_IMPRIMIR", "SALDO_PENDIENTE", "ENTREGAS_SEMANA", "ATRASADOS"
+            "EN_CONSULTA", "POR_IMPRIMIR", "SALDO_PENDIENTE", "ENTREGAS_SEMANA", "ATRASADOS", "ELIMINADOS"
     );
     private static final Set<String> ALLOWED_SALDO_FILTERS = Set.of("con_saldo", "saldado");
     private static final Set<String> ALLOWED_ORDENES = Set.of(
@@ -138,6 +138,37 @@ public class PedidoService {
         String qLower = SearchNormalizer.normalizeForLike(q);
         LocalDate hoy = BusinessTime.today();
 
+        if ("ELIMINADOS".equals(filtroUpper)) {
+            Page<Long> idPage = pedidoRepository.findIdsEliminadosPaginados(qLower, PageRequest.of(page, size));
+            if (idPage.isEmpty()) {
+                return new PageResponse<>(
+                        List.of(),
+                        idPage.getNumber(),
+                        idPage.getSize(),
+                        idPage.getTotalElements(),
+                        idPage.getTotalPages(),
+                        idPage.isFirst(),
+                        idPage.isLast()
+                );
+            }
+            Map<Long, Pedido> byId = pedidoRepository.findAllByIdsWithClienteAndProductos(idPage.getContent()).stream()
+                    .collect(Collectors.toMap(Pedido::getId, Function.identity()));
+            List<PedidoResumenResponse> content = idPage.getContent().stream()
+                    .map(byId::get)
+                    .filter(p -> p != null)
+                    .map(this::toEliminadoResumenResponse)
+                    .toList();
+            return new PageResponse<>(
+                    content,
+                    idPage.getNumber(),
+                    idPage.getSize(),
+                    idPage.getTotalElements(),
+                    idPage.getTotalPages(),
+                    idPage.isFirst(),
+                    idPage.isLast()
+            );
+        }
+
         Page<Long> idPage = pedidoRepository.findIdsActivosPaginados(
                 estado,
                 clienteId,
@@ -190,6 +221,12 @@ public class PedidoService {
         Pedido pedido = pedidoRepository.findByIdActivaConDetalle(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con id: " + id));
         return toDetailResponse(pedido);
+    }
+
+    public PedidoResponse obtenerEliminadoPorId(Long id) {
+        Pedido pedido = pedidoRepository.findByIdEliminadoConDetalle(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido eliminado no encontrado con id: " + id));
+        return toEliminadoDetailResponse(pedido);
     }
 
     @Transactional
@@ -388,6 +425,8 @@ public class PedidoService {
     @Transactional
     public void eliminar(Long id) {
         Pedido pedido = findActivePedidoForUpdate(id);
+        Integer deletedNumero = pedido.getNumeroPedido();
+        pedido.setNumeroPedido(null);
         pedido.setEstado(EstadoPedido.CANCELADO);
         pedido.markDeleted();
         for (PedidoProducto producto : pedido.getProductos()) {
@@ -408,7 +447,11 @@ public class PedidoService {
             pagosActivos.forEach(PagoPedido::markDeleted);
             pagoPedidoRepository.saveAll(pagosActivos);
         }
-        pedidoRepository.save(pedido);
+        pedidoRepository.saveAndFlush(pedido);
+        if (deletedNumero != null) {
+            pedidoRepository.desplazarNumerosPosteriores(deletedNumero);
+            pedidoRepository.compactarNumerosDesplazados();
+        }
     }
 
     private InitialPaymentPlan applyRequestToPedido(Pedido pedido, PedidoRequest request, boolean isCreate) {
@@ -959,10 +1002,10 @@ public class PedidoService {
 
     private Integer resolveNumeroPedidoForCreate(Integer requestedNumber) {
         if (requestedNumber == null) {
-            int candidate;
-            do {
-                candidate = pedidoRepository.nextNumeroPedido();
-            } while (pedidoRepository.existsByNumeroPedido(candidate));
+            int candidate = pedidoRepository.findMaxNumeroPedidoActivo() + 1;
+            while (pedidoRepository.existsByNumeroPedido(candidate)) {
+                candidate++;
+            }
             return candidate;
         }
         if (pedidoRepository.existsByNumeroPedido(requestedNumber)) {
@@ -1043,6 +1086,26 @@ public class PedidoService {
         );
     }
 
+    private PedidoResumenResponse toEliminadoResumenResponse(Pedido p) {
+        int totalCount = p.getProductos().size();
+        return new PedidoResumenResponse(
+                p.getId(),
+                null,
+                p.getCliente().getId(),
+                formatClienteDisplay(p.getCliente()),
+                p.getFechaSolicitado(),
+                p.getFechaEstimada(),
+                p.getMontoSena(),
+                p.getMontoPagado(),
+                p.getMontoTotal(),
+                computeSaldoPendiente(p.getMontoTotal(), p.getMontoPagado()),
+                p.getMedioPago(),
+                p.getEstado(),
+                p.isExcepcionSena() || p.isExcepcionPlazo() || p.isExcepcionEntrega(),
+                totalCount
+        );
+    }
+
     private PedidoResponse toDetailResponse(Pedido p) {
         List<PedidoProductoResponse> items = p.getProductos().stream()
                 .filter(PedidoProducto::isActivo)
@@ -1072,7 +1135,59 @@ public class PedidoService {
                 p.getNotas(),
                 items,
                 p.getCreatedAt(),
-                p.getUpdatedAt()
+                p.getUpdatedAt(),
+                p.getCliente().isActivo(),
+                p.getDeletedAt()
+        );
+    }
+
+    private PedidoResponse toEliminadoDetailResponse(Pedido p) {
+        List<PedidoProductoResponse> items = p.getProductos().stream()
+                .map(item -> {
+                    BigDecimal subtotal = item.getPrecioUnitario() != null
+                            ? item.getPrecioUnitario().multiply(BigDecimal.valueOf(item.getCantidad()))
+                            : null;
+                    boolean modeloActivo = item.getModelo() != null && item.getModelo().isActivo();
+                    return new PedidoProductoResponse(
+                            item.getId(),
+                            modeloActivo ? item.getModelo().getId() : null,
+                            modeloActivo ? item.getModelo().getNombre() : null,
+                            item.getDescripcionProducto(),
+                            item.getCantidad(),
+                            item.getPrecioUnitario(),
+                            subtotal,
+                            item.getRutaArchivoAjustado(),
+                            item.getEstadoProducto()
+                    );
+                })
+                .toList();
+
+        return new PedidoResponse(
+                p.getId(),
+                null,
+                p.getCliente().getId(),
+                formatClienteDisplay(p.getCliente()),
+                p.getFechaSolicitado(),
+                p.getFechaSenado(),
+                p.getFechaEstimada(),
+                p.getFechaSaldado(),
+                p.getFechaEntregado(),
+                p.getMontoSena(),
+                p.getMontoPagado(),
+                p.getMontoTotal(),
+                computeSaldoPendiente(p.getMontoTotal(), p.getMontoPagado()),
+                p.getMedioPago(),
+                p.getEstado(),
+                p.isExcepcionSena(),
+                p.isExcepcionPlazo(),
+                p.isExcepcionEntrega(),
+                p.getNotasExcepcion(),
+                p.getNotas(),
+                items,
+                p.getCreatedAt(),
+                p.getUpdatedAt(),
+                p.getCliente().isActivo(),
+                p.getDeletedAt()
         );
     }
 

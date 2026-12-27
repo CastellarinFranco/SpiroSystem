@@ -9,6 +9,7 @@ public record PedidoContadoresResponse(
         long porImprimir,
         long saldoPendiente,
         long entregasSemana,
-        long atrasados
+        long atrasados,
+        long eliminados
 ) {
 }

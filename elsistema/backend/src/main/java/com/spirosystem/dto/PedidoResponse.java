@@ -31,6 +31,8 @@ public record PedidoResponse(
         String notas,
         List<PedidoProductoResponse> productos,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Boolean clienteActivo,
+        Instant deletedAt
 ) {
 }

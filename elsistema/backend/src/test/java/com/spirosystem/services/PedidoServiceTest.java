@@ -76,7 +76,7 @@ class PedidoServiceTest {
     void crearAllowsQuotePendingWithoutPricesAndAutoAssignsNumeroPedido() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(71);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(70);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             p.setId(100L);
@@ -122,7 +122,7 @@ class PedidoServiceTest {
         Modelo modelo = Modelo.builder().id(2L).nombre("Maceta Groot").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
         when(modeloRepository.findByIdAndActivoTrue(2L)).thenReturn(Optional.of(modelo));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(72);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(71);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             p.setId(101L);
@@ -150,7 +150,7 @@ class PedidoServiceTest {
     void crearEnforces50PercentDepositAnd7To30DayWindowWithExplicitExceptions() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Familiar").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(73);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(72);
 
         LocalDate base = LocalDate.of(2026, 12, 10);
 
@@ -334,7 +334,7 @@ class PedidoServiceTest {
     void crearPersistsInitialPagoPedidoRowsAndRejectsMissingOrMixtoMedioPago() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Frida").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(71);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(70);
 
         LocalDate base = LocalDate.of(2026, 12, 10);
 
@@ -638,7 +638,7 @@ class PedidoServiceTest {
     void crearAndEntregarAndCancelarSynchronizePrintJobs() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Tomi").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(201);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(200);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
             Pedido saved = inv.getArgument(0);
             if (saved.getId() == null) {
@@ -939,7 +939,7 @@ class PedidoServiceTest {
 
         // Crear pedido CANCELADO con pago inicial > 0 falla
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(342);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(341);
         PedidoRequest canceledWithPayment = new PedidoRequest(
                 null, 1L, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15),
                 new BigDecimal("5000.00"), null, new BigDecimal("10000.00"), MedioPago.EFECTIVO,
@@ -1025,7 +1025,7 @@ class PedidoServiceTest {
     void crearSkipsOccupiedSequenceNumberUntilFree() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Ana").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(71, 72);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(70);
         when(pedidoRepository.existsByNumeroPedido(71)).thenReturn(true);
         when(pedidoRepository.existsByNumeroPedido(72)).thenReturn(false);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> {
@@ -1042,14 +1042,14 @@ class PedidoServiceTest {
         ));
 
         assertThat(response.numeroPedido()).isEqualTo(72);
-        verify(pedidoRepository, times(2)).nextNumeroPedido();
+        verify(pedidoRepository, times(1)).findMaxNumeroPedidoActivo();
     }
 
     @Test
     void enforcesMediumCoherenceAndValidationGuards() {
         Cliente cliente = Cliente.builder().id(1L).apodo("Ana").build();
         when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
-        when(pedidoRepository.nextNumeroPedido()).thenReturn(900);
+        when(pedidoRepository.findMaxNumeroPedidoActivo()).thenReturn(899);
 
         // 1. No se puede cancelar el ultimo producto activo del pedido
         Pedido unico = Pedido.builder()

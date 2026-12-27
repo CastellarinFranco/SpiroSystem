@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,6 +32,17 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("SELECT COALESCE(MAX(p.numeroPedido), 0) FROM Pedido p")
     int findMaxNumeroPedido();
 
+    @Query("SELECT COALESCE(MAX(p.numeroPedido), 0) FROM Pedido p WHERE p.activo = true")
+    int findMaxNumeroPedidoActivo();
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Pedido p SET p.numeroPedido = p.numeroPedido + 1000000 WHERE p.activo = true AND p.numeroPedido > :deletedNumero")
+    int desplazarNumerosPosteriores(@Param("deletedNumero") int deletedNumero);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Pedido p SET p.numeroPedido = p.numeroPedido - 1000001 WHERE p.activo = true AND p.numeroPedido >= 1000000")
+    int compactarNumerosDesplazados();
+
     @Query(value = "SELECT NEXTVAL('seq_pedidos_numero_pedido')", nativeQuery = true)
     int nextNumeroPedido();
 
@@ -42,6 +54,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             WHERE p.id = :id AND p.activo = true
             """)
     Optional<Pedido> findByIdActivaConDetalle(@Param("id") Long id);
+
+    @Query("""
+            SELECT DISTINCT p FROM Pedido p
+            JOIN FETCH p.cliente c
+            LEFT JOIN FETCH p.productos pr
+            LEFT JOIN FETCH pr.modelo m
+            WHERE p.id = :id AND p.activo = false
+            """)
+    Optional<Pedido> findByIdEliminadoConDetalle(@Param("id") Long id);
 
     @Query("""
             SELECT DISTINCT p FROM Pedido p
@@ -178,6 +199,44 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             Pageable pageable
     );
 
+    @Query(
+            value = """
+                    SELECT p.id FROM Pedido p
+                    JOIN p.cliente c
+                    WHERE p.activo = false
+                      AND (
+                        :q = ''
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR EXISTS (
+                            SELECT 1 FROM PedidoProducto pr
+                            WHERE pr.pedido = p
+                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        )
+                      )
+                    ORDER BY p.deletedAt DESC, p.id DESC
+                    """,
+            countQuery = """
+                    SELECT COUNT(p.id) FROM Pedido p
+                    JOIN p.cliente c
+                    WHERE p.activo = false
+                      AND (
+                        :q = ''
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.nombreCompleto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR CAST(FUNCTION('translate', LOWER(COALESCE(c.apodo, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        OR EXISTS (
+                            SELECT 1 FROM PedidoProducto pr
+                            WHERE pr.pedido = p
+                              AND CAST(FUNCTION('translate', LOWER(COALESCE(pr.descripcionProducto, '')), 'áéíóúüñàèìòùâêîôûäëïöçãõåýÿ', 'aeiouunaeiouaeiouaeiocaoayy') AS string) LIKE CONCAT('%', :q, '%') ESCAPE '!'
+                        )
+                      )
+                    """
+    )
+    Page<Long> findIdsEliminadosPaginados(
+            @Param("q") String qLower,
+            Pageable pageable
+    );
+
     @Query("""
             SELECT DISTINCT p FROM Pedido p
             JOIN FETCH p.cliente c
@@ -188,15 +247,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query("""
             SELECT new com.spirosystem.dto.PedidoContadoresResponse(
-                COUNT(p.id),
-                COALESCE(SUM(CASE WHEN p.estado = com.spirosystem.enums.EstadoPedido.SOLICITADO THEN 1L ELSE 0L END), 0L),
-                COALESCE(SUM(CASE WHEN p.estado = com.spirosystem.enums.EstadoPedido.PENDIENTE_IMPRESION THEN 1L ELSE 0L END), 0L),
-                COALESCE(SUM(CASE WHEN p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal) THEN 1L ELSE 0L END), 0L),
-                COALESCE(SUM(CASE WHEN p.estado NOT IN (com.spirosystem.enums.EstadoPedido.ENTREGADO, com.spirosystem.enums.EstadoPedido.CANCELADO) AND p.fechaEstimada IS NOT NULL AND p.fechaEstimada >= :hoy AND p.fechaEstimada <= :finSemana THEN 1L ELSE 0L END), 0L),
-                COALESCE(SUM(CASE WHEN p.estado NOT IN (com.spirosystem.enums.EstadoPedido.ENTREGADO, com.spirosystem.enums.EstadoPedido.CANCELADO) AND p.fechaEstimada IS NOT NULL AND p.fechaEstimada < :hoy THEN 1L ELSE 0L END), 0L)
+                COALESCE(SUM(CASE WHEN p.activo = true THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = true AND p.estado = com.spirosystem.enums.EstadoPedido.SOLICITADO THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = true AND p.estado = com.spirosystem.enums.EstadoPedido.PENDIENTE_IMPRESION THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = true AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO AND (p.montoTotal IS NULL OR p.montoPagado < p.montoTotal) THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = true AND p.estado NOT IN (com.spirosystem.enums.EstadoPedido.ENTREGADO, com.spirosystem.enums.EstadoPedido.CANCELADO) AND p.fechaEstimada IS NOT NULL AND p.fechaEstimada >= :hoy AND p.fechaEstimada <= :finSemana THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = true AND p.estado NOT IN (com.spirosystem.enums.EstadoPedido.ENTREGADO, com.spirosystem.enums.EstadoPedido.CANCELADO) AND p.fechaEstimada IS NOT NULL AND p.fechaEstimada < :hoy THEN 1L ELSE 0L END), 0L),
+                COALESCE(SUM(CASE WHEN p.activo = false THEN 1L ELSE 0L END), 0L)
             )
             FROM Pedido p
-            WHERE p.activo = true
             """)
     PedidoContadoresResponse obtenerContadoresActivos(@Param("hoy") LocalDate hoy, @Param("finSemana") LocalDate finSemana);
 }

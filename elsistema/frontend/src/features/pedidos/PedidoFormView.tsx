@@ -100,6 +100,7 @@ export function PedidoFormView({
   onSaved,
 }: PedidoFormViewProps) {
   const isEdit = mode === 'edit' && initialOrder !== null;
+  const isRetake = mode === 'create' && initialOrder !== null;
 
   const [selectedClient, setSelectedClient] = useState<SelectedClientInfo | null>(null);
   const [items, setItems] = useState<DraftItem[]>([emptyDraftItem()]);
@@ -150,6 +151,36 @@ export function PedidoFormView({
       setAbonoTotal(false);
       setSenaRaw('');
       setMedioPago('TRANSFERENCIA');
+    } else if (isRetake && initialOrder) {
+      if (initialOrder.clienteActivo !== false && initialOrder.clienteId) {
+        setSelectedClient({
+          id: initialOrder.clienteId,
+          displayName: initialOrder.clienteDisplay,
+          meta: 'Cliente del pedido eliminado',
+        });
+      } else {
+        setSelectedClient(null);
+      }
+      setItems(
+        initialOrder.productos.length > 0
+          ? initialOrder.productos.map((prod) => ({
+              key: `retake-${prod.id}`,
+              id: null,
+              modeloId: prod.modeloId,
+              modeloNombre: prod.modeloNombre,
+              descripcionProducto: prod.descripcionProducto,
+              cantidadRaw: String(prod.cantidad),
+              precioUnitarioRaw: prod.precioUnitario !== null ? String(prod.precioUnitario) : '',
+              rutaArchivoAjustado: prod.rutaArchivoAjustado,
+            }))
+          : [emptyDraftItem()],
+      );
+      setFechaEstimada(plus14DaysIso());
+      setNotas(initialOrder.notas ?? '');
+      setAbonoSena(false);
+      setAbonoTotal(false);
+      setSenaRaw('');
+      setMedioPago('TRANSFERENCIA');
     } else {
       setSelectedClient(null);
       setItems([emptyDraftItem()]);
@@ -160,7 +191,7 @@ export function PedidoFormView({
       setSenaRaw('');
       setMedioPago('TRANSFERENCIA');
     }
-  }, [isEdit, initialOrder]);
+  }, [isEdit, isRetake, initialOrder]);
 
   const computedTotal: number | null = (() => {
     const activeItems = items.filter((item) => item.estadoProducto !== 'CANCELADO');
@@ -421,18 +452,29 @@ export function PedidoFormView({
             <h1 className="spiro-view-title">
               {isEdit && initialOrder
                 ? `Editar pedido #${initialOrder.numeroPedido}`
-                : 'Nuevo pedido'}
+                : isRetake
+                  ? 'Retomar como nuevo pedido'
+                  : 'Nuevo pedido'}
             </h1>
             <span className="spiro-secondary-meta">
               {isEdit && initialOrder
                 ? `Modificá productos, fecha estimada o notas de ${initialOrder.clienteDisplay}.`
-                : 'Cargá el cliente, los productos y marcá si abonó seña o total.'}
+                : isRetake
+                  ? 'Revisá los datos precargados del pedido eliminado. Al guardar se crea un nuevo pedido con el próximo número.'
+                  : 'Cargá el cliente, los productos y marcá si abonó seña o total.'}
             </span>
           </div>
         </div>
       </div>
 
       <form className="spiro-card" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        {isRetake && (selectedClient === null || items.some((i) => !i.precioUnitarioRaw.trim())) && (
+          <div style={{ padding: 'var(--space-5) var(--space-5) 0' }}>
+            <div className="spiro-alert spiro-alert--warn" role="status" style={{ marginBottom: 0 }}>
+              Revisá y completá los datos faltantes (como cliente o precios) antes de guardar el nuevo pedido.
+            </div>
+          </div>
+        )}
         {error && (
           <div style={{ padding: 'var(--space-5) var(--space-5) 0' }}>
             <div className="spiro-alert" role="alert" style={{ marginBottom: 0 }}>

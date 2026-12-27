@@ -74,6 +74,11 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.obtenerPorId(id));
     }
 
+    @GetMapping("/eliminados/{id}")
+    public ResponseEntity<PedidoResponse> obtenerEliminadoPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(pedidoService.obtenerEliminadoPorId(id));
+    }
+
     @PostMapping
     public ResponseEntity<PedidoResponse> crear(@Valid @RequestBody PedidoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(pedidoService.crear(request));

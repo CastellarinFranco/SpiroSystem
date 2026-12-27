@@ -45,31 +45,33 @@ function respondPedidosListOrCounters(
     };
 
     const all = Object.values(details).sort((a, b) => {
+      const aNum = a.numeroPedido ?? 0;
+      const bNum = b.numeroPedido ?? 0;
       if (orden === 'fecha_asc') {
-        return (a.fechaSolicitado ?? '').localeCompare(b.fechaSolicitado ?? '') || a.numeroPedido - b.numeroPedido;
+        return (a.fechaSolicitado ?? '').localeCompare(b.fechaSolicitado ?? '') || aNum - bNum;
       }
       if (orden === 'entrega_asc') {
         return (
           (a.fechaEstimada ?? '9999-12-31').localeCompare(b.fechaEstimada ?? '9999-12-31') ||
-          b.numeroPedido - a.numeroPedido
+          bNum - aNum
         );
       }
       if (orden === 'monto_desc') {
-        return (b.montoTotal ?? -1) - (a.montoTotal ?? -1) || b.numeroPedido - a.numeroPedido;
+        return (b.montoTotal ?? -1) - (a.montoTotal ?? -1) || bNum - aNum;
       }
       if (orden === 'monto_asc') {
         return (
           (a.montoTotal ?? Number.MAX_SAFE_INTEGER) - (b.montoTotal ?? Number.MAX_SAFE_INTEGER) ||
-          b.numeroPedido - a.numeroPedido
+          bNum - aNum
         );
       }
       if (orden === 'estado') {
         return (
           (ESTADO_RANK[a.estado] ?? 99) - (ESTADO_RANK[b.estado] ?? 99) ||
-          b.numeroPedido - a.numeroPedido
+          bNum - aNum
         );
       }
-      return (b.fechaSolicitado ?? '').localeCompare(a.fechaSolicitado ?? '') || b.numeroPedido - a.numeroPedido;
+      return (b.fechaSolicitado ?? '').localeCompare(a.fechaSolicitado ?? '') || bNum - aNum;
     });
     const filtered = all.filter((d) => {
       if (estado && d.estado !== estado) return false;
@@ -2174,5 +2176,134 @@ describe('PedidosView', () => {
     expect(within(row81).getByText('2 ítems')).toBeInTheDocument();
     expect(screen.getAllByText('1 ítem').length).toBeGreaterThan(0);
     expect(screen.queryByText(/ítem\(s\)/i)).not.toBeInTheDocument();
+  });
+
+  it('shows Eliminados pill next to Atrasados, displays deleted orders without number, and allows retaking as new order', async () => {
+    const user = userEvent.setup();
+    const deletedDetail: PedidoDetalle = {
+      id: 99,
+      numeroPedido: null,
+      clienteId: 5,
+      clienteDisplay: 'Cliente Eliminado',
+      clienteActivo: false,
+      deletedAt: '2026-12-26T20:00:00Z',
+      fechaSolicitado: '2026-12-20',
+      fechaSenado: null,
+      fechaEstimada: null,
+      fechaSaldado: null,
+      fechaEntregado: null,
+      montoSena: 0,
+      montoPagado: 0,
+      montoTotal: null,
+      saldoPendiente: null,
+      medioPago: null,
+      estado: 'CANCELADO',
+      excepcionSena: false,
+      excepcionPlazo: false,
+      excepcionEntrega: false,
+      notasExcepcion: null,
+      notas: 'Consulta vieja',
+      productos: [
+        {
+          id: 991,
+          modeloId: null,
+          modeloNombre: null,
+          descripcionProducto: 'Llavero dragón',
+          cantidad: 2,
+          precioUnitario: null,
+          subtotal: null,
+          rutaArchivoAjustado: null,
+          estadoProducto: 'CANCELADO',
+        },
+      ],
+      createdAt: '2026-12-20T10:00:00Z',
+      updatedAt: '2026-12-26T20:00:00Z',
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/pedidos/contadores')) {
+        return new Response(
+          JSON.stringify({
+            todos: 1,
+            enConsulta: 0,
+            porImprimir: 1,
+            saldoPendiente: 0,
+            entregasSemana: 0,
+            atrasados: 0,
+            eliminados: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/eliminados/99')) {
+        return new Response(JSON.stringify(deletedDetail), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('filtro=ELIMINADOS')) {
+        return new Response(
+          JSON.stringify({
+            content: [
+              {
+                id: 99,
+                numeroPedido: null,
+                clienteId: 5,
+                clienteDisplay: 'Cliente Eliminado',
+                fechaSolicitado: '2026-12-20',
+                fechaEstimada: null,
+                montoSena: 0,
+                montoPagado: 0,
+                montoTotal: null,
+                saldoPendiente: null,
+                medioPago: null,
+                estado: 'CANCELADO',
+                tieneExcepcion: false,
+                cantidadProductos: 1,
+              },
+            ],
+            page: 0,
+            size: 10,
+            totalElements: 1,
+            totalPages: 1,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/pedidos/paginado')) {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 10,
+            totalElements: 0,
+            totalPages: 0,
+            first: true,
+            last: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    render(<PedidosView />);
+
+    const eliminadosBtn = await screen.findByRole('button', { name: /Eliminados/i });
+    await user.click(eliminadosBtn);
+
+    const row = (await screen.findByText('Cliente Eliminado')).closest('tr') as HTMLElement;
+    expect(within(row).getByTitle('Sin número asignado')).toHaveTextContent('—');
+    expect(within(row).queryByText(/#\d+/)).not.toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Retomar pedido' }));
+
+    expect(await screen.findByRole('heading', { name: 'Retomar como nuevo pedido' })).toBeInTheDocument();
+    expect(screen.getByText(/Revisá y completá los datos faltantes/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Llavero dragón')).toBeInTheDocument();
+    expect(screen.getByText('Ningún cliente seleccionado')).toBeInTheDocument();
   });
 });

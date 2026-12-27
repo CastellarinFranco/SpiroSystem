@@ -32,6 +32,7 @@ import {
   listarPedidosPaginados,
   obtenerContadoresPedidos,
   obtenerPedido,
+  obtenerPedidoEliminado,
 } from './pedidosApi';
 import type {
   EstadoPedido,
@@ -55,6 +56,7 @@ const QUICK_FILTER_DEFS: ReadonlyArray<{ key: FiltroRapidoPedido; label: string 
   { key: 'SALDO_PENDIENTE', label: 'Con saldo pendiente' },
   { key: 'ENTREGAS_SEMANA', label: 'Entregas de la semana' },
   { key: 'ATRASADOS', label: 'Atrasados' },
+  { key: 'ELIMINADOS', label: 'Eliminados' },
 ];
 
 type SaldoFiltro = '' | 'con_saldo' | 'saldado';
@@ -90,6 +92,7 @@ export function PedidosView() {
     saldoPendiente: 0,
     entregasSemana: 0,
     atrasados: 0,
+    eliminados: 0,
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -180,11 +183,11 @@ export function PedidosView() {
         page,
         size: PAGE_SIZE,
         ...(quickFilter !== 'ALL' ? { filtro: quickFilter } : {}),
-        ...(filtroEstado ? { estado: filtroEstado } : {}),
+        ...(!isEliminadosView && filtroEstado ? { estado: filtroEstado } : {}),
         ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
-        ...(filtroSaldo ? { saldo: filtroSaldo } : {}),
-        ...(filtroMedio ? { medioPago: filtroMedio } : {}),
-        ...(orden !== 'fecha_desc' ? { orden } : {}),
+        ...(!isEliminadosView && filtroSaldo ? { saldo: filtroSaldo } : {}),
+        ...(!isEliminadosView && filtroMedio ? { medioPago: filtroMedio } : {}),
+        ...(!isEliminadosView && orden !== 'fecha_desc' ? { orden } : {}),
       },
       controller.signal,
     )
@@ -215,6 +218,8 @@ export function PedidosView() {
     };
   }, [page, quickFilter, filtroEstado, debouncedQ, filtroSaldo, filtroMedio, orden, reloadNonce]);
 
+  const isEliminadosView = quickFilter === 'ELIMINADOS';
+
   useEffect(() => {
     if (selectedId === null) {
       setDetail(null);
@@ -230,6 +235,31 @@ export function PedidosView() {
     }
     setDetailLoading(true);
     setDetailError(null);
+
+    if (isEliminadosView) {
+      obtenerPedidoEliminado(selectedId, controller.signal)
+        .then((pedidoDetail) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          setDetail(pedidoDetail);
+          setPagos([]);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+            return;
+          }
+          setDetailError(extractHumanErrorMessage(err, 'No se pudo cargar el detalle del pedido eliminado.'));
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setDetailLoading(false);
+          }
+        });
+      return () => {
+        controller.abort();
+      };
+    }
 
     Promise.all([
       obtenerPedido(selectedId, controller.signal),
@@ -257,7 +287,7 @@ export function PedidosView() {
     return () => {
       controller.abort();
     };
-  }, [selectedId, detailNonce]);
+  }, [selectedId, detailNonce, isEliminadosView]);
 
   const visiblePedidos = pageData.content;
 
@@ -268,6 +298,7 @@ export function PedidosView() {
     SALDO_PENDIENTE: contadores.saldoPendiente,
     ENTREGAS_SEMANA: contadores.entregasSemana,
     ATRASADOS: contadores.atrasados,
+    ELIMINADOS: contadores.eliminados ?? 0,
   };
 
   const activeFiltersCount =
@@ -282,6 +313,26 @@ export function PedidosView() {
     }
     setReloadNonce((n) => n + 1);
     setDetailNonce((n) => n + 1);
+  };
+
+  const openDeletedForRetake = async (id: number) => {
+    const reqId = ++actionRequestIdRef.current;
+    if (!detailLoading && detail && detail.id === id && isEliminadosView) {
+      setFormPageState({ open: true, mode: 'create', initialOrder: detail });
+      return;
+    }
+    try {
+      const loaded = await obtenerPedidoEliminado(id);
+      if (actionRequestIdRef.current !== reqId) {
+        return;
+      }
+      setFormPageState({ open: true, mode: 'create', initialOrder: loaded });
+    } catch (err: unknown) {
+      if (actionRequestIdRef.current !== reqId) {
+        return;
+      }
+      showToast(extractHumanErrorMessage(err, 'No se pudo cargar el pedido eliminado.'));
+    }
   };
 
   const openOrderForAction = async (
@@ -449,6 +500,10 @@ export function PedidosView() {
           onSaved={(saved) => {
             const wasEdit = formPageState.mode === 'edit';
             setFormPageState({ open: false, mode: 'create', initialOrder: null });
+            if (!wasEdit && quickFilter === 'ELIMINADOS') {
+              setQuickFilter('ALL');
+              setPage(0);
+            }
             refreshAll(saved.id);
             showToast(
               wasEdit
@@ -493,6 +548,9 @@ export function PedidosView() {
               className={`spiro-quick-pill ${active ? 'spiro-quick-pill--active' : ''}`}
               onClick={() => {
                 setPage(0);
+                if ((pill.key === 'ELIMINADOS') !== (quickFilter === 'ELIMINADOS')) {
+                  setSelectedId(null);
+                }
                 setQuickFilter(pill.key);
                 setFiltroEstado('');
                 if (pill.key === 'SALDO_PENDIENTE') {
@@ -536,7 +594,7 @@ export function PedidosView() {
                   id="f-p-q"
                   className="spiro-input"
                   type="search"
-                  placeholder="N°, cliente o producto..."
+                  placeholder={isEliminadosView ? 'Cliente o producto...' : 'N°, cliente o producto...'}
                   value={filtroQ}
                   onChange={(e) => {
                     setPage(0);
@@ -546,91 +604,98 @@ export function PedidosView() {
               </div>
             </div>
 
-            <div className="spiro-field">
-              <label htmlFor="f-p-estado">Estado</label>
-              <select
-                id="f-p-estado"
-                className="spiro-select"
-                value={filtroEstado}
-                onChange={(e) => {
-                  setPage(0);
-                  setFiltroEstado(e.target.value as EstadoPedido | '');
-                  if (quickFilter !== 'ALL') {
-                    setQuickFilter('ALL');
-                  }
-                }}
-              >
-                <option value="">Todos</option>
-                <option value="SOLICITADO">Solicitado</option>
-                <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
-                <option value="REALIZADO">Realizado</option>
-                <option value="ENTREGADO">Entregado</option>
-                <option value="CANCELADO">Cancelado</option>
-              </select>
-            </div>
+            {!isEliminadosView && (
+              <>
+                <div className="spiro-field">
+                  <label htmlFor="f-p-estado">Estado</label>
+                  <select
+                    id="f-p-estado"
+                    className="spiro-select"
+                    value={filtroEstado}
+                    onChange={(e) => {
+                      setPage(0);
+                      setFiltroEstado(e.target.value as EstadoPedido | '');
+                      if (quickFilter !== 'ALL') {
+                        setQuickFilter('ALL');
+                      }
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="SOLICITADO">Solicitado</option>
+                    <option value="PENDIENTE_IMPRESION">Pendiente de impresión</option>
+                    <option value="REALIZADO">Realizado</option>
+                    <option value="ENTREGADO">Entregado</option>
+                    <option value="CANCELADO">Cancelado</option>
+                  </select>
+                </div>
 
-            <div className="spiro-field">
-              <label htmlFor="f-p-saldo">Saldo</label>
-              <select
-                id="f-p-saldo"
-                className="spiro-select"
-                value={filtroSaldo}
-                onChange={(e) => {
-                  setPage(0);
-                  setFiltroSaldo(e.target.value as SaldoFiltro);
-                  if (quickFilter === 'SALDO_PENDIENTE') {
-                    setQuickFilter('ALL');
-                  }
-                }}
-              >
-                <option value="">Todos</option>
-                <option value="con_saldo">Con saldo pendiente</option>
-                <option value="saldado">Saldado</option>
-              </select>
-            </div>
+                <div className="spiro-field">
+                  <label htmlFor="f-p-saldo">Saldo</label>
+                  <select
+                    id="f-p-saldo"
+                    className="spiro-select"
+                    value={filtroSaldo}
+                    onChange={(e) => {
+                      setPage(0);
+                      setFiltroSaldo(e.target.value as SaldoFiltro);
+                      if (quickFilter === 'SALDO_PENDIENTE') {
+                        setQuickFilter('ALL');
+                      }
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="con_saldo">Con saldo pendiente</option>
+                    <option value="saldado">Saldado</option>
+                  </select>
+                </div>
 
-            <div className="spiro-field">
-              <label htmlFor="f-p-medio">Medio de pago</label>
-              <select
-                id="f-p-medio"
-                className="spiro-select"
-                value={filtroMedio}
-                onChange={(e) => {
-                  setPage(0);
-                  setFiltroMedio(e.target.value as MedioPago | '');
-                }}
-              >
-                <option value="">Todos</option>
-                <option value="EFECTIVO">Efectivo</option>
-                <option value="TRANSFERENCIA">Transferencia</option>
-                <option value="MIXTO">Mixto</option>
-              </select>
-            </div>
+                <div className="spiro-field">
+                  <label htmlFor="f-p-medio">Medio de pago</label>
+                  <select
+                    id="f-p-medio"
+                    className="spiro-select"
+                    value={filtroMedio}
+                    onChange={(e) => {
+                      setPage(0);
+                      setFiltroMedio(e.target.value as MedioPago | '');
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="EFECTIVO">Efectivo</option>
+                    <option value="TRANSFERENCIA">Transferencia</option>
+                    <option value="MIXTO">Mixto</option>
+                  </select>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="spiro-filters-footer">
             <div className="spiro-filters-footer-left">
-              <div className="spiro-inline-sort">
-                <label htmlFor="f-p-orden">Ordenar por</label>
-                <select
-                  id="f-p-orden"
-                  className="spiro-select spiro-select--compact"
-                  value={orden}
-                  onChange={(e) => {
-                    setPage(0);
-                    setOrden(e.target.value as PedidoOrden);
-                  }}
-                >
-                  <option value="fecha_desc">Fecha (más recientes)</option>
-                  <option value="fecha_asc">Fecha (más antiguos)</option>
-                  <option value="entrega_asc">Entrega más próxima</option>
-                  <option value="monto_desc">Monto (mayor a menor)</option>
-                  <option value="monto_asc">Monto (menor a mayor)</option>
-                  <option value="estado">Estado (agrupado)</option>
-                </select>
-              </div>
+              {!isEliminadosView && (
+                <div className="spiro-inline-sort">
+                  <label htmlFor="f-p-orden">Ordenar por</label>
+                  <select
+                    id="f-p-orden"
+                    className="spiro-select spiro-select--compact"
+                    value={orden}
+                    onChange={(e) => {
+                      setPage(0);
+                      setOrden(e.target.value as PedidoOrden);
+                    }}
+                  >
+                    <option value="fecha_desc">Fecha (más recientes)</option>
+                    <option value="fecha_asc">Fecha (más antiguos)</option>
+                    <option value="entrega_asc">Entrega más próxima</option>
+                    <option value="monto_desc">Monto (mayor a menor)</option>
+                    <option value="monto_asc">Monto (menor a mayor)</option>
+                    <option value="estado">Estado (agrupado)</option>
+                  </select>
+                </div>
+              )}
               <span className="spiro-results-count">
-                Mostrando {visiblePedidos.length} de {pageData.totalElements} pedidos
+                Mostrando {visiblePedidos.length} de {pageData.totalElements}{' '}
+                {isEliminadosView ? 'pedidos eliminados' : 'pedidos'}
               </span>
             </div>
             <button
@@ -672,8 +737,14 @@ export function PedidosView() {
             </div>
           ) : visiblePedidos.length === 0 ? (
             <div className="spiro-empty-state">
-              <strong>No hay pedidos para mostrar</strong>
-              <span>Probá cambiando los filtros o cargá un pedido nuevo.</span>
+              <strong>
+                {isEliminadosView ? 'No hay pedidos eliminados' : 'No hay pedidos para mostrar'}
+              </strong>
+              <span>
+                {isEliminadosView
+                  ? 'Cuando elimines un pedido quedará guardado aquí sin número para poder retomarlo.'
+                  : 'Probá cambiando los filtros o cargá un pedido nuevo.'}
+              </span>
             </div>
           ) : (
             <div className="spiro-table-wrap">
@@ -687,7 +758,9 @@ export function PedidosView() {
                     <th className="num">Total</th>
                     <th className="num spiro-hide-on-split">Saldo adeudado</th>
                     <th>Estado</th>
-                    <th className="spiro-entregado-cell spiro-hide-on-split">Entregado</th>
+                    {!isEliminadosView && (
+                      <th className="spiro-entregado-cell spiro-hide-on-split">Entregado</th>
+                    )}
                     <th className="actions-col spiro-hide-on-split">Acciones</th>
                   </tr>
                 </thead>
@@ -695,7 +768,7 @@ export function PedidosView() {
                   {visiblePedidos.map((p) => {
                     const selected = p.id === selectedId;
                     const closed = p.estado === 'ENTREGADO' || p.estado === 'CANCELADO';
-                    const overdue = isPedidoAtrasado(p);
+                    const overdue = !isEliminadosView && isPedidoAtrasado(p);
                     return (
                       <tr
                         key={p.id}
@@ -710,7 +783,13 @@ export function PedidosView() {
                         }}
                       >
                         <td className="num">
-                          <strong>#{p.numeroPedido}</strong>
+                          {p.numeroPedido === null ? (
+                            <span className="spiro-muted-dash" title="Sin número asignado">
+                              —
+                            </span>
+                          ) : (
+                            <strong>#{p.numeroPedido}</strong>
+                          )}
                         </td>
                         <td>
                           <span className="spiro-primary-name">{p.clienteDisplay}</span>
@@ -727,55 +806,63 @@ export function PedidosView() {
                           {p.montoTotal === null ? 'A cotizar' : formatMoney(p.saldoPendiente)}
                         </td>
                         <td>
-                          <StatusBadge status={p.estado} />
-                        </td>
-                        <td
-                          className="spiro-entregado-cell spiro-hide-on-split"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {p.estado === 'ENTREGADO' ? (
-                            <label
-                              className="spiro-entregado-check-label spiro-entregado-check-label--done"
-                              title="Pedido concluido y entregado"
-                            >
-                              <input
-                                type="checkbox"
-                                checked
-                                disabled
-                                aria-label={`Pedido #${p.numeroPedido} entregado`}
-                              />
-                              <span>Concluido</span>
-                            </label>
-                          ) : p.estado === 'CANCELADO' || p.estado === 'SOLICITADO' ? (
-                            <span
-                              className="spiro-muted-dash"
-                              title={
-                                p.estado === 'SOLICITADO'
-                                  ? 'Pasá el pedido a producción para habilitar la entrega'
-                                  : undefined
-                              }
-                            >
-                              —
+                          {isEliminadosView ? (
+                            <span className="spiro-status-badge spiro-status-badge--danger">
+                              Eliminado
                             </span>
                           ) : (
-                            <label
-                              className="spiro-entregado-check-label"
-                              title="Marcar como entregado y dar por finalizado"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={false}
-                                aria-label={`Marcar pedido #${p.numeroPedido} como entregado`}
-                                onChange={() =>
-                                  void openOrderForAction(p.id, (loaded) =>
-                                    setEntregarTarget(loaded),
-                                  )
-                                }
-                              />
-                              <span>Entregar</span>
-                            </label>
+                            <StatusBadge status={p.estado} />
                           )}
                         </td>
+                        {!isEliminadosView && (
+                          <td
+                            className="spiro-entregado-cell spiro-hide-on-split"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {p.estado === 'ENTREGADO' ? (
+                              <label
+                                className="spiro-entregado-check-label spiro-entregado-check-label--done"
+                                title="Pedido concluido y entregado"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked
+                                  disabled
+                                  aria-label={`Pedido #${p.numeroPedido} entregado`}
+                                />
+                                <span>Concluido</span>
+                              </label>
+                            ) : p.estado === 'CANCELADO' || p.estado === 'SOLICITADO' ? (
+                              <span
+                                className="spiro-muted-dash"
+                                title={
+                                  p.estado === 'SOLICITADO'
+                                    ? 'Pasá el pedido a producción para habilitar la entrega'
+                                    : undefined
+                                }
+                              >
+                                —
+                              </span>
+                            ) : (
+                              <label
+                                className="spiro-entregado-check-label"
+                                title="Marcar como entregado y dar por finalizado"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={false}
+                                  aria-label={`Marcar pedido #${p.numeroPedido} como entregado`}
+                                  onChange={() =>
+                                    void openOrderForAction(p.id, (loaded) =>
+                                      setEntregarTarget(loaded),
+                                    )
+                                  }
+                                />
+                                <span>Entregar</span>
+                              </label>
+                            )}
+                          </td>
+                        )}
                         <td
                           className="actions-col spiro-hide-on-split"
                           onClick={(e) => e.stopPropagation()}
@@ -788,49 +875,61 @@ export function PedidosView() {
                             >
                               Ver
                             </button>
-                            {canQuickSettleDelivered(p) && (
+                            {isEliminadosView ? (
                               <button
                                 type="button"
-                                className="spiro-btn spiro-btn--gold spiro-btn--sm"
-                                onClick={() =>
-                                  void openOrderForAction(p.id, (loaded) => {
-                                    setCambiarEstadoInitialAction('abono-total');
-                                    setCambiarEstadoTarget(loaded);
-                                  })
-                                }
+                                className="spiro-btn spiro-btn--wine spiro-btn--sm"
+                                onClick={() => void openDeletedForRetake(p.id)}
                               >
-                                Abonó total
+                                Retomar pedido
                               </button>
-                            )}
-                            {!closed && (
+                            ) : (
                               <>
-                                <button
-                                  type="button"
-                                  className="spiro-btn spiro-btn--gold spiro-btn--sm"
-                                  onClick={() =>
-                                    void openOrderForAction(p.id, (loaded) => {
-                                      setCambiarEstadoInitialAction(null);
-                                      setCambiarEstadoTarget(loaded);
-                                    })
-                                  }
-                                >
-                                  Cambiar estado
-                                </button>
-                                <button
-                                  type="button"
-                                  className="spiro-btn spiro-btn--neutral spiro-btn--sm"
-                                  onClick={() =>
-                                    void openOrderForAction(p.id, (loaded) =>
-                                      setFormPageState({
-                                        open: true,
-                                        mode: 'edit',
-                                        initialOrder: loaded,
-                                      }),
-                                    )
-                                  }
-                                >
-                                  Editar
-                                </button>
+                                {canQuickSettleDelivered(p) && (
+                                  <button
+                                    type="button"
+                                    className="spiro-btn spiro-btn--gold spiro-btn--sm"
+                                    onClick={() =>
+                                      void openOrderForAction(p.id, (loaded) => {
+                                        setCambiarEstadoInitialAction('abono-total');
+                                        setCambiarEstadoTarget(loaded);
+                                      })
+                                    }
+                                  >
+                                    Abonó total
+                                  </button>
+                                )}
+                                {!closed && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="spiro-btn spiro-btn--gold spiro-btn--sm"
+                                      onClick={() =>
+                                        void openOrderForAction(p.id, (loaded) => {
+                                          setCambiarEstadoInitialAction(null);
+                                          setCambiarEstadoTarget(loaded);
+                                        })
+                                      }
+                                    >
+                                      Cambiar estado
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="spiro-btn spiro-btn--neutral spiro-btn--sm"
+                                      onClick={() =>
+                                        void openOrderForAction(p.id, (loaded) =>
+                                          setFormPageState({
+                                            open: true,
+                                            mode: 'edit',
+                                            initialOrder: loaded,
+                                          }),
+                                        )
+                                      }
+                                    >
+                                      Editar
+                                    </button>
+                                  </>
+                                )}
                               </>
                             )}
                           </div>
@@ -864,17 +963,39 @@ export function PedidosView() {
             <div className="spiro-card-header">
               <div>
                 <h2 className="spiro-card-title">
-                  {detail ? `Pedido #${detail.numeroPedido}` : 'Detalle del pedido'}
+                  {detail
+                    ? isEliminadosView || detail.numeroPedido === null
+                      ? 'Pedido eliminado'
+                      : `Pedido #${detail.numeroPedido}`
+                    : 'Detalle del pedido'}
                 </h2>
                 <span className="spiro-secondary-meta">
                   {detail
-                    ? `${detail.clienteDisplay} · Entrega est.: ${formatDateShort(detail.fechaEstimada)}`
+                    ? isEliminadosView
+                      ? `${detail.clienteDisplay} · Sin número asignado`
+                      : `${detail.clienteDisplay} · Entrega est.: ${formatDateShort(detail.fechaEstimada)}`
                     : '—'}
                 </span>
               </div>
 
               <div className="spiro-detail-header-actions">
-                {detail && !detailLoading && !detailError && detail.estado !== 'CANCELADO' && detail.estado !== 'SOLICITADO' && (
+                {detail && !detailLoading && !detailError && isEliminadosView && (
+                  <button
+                    type="button"
+                    className="spiro-btn spiro-btn--wine spiro-btn--sm"
+                    onClick={() =>
+                      setFormPageState({
+                        open: true,
+                        mode: 'create',
+                        initialOrder: detail,
+                      })
+                    }
+                  >
+                    Retomar como pedido
+                  </button>
+                )}
+
+                {detail && !detailLoading && !detailError && !isEliminadosView && detail.estado !== 'CANCELADO' && detail.estado !== 'SOLICITADO' && (
                   <label
                     className={`spiro-entregado-check-label ${detail.estado === 'ENTREGADO' ? 'spiro-entregado-check-label--done' : ''}`}
                   >
@@ -889,7 +1010,7 @@ export function PedidosView() {
                   </label>
                 )}
 
-                {detail && !detailLoading && !detailError && canQuickSettleDelivered(detail) && (
+                {detail && !detailLoading && !detailError && !isEliminadosView && canQuickSettleDelivered(detail) && (
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--gold spiro-btn--sm"
@@ -902,7 +1023,7 @@ export function PedidosView() {
                   </button>
                 )}
 
-                {detail && !detailLoading && !detailError && !detailClosed && (
+                {detail && !detailLoading && !detailError && !isEliminadosView && !detailClosed && (
                   <>
                     <button
                       type="button"
@@ -931,7 +1052,7 @@ export function PedidosView() {
                   </>
                 )}
 
-                {detail && !detailLoading && !detailError && (
+                {detail && !detailLoading && !detailError && !isEliminadosView && (
                   <button
                     type="button"
                     className="spiro-btn spiro-btn--danger spiro-btn--sm"
@@ -1020,7 +1141,7 @@ export function PedidosView() {
                             Subtotal: {formatMoney(item.subtotal)}
                           </span>
                         </div>
-                        {detailClosed || item.estadoProducto === 'CANCELADO' ? (
+                        {isEliminadosView || detailClosed || item.estadoProducto === 'CANCELADO' ? (
                           <StatusBadge status={item.estadoProducto} />
                         ) : (
                           <select
@@ -1051,7 +1172,7 @@ export function PedidosView() {
                     <h3 className="spiro-section-subtitle" style={{ margin: 0 }}>
                       Pagos registrados
                     </h3>
-                    {detail.estado !== 'CANCELADO' && (
+                    {!isEliminadosView && detail.estado !== 'CANCELADO' && (
                       <button
                         type="button"
                         className="spiro-btn spiro-btn--wine spiro-btn--sm"

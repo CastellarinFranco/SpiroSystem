@@ -103,6 +103,13 @@ export function obtenerPedido(id: number, signal?: AbortSignal): Promise<PedidoD
   });
 }
 
+export function obtenerPedidoEliminado(id: number, signal?: AbortSignal): Promise<PedidoDetalle> {
+  return apiRequest<PedidoDetalle>(`/pedidos/eliminados/${id}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
 export function crearPedido(payload: PedidoRequest): Promise<PedidoDetalle> {
   return apiRequest<PedidoDetalle>('/pedidos', {
     method: 'POST',
