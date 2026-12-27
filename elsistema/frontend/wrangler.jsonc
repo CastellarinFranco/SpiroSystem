@@ -1,7 +1,8 @@
 {
-  "name": "spirosystem-frontend",
+  "name": "spirosystem",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-25",
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
