@@ -83,6 +83,7 @@ class TrabajoImpresionServiceTest {
         Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.SOLICITADO);
         PedidoProducto prod = pedido.getProductos().get(0);
         when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L)).thenReturn(Optional.of(prod));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> {
             TrabajoImpresion t = inv.getArgument(0);
             t.setId(500L);
@@ -118,6 +119,7 @@ class TrabajoImpresionServiceTest {
         Pedido cancelado = buildPedido(EstadoPedido.CANCELADO, EstadoProducto.CANCELADO);
         when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
                 .thenReturn(Optional.of(cancelado.getProductos().get(0)));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(cancelado));
         assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
                 100L, EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
         ))).isInstanceOf(BadRequestException.class);
@@ -125,6 +127,7 @@ class TrabajoImpresionServiceTest {
         Pedido entregado = buildPedido(EstadoPedido.ENTREGADO, EstadoProducto.REALIZADO);
         when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
                 .thenReturn(Optional.of(entregado.getProductos().get(0)));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(entregado));
         assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
                 100L, EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
         ))).isInstanceOf(BadRequestException.class);
@@ -142,6 +145,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(501L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(enProduccion));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TrabajoImpresionResponse done = trabajoImpresionService.actualizar(501L, new ActualizarTrabajoImpresionRequest(
@@ -153,7 +157,7 @@ class TrabajoImpresionServiceTest {
         assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.REALIZADO);
         assertThat(enProduccion.getEstado()).isEqualTo(EstadoPedido.REALIZADO);
 
-        // Pedido en SOLICITADO sin sena >= 50% ni excepcionSena -> 422 RN-PE-03
+        // Pedido en SOLICITADO bloquea transiciones de estado en trabajos (debe pasar a produccion primero)
         Pedido sinSena = buildPedido(EstadoPedido.SOLICITADO, EstadoProducto.IMPRIMIENDO);
         sinSena.setMontoPagado(BigDecimal.ZERO);
         sinSena.setExcepcionSena(false);
@@ -163,12 +167,12 @@ class TrabajoImpresionServiceTest {
                 .estado(EstadoTrabajo.IMPRIMIENDO)
                 .build();
         when(trabajoImpresionRepository.findByIdActivaConContexto(502L)).thenReturn(Optional.of(trabajoSolicitado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(sinSena));
 
         assertThatThrownBy(() -> trabajoImpresionService.actualizar(502L, new ActualizarTrabajoImpresionRequest(
                 EstadoTrabajo.IMPRESO, null, null, null, ResultadoBitacora.BIEN, null, null, null, null
         )))
-                .isInstanceOf(BusinessRuleException.class)
-                .satisfies(ex -> assertThat(((BusinessRuleException) ex).getRuleCode()).isEqualTo("RN-PE-03"));
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
@@ -184,6 +188,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(503L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
         when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L)).thenReturn(List.of(trabajo));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -217,6 +222,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(504L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
         when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L)).thenReturn(List.of(trabajo));
 
         trabajoImpresionService.eliminar(504L);
@@ -256,6 +262,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(505L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(entregado));
 
         // Intentar cambiar estado en pedido entregado falla
         assertThatThrownBy(() -> trabajoImpresionService.actualizar(505L, new ActualizarTrabajoImpresionRequest(
@@ -292,6 +299,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(506L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(realizado));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TrabajoImpresionResponse reverted = trabajoImpresionService.actualizar(506L, new ActualizarTrabajoImpresionRequest(
@@ -333,6 +341,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(507L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(realizado));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TrabajoImpresionResponse editedNotes = trabajoImpresionService.actualizar(507L, new ActualizarTrabajoImpresionRequest(
@@ -381,6 +390,7 @@ class TrabajoImpresionServiceTest {
                 .estado(EstadoTrabajo.IMPRIMIENDO)
                 .build();
         when(trabajoImpresionRepository.findByIdActivaConContexto(602L)).thenReturn(Optional.of(impresoOk));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(realizado));
         when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L))
                 .thenReturn(List.of(impresoOk, imprimiendo));
 
@@ -395,6 +405,7 @@ class TrabajoImpresionServiceTest {
         Pedido solicitado = buildPedido(EstadoPedido.SOLICITADO, EstadoProducto.SOLICITADO);
         when(pedidoProductoRepository.findByIdAndActivoTrueAndPedidoActivoTrue(100L))
                 .thenReturn(Optional.of(solicitado.getProductos().get(0)));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(solicitado));
 
         assertThatThrownBy(() -> trabajoImpresionService.crear(new TrabajoImpresionRequest(
                 100L, EstadoTrabajo.IMPRIMIENDO, null, null, null, null, null, null, null, null
@@ -416,6 +427,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(700L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
 
         assertThatThrownBy(() -> trabajoImpresionService.actualizar(700L, new ActualizarTrabajoImpresionRequest(
                 EstadoTrabajo.IMPRESO, null, null, null, null, null, null, start, beforeStart
@@ -442,6 +454,7 @@ class TrabajoImpresionServiceTest {
                 .build();
 
         when(trabajoImpresionRepository.findByIdActivaConContexto(701L)).thenReturn(Optional.of(trabajo));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
         when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L)).thenReturn(List.of(trabajo));
         when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -455,5 +468,97 @@ class TrabajoImpresionServiceTest {
                 EstadoTrabajo.IMPRESO, null, null, null, null, null, null, start, after
         ));
         assertThat(done.fechaFin()).isEqualTo(after);
+    }
+
+    @Test
+    void reprintWorkflowKeepsItemAndOrderInProgressDespiteHistoricalImpresoJobAndLocksPedido() {
+        Pedido pedido = buildPedido(EstadoPedido.PENDIENTE_IMPRESION, EstadoProducto.PENDIENTE_IMPRESION);
+        PedidoProducto prod = pedido.getProductos().get(0);
+        TrabajoImpresion historicoImpreso = TrabajoImpresion.builder()
+                .id(800L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.IMPRESO)
+                .fechaFin(Instant.parse("2026-12-09T14:00:00Z"))
+                .build();
+        TrabajoImpresion reimpresion = TrabajoImpresion.builder()
+                .id(801L)
+                .pedidoProducto(prod)
+                .estado(EstadoTrabajo.PENDIENTE)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(801L)).thenReturn(Optional.of(reimpresion));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(pedido));
+        when(trabajoImpresionRepository.findAllByPedidoProductoIdAndActivoTrue(100L))
+                .thenReturn(List.of(historicoImpreso, reimpresion));
+        when(trabajoImpresionRepository.save(any(TrabajoImpresion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // Starting reprint keeps item IMPRIMIENDO and order PENDIENTE_IMPRESION (not REALIZADO)
+        trabajoImpresionService.actualizar(801L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRIMIENDO, null, null, null, null, null, null, null, null
+        ));
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.IMPRIMIENDO);
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+        verify(pedidoRepository).findByIdAndActivoTrueForUpdate(10L);
+
+        // Reverting reprint to PENDIENTE keeps item PENDIENTE_IMPRESION
+        trabajoImpresionService.actualizar(801L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.PENDIENTE, null, null, null, null, null, null, null, null
+        ));
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+
+        // Completing reprint promotes item & order to REALIZADO
+        trabajoImpresionService.actualizar(801L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRESO, null, null, null, null, null, null, null, null
+        ));
+        assertThat(prod.getEstadoProducto()).isEqualTo(EstadoProducto.REALIZADO);
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.REALIZADO);
+    }
+
+    @Test
+    void actualizarBlocksStateChangeOnSolicitadoAndEliminarSkipsSyncOnSolicitadoOrCanceledItem() {
+        Pedido solicitado = buildPedido(EstadoPedido.SOLICITADO, EstadoProducto.SOLICITADO);
+        PedidoProducto prodSol = solicitado.getProductos().get(0);
+        TrabajoImpresion jobSol = TrabajoImpresion.builder()
+                .id(810L)
+                .pedidoProducto(prodSol)
+                .estado(EstadoTrabajo.IMPRESO)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(810L)).thenReturn(Optional.of(jobSol));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(solicitado));
+
+        assertThatThrownBy(() -> trabajoImpresionService.actualizar(810L, new ActualizarTrabajoImpresionRequest(
+                EstadoTrabajo.IMPRIMIENDO, null, null, null, null, null, null, null, null
+        ))).isInstanceOf(BadRequestException.class);
+
+        trabajoImpresionService.eliminar(810L);
+        assertThat(jobSol.isActivo()).isFalse();
+        assertThat(prodSol.getEstadoProducto()).isEqualTo(EstadoProducto.SOLICITADO);
+        assertThat(solicitado.getEstado()).isEqualTo(EstadoPedido.SOLICITADO);
+
+        // Deleting historical job on a CANCELED sibling item must not downgrade REALIZADO order
+        Pedido realizado = buildPedido(EstadoPedido.REALIZADO, EstadoProducto.REALIZADO);
+        PedidoProducto itemCancelado = PedidoProducto.builder()
+                .id(102L)
+                .descripcionProducto("Cancelado")
+                .cantidad(1)
+                .estadoProducto(EstadoProducto.CANCELADO)
+                .build();
+        realizado.agregarProducto(itemCancelado);
+        TrabajoImpresion jobCancelado = TrabajoImpresion.builder()
+                .id(811L)
+                .pedidoProducto(itemCancelado)
+                .estado(EstadoTrabajo.IMPRESO)
+                .build();
+
+        when(trabajoImpresionRepository.findByIdActivaConContexto(811L)).thenReturn(Optional.of(jobCancelado));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(10L)).thenReturn(Optional.of(realizado));
+
+        trabajoImpresionService.eliminar(811L);
+        assertThat(jobCancelado.isActivo()).isFalse();
+        assertThat(itemCancelado.getEstadoProducto()).isEqualTo(EstadoProducto.CANCELADO);
+        assertThat(realizado.getEstado()).isEqualTo(EstadoPedido.REALIZADO);
     }
 }

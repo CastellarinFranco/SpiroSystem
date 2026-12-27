@@ -2306,4 +2306,70 @@ describe('PedidosView', () => {
     expect(screen.getByDisplayValue('Llavero dragón')).toBeInTheDocument();
     expect(screen.getByText('Ningún cliente seleccionado')).toBeInTheDocument();
   });
+
+  it('rejects sub-cent and >2-decimal deposit in PedidoFormView and deduplicates exception notes', async () => {
+    const { mergeExceptionNotes } = await import('./pedidoHelpers');
+    expect(mergeExceptionNotes('Familiar · Retira hoy', 'familiar')).toBe('Familiar · Retira hoy');
+    expect(mergeExceptionNotes('Urgente', 'Amigo')).toBe('Urgente · Amigo');
+
+    const { details } = createPedidosFixture();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+    await screen.findByText('Nuevo pedido');
+    await user.click(screen.getByRole('button', { name: /Nuevo pedido/i }));
+
+    await user.type(screen.getByLabelText('Precio unitario ($)'), '1000');
+    await user.click(screen.getByLabelText(/Abonó seña/i));
+    const senaInput = screen.getByLabelText(/Seña abonada/i);
+
+    await user.clear(senaInput);
+    await user.type(senaInput, '0.004');
+    expect(screen.getByText(/hasta 2 decimales/i)).toBeInTheDocument();
+
+    await user.clear(senaInput);
+    await user.type(senaInput, '500.123');
+    expect(screen.getByText(/hasta 2 decimales/i)).toBeInTheDocument();
+  });
+
+  it('does not hijack Enter key on buttons inside Pedidos table rows', async () => {
+    const { details } = createPedidosFixture();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        const pagedOrCounts = respondPedidosListOrCounters(url, details);
+        if (pagedOrCounts) return pagedOrCounts;
+        if (url === '/api/v1/pedidos/75') {
+          return new Response(JSON.stringify(details[75]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    const user = userEvent.setup();
+    render(<PedidosView />);
+    await waitFor(() => {
+      expect(screen.getByText('Carlos Ruiz')).toBeInTheDocument();
+    });
+
+    const row = screen.getByText('Carlos Ruiz').closest('tr') as HTMLElement;
+    const editarBtn = within(row).getByRole('button', { name: 'Editar' });
+    editarBtn.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('heading', { name: /Editar pedido #75/i })).toBeInTheDocument();
+  });
 });

@@ -130,6 +130,12 @@
   color: var(--text-on-wine);
 }
 
+.spiro-filter-pill--active:hover {
+  background-color: var(--brand-wine-hover);
+  border-color: var(--brand-wine-hover);
+  color: var(--text-on-wine);
+}
+
 .spiro-log-entry {
   padding: var(--space-3);
   border: 1px solid var(--border-subtle);

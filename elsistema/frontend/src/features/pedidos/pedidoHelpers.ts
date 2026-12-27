@@ -25,11 +25,25 @@ export function mergeExceptionNotes(
   existing: string | null | undefined,
   extra: string | null | undefined,
 ): string | null {
-  const merged = [existing, extra]
-    .filter((part): part is string => Boolean(part && part.trim()))
-    .map((part) => part.trim())
-    .join(' · ');
-  return merged || null;
+  const seen = new Set<string>();
+  const uniqueParts: string[] = [];
+  for (const raw of [existing, extra]) {
+    if (!raw) {
+      continue;
+    }
+    for (const part of raw.split(' · ')) {
+      const trimmed = part.trim();
+      if (!trimmed) {
+        continue;
+      }
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueParts.push(trimmed);
+      }
+    }
+  }
+  return uniqueParts.length > 0 ? uniqueParts.join(' · ') : null;
 }
 
 export function todayIso(): string {

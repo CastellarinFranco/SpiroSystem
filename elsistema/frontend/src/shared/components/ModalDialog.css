@@ -12,6 +12,7 @@
 }
 
 .spiro-modal-backdrop--closing {
+  pointer-events: none;
   animation: spiroBackdropOut 160ms var(--ease-out) forwards;
 }
 
@@ -27,6 +28,10 @@
   box-shadow: var(--shadow-md);
   overflow: hidden;
   animation: spiroModalIn var(--duration-base) var(--ease-out);
+}
+
+.spiro-modal-panel:focus {
+  outline: none;
 }
 
 .spiro-modal-panel--sm {

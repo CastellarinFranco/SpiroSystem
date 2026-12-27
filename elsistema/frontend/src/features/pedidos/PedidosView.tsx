@@ -137,6 +137,7 @@ export function PedidosView() {
     productoId: number;
     estadoProducto: EstadoProducto;
     message: string;
+    error?: string | null;
   } | null>(null);
   const [prodExcBusy, setProdExcBusy] = useState(false);
   const [voidPagoTarget, setVoidPagoTarget] = useState<{ pedidoId: number; pago: PagoPedido } | null>(null);
@@ -147,6 +148,12 @@ export function PedidosView() {
   const actionRequestIdRef = useRef(0);
   const [busyProductoIds, setBusyProductoIds] = useState<Record<number, boolean>>({});
   const { toastMessage, showToast } = useToast();
+
+  useEffect(() => {
+    return () => {
+      actionRequestIdRef.current++;
+    };
+  }, []);
 
   useEffect(() => {
     if (!filtroQ) {
@@ -369,7 +376,7 @@ export function PedidosView() {
     setBusyProductoIds((prev) => ({ ...prev, [productoId]: true }));
     try {
       const updated = await actualizarEstadoProducto(pedidoId, productoId, estadoProducto);
-      setDetail(updated);
+      setDetail((curr) => (curr?.id === updated.id ? updated : curr));
       setReloadNonce((n) => n + 1);
       showToast('Estado del producto actualizado.');
     } catch (err: unknown) {
@@ -401,23 +408,26 @@ export function PedidosView() {
   };
 
   const handleConfirmProdExc = async (notas: string | null) => {
-    if (!pendingProdExc) {
+    if (!pendingProdExc || prodExcBusy) {
       return;
     }
     const { pedido, productoId, estadoProducto } = pendingProdExc;
     setProdExcBusy(true);
+    setPendingProdExc((curr) => (curr ? { ...curr, error: null } : null));
     let updatedPedido = pedido;
     try {
-      const payload = buildPedidoUpdatePayload(pedido, {
-        excepcionSena: true,
-        notasExcepcion: mergeExceptionNotes(pedido.notasExcepcion, notas),
-      });
-      updatedPedido = await actualizarPedido(pedido.id, payload);
-      setDetail(updatedPedido);
-      setPendingProdExc((curr) => (curr ? { ...curr, pedido: updatedPedido } : null));
+      if (!pedido.excepcionSena) {
+        const payload = buildPedidoUpdatePayload(pedido, {
+          excepcionSena: true,
+          notasExcepcion: mergeExceptionNotes(pedido.notasExcepcion, notas),
+        });
+        updatedPedido = await actualizarPedido(pedido.id, payload);
+        setDetail((curr) => (curr?.id === updatedPedido.id ? updatedPedido : curr));
+        setPendingProdExc((curr) => (curr ? { ...curr, pedido: updatedPedido } : null));
+      }
       const updated = await actualizarEstadoProducto(pedido.id, productoId, estadoProducto);
       setPendingProdExc(null);
-      setDetail(updated);
+      setDetail((curr) => (curr?.id === updated.id ? updated : curr));
       setReloadNonce((n) => n + 1);
       showToast('Estado del producto actualizado.');
     } catch (err: unknown) {
@@ -429,11 +439,12 @@ export function PedidosView() {
                 ...curr,
                 pedido: updatedPedido,
                 message: `La excepción quedó guardada, pero falló el cambio del producto: ${msg}`,
+                error: null,
               }
             : null,
         );
       } else {
-        showToast(msg);
+        setPendingProdExc((curr) => (curr ? { ...curr, error: msg } : null));
       }
     } finally {
       setProdExcBusy(false);
@@ -528,9 +539,10 @@ export function PedidosView() {
         <button
           type="button"
           className="spiro-btn spiro-btn--wine"
-          onClick={() =>
-            setFormPageState({ open: true, mode: 'create', initialOrder: null })
-          }
+          onClick={() => {
+            actionRequestIdRef.current++;
+            setFormPageState({ open: true, mode: 'create', initialOrder: null });
+          }}
         >
           <PlusIcon />
           Nuevo pedido
@@ -776,6 +788,9 @@ export function PedidosView() {
                         tabIndex={0}
                         onClick={() => setSelectedId((curr) => (curr === p.id ? null : p.id))}
                         onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) {
+                            return;
+                          }
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setSelectedId((curr) => (curr === p.id ? null : p.id));
@@ -1282,6 +1297,7 @@ export function PedidosView() {
       <ExceptionConfirmModal
         open={pendingProdExc !== null}
         message={pendingProdExc?.message ?? ''}
+        error={pendingProdExc?.error ?? null}
         busy={prodExcBusy}
         onCancel={() => setPendingProdExc(null)}
         onConfirm={(notas) => void handleConfirmProdExc(notas)}

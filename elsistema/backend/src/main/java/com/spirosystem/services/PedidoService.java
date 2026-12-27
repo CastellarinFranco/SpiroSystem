@@ -311,18 +311,7 @@ public class PedidoService {
             }
         }
 
-        if (pedido.getEstado() == EstadoPedido.SOLICITADO
-                && (nextEstado == EstadoProducto.PENDIENTE_IMPRESION
-                || nextEstado == EstadoProducto.IMPRIMIENDO
-                || nextEstado == EstadoProducto.REALIZADO)) {
-            validateMinimumDeposit(
-                    pedido.getMontoTotal(),
-                    defaultZero(pedido.getMontoPagado()),
-                    pedido.isExcepcionSena()
-            );
-            pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
-        }
-
+        EstadoPedido previousOrderEstado = pedido.getEstado();
         producto.setEstadoProducto(nextEstado);
         if (previousEstado != nextEstado
                 && (previousEstado == EstadoProducto.CANCELADO
@@ -339,18 +328,46 @@ public class PedidoService {
                     defaultZero(pedido.getMontoPagado())
             ));
         }
+
+        if (previousOrderEstado == EstadoPedido.SOLICITADO
+                && (nextEstado == EstadoProducto.PENDIENTE_IMPRESION
+                || nextEstado == EstadoProducto.IMPRIMIENDO
+                || nextEstado == EstadoProducto.REALIZADO)) {
+            validateMinimumDeposit(
+                    pedido.getMontoTotal(),
+                    defaultZero(pedido.getMontoPagado()),
+                    pedido.isExcepcionSena()
+            );
+            pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+            if (pedido.getFechaEstimada() == null) {
+                LocalDate fechaBase = pedido.getFechaSenado() != null
+                        ? pedido.getFechaSenado()
+                        : (pedido.getFechaSolicitado() != null ? pedido.getFechaSolicitado() : BusinessTime.today());
+                pedido.setFechaEstimada(fechaBase.plusDays(DEFAULT_ESTIMATED_DAYS));
+            }
+        } else if (previousEstado == EstadoProducto.CANCELADO
+                && nextEstado != EstadoProducto.CANCELADO
+                && (previousOrderEstado == EstadoPedido.PENDIENTE_IMPRESION
+                || previousOrderEstado == EstadoPedido.REALIZADO)) {
+            validateMinimumDeposit(
+                    pedido.getMontoTotal(),
+                    defaultZero(pedido.getMontoPagado()),
+                    pedido.isExcepcionSena()
+            );
+        }
+
         if (pedido.getEstado() == EstadoPedido.REALIZADO) {
             if (nextEstado == EstadoProducto.PENDIENTE_IMPRESION
                     || nextEstado == EstadoProducto.IMPRIMIENDO) {
                 pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
-            } else if (nextEstado == EstadoProducto.SOLICITADO) {
+            } else if (nextEstado == EstadoProducto.SOLICITADO || nextEstado == EstadoProducto.CANCELADO) {
                 boolean allSolicitado = pedido.getProductos().stream()
                         .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
                         .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO);
                 pedido.setEstado(allSolicitado ? EstadoPedido.SOLICITADO : EstadoPedido.PENDIENTE_IMPRESION);
             }
         } else if (pedido.getEstado() == EstadoPedido.PENDIENTE_IMPRESION
-                && nextEstado == EstadoProducto.SOLICITADO) {
+                && (nextEstado == EstadoProducto.SOLICITADO || nextEstado == EstadoProducto.CANCELADO)) {
             boolean allSolicitado = pedido.getProductos().stream()
                     .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
                     .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO);
@@ -455,6 +472,7 @@ public class PedidoService {
     }
 
     private InitialPaymentPlan applyRequestToPedido(Pedido pedido, PedidoRequest request, boolean isCreate) {
+        EstadoPedido previousEstado = !isCreate ? pedido.getEstado() : null;
         EstadoPedido targetEstado = request.estado() != null
                 ? request.estado()
                 : (isCreate ? EstadoPedido.SOLICITADO : pedido.getEstado());
@@ -480,6 +498,25 @@ public class PedidoService {
             for (PedidoProducto producto : pedido.getProductos()) {
                 if (producto.isActivo() && producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
                     producto.setEstadoProducto(EstadoProducto.REALIZADO);
+                }
+            }
+        } else if (targetEstado == EstadoPedido.PENDIENTE_IMPRESION) {
+            List<PedidoProducto> vigentesParaPend = pedido.getProductos().stream()
+                    .filter(p -> p.isActivo() && p.getEstadoProducto() != EstadoProducto.CANCELADO)
+                    .toList();
+            if (previousEstado == EstadoPedido.SOLICITADO
+                    || (!vigentesParaPend.isEmpty() && vigentesParaPend.stream()
+                    .allMatch(p -> p.getEstadoProducto() == EstadoProducto.SOLICITADO))) {
+                for (PedidoProducto producto : vigentesParaPend) {
+                    if (producto.getEstadoProducto() == EstadoProducto.SOLICITADO) {
+                        producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+                    }
+                }
+            } else if (previousEstado == EstadoPedido.REALIZADO
+                    && !vigentesParaPend.isEmpty()
+                    && vigentesParaPend.stream().allMatch(p -> p.getEstadoProducto() == EstadoProducto.REALIZADO)) {
+                for (PedidoProducto producto : vigentesParaPend) {
+                    producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
                 }
             }
         }

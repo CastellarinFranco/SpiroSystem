@@ -19,6 +19,15 @@ function prefersInstantClose(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
 /**
  * Centered accessible modal dialog with symmetric open/close animations.
  */
@@ -36,6 +45,7 @@ export function ModalDialog({
   const closeTimerRef = useRef<number | null>(null);
   const backdropMouseDownRef = useRef(false);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -48,6 +58,14 @@ export function ModalDialog({
       }
     };
   }, [open]);
+
+  useEffect(() => {
+    if (disableClose && closeTimerRef.current !== null) {
+      globalThis.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+      setClosing(false);
+    }
+  }, [disableClose]);
 
   const requestClose = useCallback(() => {
     if (disableClose || !open || closing) {
@@ -72,6 +90,17 @@ export function ModalDialog({
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      const focusables = getFocusableElements(panel);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        panel.focus();
+      }
+    }
+
     return () => {
       document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus();
@@ -87,6 +116,27 @@ export function ModalDialog({
       if (event.key === 'Escape') {
         event.preventDefault();
         requestClose();
+        return;
+      }
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusables = getFocusableElements(panelRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey) {
+          if (active === first || active === panelRef.current || !panelRef.current.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !panelRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -113,6 +163,8 @@ export function ModalDialog({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

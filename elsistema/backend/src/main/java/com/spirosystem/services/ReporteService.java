@@ -46,7 +46,7 @@ public class ReporteService {
         validateRangeAndLimit(fechaDesde, fechaHasta, limit);
 
         Map<Long, ClienteAccumulator> byCliente = new HashMap<>();
-        for (Pedido p : pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero()) {
+        for (Pedido p : pedidoRepository.findActivosParaClientesFrecuentes(fechaDesde, fechaHasta)) {
             if (!p.isActivo() || p.getEstado() == EstadoPedido.CANCELADO) {
                 continue;
             }
@@ -84,7 +84,7 @@ public class ReporteService {
         validateRangeAndLimit(fechaDesde, fechaHasta, limit);
 
         Map<Long, ModeloAccumulator> byModelo = new HashMap<>();
-        for (PedidoProducto item : pedidoProductoRepository.findAllActivosConPedidoClienteYModelo()) {
+        for (PedidoProducto item : pedidoProductoRepository.findActivosParaModelosMasVendidos(fechaDesde, fechaHasta)) {
             if (!item.isActivo() || item.getEstadoProducto() == EstadoProducto.CANCELADO) {
                 continue;
             }
@@ -120,7 +120,7 @@ public class ReporteService {
 
     public List<PendienteImpresionResponse> pendientesImpresion() {
         LocalDate hoy = BusinessTime.today();
-        return pedidoProductoRepository.findAllActivosConPedidoClienteYModelo().stream()
+        return pedidoProductoRepository.findPendientesImpresion().stream()
                 .filter(PedidoProducto::isActivo)
                 .filter(item -> item.getEstadoProducto() == EstadoProducto.PENDIENTE_IMPRESION
                         || item.getEstadoProducto() == EstadoProducto.IMPRIMIENDO)
@@ -142,7 +142,7 @@ public class ReporteService {
     }
 
     public List<SaldoPendienteResponse> saldosPendientes() {
-        return pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero().stream()
+        return pedidoRepository.findSaldosPendientes().stream()
                 .filter(Pedido::isActivo)
                 .filter(p -> p.getEstado() != EstadoPedido.CANCELADO)
                 .filter(this::hasPendingBalanceOrQuote)

@@ -423,6 +423,9 @@ export function ModelosView() {
                       setSelectedId((curr) => (curr === modelo.id ? null : modelo.id));
                     }}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) {
+                        return;
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setLogFilter('ALL');

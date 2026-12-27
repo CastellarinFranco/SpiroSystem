@@ -104,7 +104,10 @@ class ReporteServiceTest {
         Pedido p6InactiveClient = buildPedido(15L, 15, inactivo, LocalDate.of(2026, 12, 8), null,
                 new BigDecimal("9000"), BigDecimal.ZERO, EstadoPedido.SOLICITADO, false);
 
-        when(pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero())
+        when(pedidoRepository.findActivosParaClientesFrecuentes(
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(List.of(p1, p2, p3Canceled, p4Carlos, p5OutOfRange, p6InactiveClient));
+        when(pedidoRepository.findActivosParaClientesFrecuentes(null, null))
                 .thenReturn(List.of(p1, p2, p3Canceled, p4Carlos, p5OutOfRange, p6InactiveClient));
 
         List<ClienteFrecuenteResponse> result = reporteService.clientesFrecuentes(
@@ -172,7 +175,8 @@ class ReporteServiceTest {
                 .descripcionProducto("Borrado").cantidad(3).precioUnitario(new BigDecimal("5000"))
                 .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION).build();
 
-        when(pedidoProductoRepository.findAllActivosConPedidoClienteYModelo())
+        when(pedidoProductoRepository.findActivosParaModelosMasVendidos(
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
                 .thenReturn(List.of(i1, i2, i3, iCanceledItem, iCanceledOrder, iUnlinked, iInactiveModel));
 
         List<ModeloMasVendidoResponse> result = reporteService.modelosMasVendidos(
@@ -216,9 +220,9 @@ class ReporteServiceTest {
         PedidoProducto prodRealizado = PedidoProducto.builder().id(103L).pedido(overdueOrder)
                 .descripcionProducto("Listo").cantidad(1).estadoProducto(EstadoProducto.REALIZADO).build();
 
-        when(pedidoProductoRepository.findAllActivosConPedidoClienteYModelo())
+        when(pedidoProductoRepository.findPendientesImpresion())
                 .thenReturn(List.of(prodOverdue, prodDeliveredOrder, prodRealizado));
-        when(pedidoRepository.findAllActivosWithClienteOrderByFechaAndNumero())
+        when(pedidoRepository.findSaldosPendientes())
                 .thenReturn(List.of(aCotizarOrder, overdueOrder, deliveredWithExcepcion, paidOrder, canceledOrder));
 
         List<PendienteImpresionResponse> pendientes = reporteService.pendientesImpresion();

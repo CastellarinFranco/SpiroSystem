@@ -19,7 +19,7 @@ Al existir un único actor interno sin autenticación, no aplica un modelo RBAC 
 | Operador | Pedidos y productos | Crear, Leer, Actualizar, Cancelar / Baja lógica (`activo = false`) |
 | Operador | Pagos de pedido | Crear, Leer, Baja lógica (`activo = false`) |
 | Operador | Trabajos de impresión | Crear, Leer, Actualizar estado/bitácora, Baja lógica (`activo = false`) |
-| Operador | Reportes y migración CSV | Leer reportes, Ejecutar importación idempotente |
+| Operador | Reportes | Leer reportes operativos y comerciales (la migración histórica `C-10` fue una carga única directa en Neon) |
 
 ## Rutas públicas
 

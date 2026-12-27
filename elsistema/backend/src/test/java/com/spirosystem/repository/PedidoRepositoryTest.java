@@ -164,4 +164,63 @@ class PedidoRepositoryTest {
         ).getContent();
         assertThat(conSaldoIds).doesNotContain(canceladoConSaldo.getId());
     }
+
+    @Test
+    void reporteQueriesFilterAtDatabaseLevel() {
+        Cliente activo = clienteRepository.saveAndFlush(Cliente.builder().apodo("CliReporteActivo").build());
+        Cliente inactivo = Cliente.builder().apodo("CliReporteBaja").build();
+        inactivo.markDeleted();
+        inactivo = clienteRepository.saveAndFlush(inactivo);
+
+        int base = pedidoRepository.findMaxNumeroPedido() + 1;
+        LocalDate hoy = LocalDate.now();
+
+        Pedido enRangoConSaldo = pedidoRepository.saveAndFlush(Pedido.builder()
+                .numeroPedido(base)
+                .cliente(activo)
+                .fechaSolicitado(hoy)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build());
+
+        Pedido fueraDeRangoSaldado = pedidoRepository.saveAndFlush(Pedido.builder()
+                .numeroPedido(base + 1)
+                .cliente(activo)
+                .fechaSolicitado(hoy.minusDays(60))
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("10000.00"))
+                .estado(EstadoPedido.ENTREGADO)
+                .build());
+
+        Pedido cancelado = pedidoRepository.saveAndFlush(Pedido.builder()
+                .numeroPedido(base + 2)
+                .cliente(activo)
+                .fechaSolicitado(hoy)
+                .montoTotal(new BigDecimal("8000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .estado(EstadoPedido.CANCELADO)
+                .build());
+
+        Pedido clienteInactivo = pedidoRepository.saveAndFlush(Pedido.builder()
+                .numeroPedido(base + 3)
+                .cliente(inactivo)
+                .fechaSolicitado(hoy)
+                .montoTotal(new BigDecimal("8000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .estado(EstadoPedido.SOLICITADO)
+                .build());
+
+        List<Pedido> frecuentes = pedidoRepository.findActivosParaClientesFrecuentes(hoy.minusDays(7), hoy);
+        assertThat(frecuentes)
+                .extracting(Pedido::getId)
+                .contains(enRangoConSaldo.getId())
+                .doesNotContain(fueraDeRangoSaldado.getId(), cancelado.getId(), clienteInactivo.getId());
+
+        List<Pedido> saldos = pedidoRepository.findSaldosPendientes();
+        assertThat(saldos)
+                .extracting(Pedido::getId)
+                .contains(enRangoConSaldo.getId())
+                .doesNotContain(fueraDeRangoSaldado.getId(), cancelado.getId());
+    }
 }

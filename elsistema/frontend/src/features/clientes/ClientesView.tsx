@@ -81,7 +81,14 @@ export function ClientesView() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const detailSlotRef = useRef<HTMLDivElement | null>(null);
   const editLoadingRef = useRef(false);
+  const actionRequestIdRef = useRef(0);
   const { toastMessage, showToast } = useToast();
+
+  useEffect(() => {
+    return () => {
+      actionRequestIdRef.current++;
+    };
+  }, []);
 
   useEffect(() => {
     if (!filtroNombre && !filtroWa && !filtroIg) {
@@ -206,6 +213,7 @@ export function ClientesView() {
     if (editLoadingRef.current) {
       return;
     }
+    const reqId = ++actionRequestIdRef.current;
     let source: ClienteDetalle | ClienteResumen = resumen;
     let notas = '';
 
@@ -216,9 +224,15 @@ export function ClientesView() {
       editLoadingRef.current = true;
       try {
         const fetched = await obtenerCliente(resumen.id);
+        if (actionRequestIdRef.current !== reqId) {
+          return;
+        }
         source = fetched;
         notas = fetched.notas ?? '';
       } catch (err: unknown) {
+        if (actionRequestIdRef.current !== reqId) {
+          return;
+        }
         showToast(
           extractHumanErrorMessage(
             err,
@@ -229,6 +243,10 @@ export function ClientesView() {
       } finally {
         editLoadingRef.current = false;
       }
+    }
+
+    if (actionRequestIdRef.current !== reqId) {
+      return;
     }
 
     setFormModal({
@@ -311,7 +329,10 @@ export function ClientesView() {
         <button
           type="button"
           className="spiro-btn spiro-btn--wine"
-          onClick={() => setFormModal({ open: true, mode: 'create' })}
+          onClick={() => {
+            actionRequestIdRef.current++;
+            setFormModal({ open: true, mode: 'create' });
+          }}
         >
           <PlusIcon />
           Nuevo cliente
@@ -503,6 +524,9 @@ export function ClientesView() {
                         tabIndex={0}
                         onClick={() => setSelectedId((curr) => (curr === cliente.id ? null : cliente.id))}
                         onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) {
+                            return;
+                          }
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setSelectedId((curr) => (curr === cliente.id ? null : cliente.id));

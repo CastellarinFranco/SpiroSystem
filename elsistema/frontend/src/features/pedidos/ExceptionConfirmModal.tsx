@@ -5,6 +5,7 @@ export interface ExceptionConfirmModalProps {
   open: boolean;
   title?: string;
   message: string;
+  error?: string | null;
   initialNotes?: string;
   busy?: boolean;
   onCancel: () => void;
@@ -18,6 +19,7 @@ export function ExceptionConfirmModal({
   open,
   title = 'Confirmar excepción',
   message,
+  error = null,
   initialNotes = '',
   busy = false,
   onCancel,
@@ -33,6 +35,9 @@ export function ExceptionConfirmModal({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
     const trimmed = notes.trim();
     onConfirm(trimmed.length > 0 ? trimmed : null);
   };
@@ -41,6 +46,11 @@ export function ExceptionConfirmModal({
     <ModalDialog open={open} title={title} size="sm" disableClose={busy} onClose={onCancel}>
       <form onSubmit={handleSubmit} noValidate>
         <div className="spiro-modal-body">
+          {error && (
+            <div className="spiro-alert" role="alert">
+              {error}
+            </div>
+          )}
           <div className="spiro-alert spiro-alert--warn" role="status">
             {message}
           </div>
@@ -50,6 +60,7 @@ export function ExceptionConfirmModal({
               id="exc-motivo-input"
               className="spiro-input"
               type="text"
+              disabled={busy}
               placeholder="Ej: Familiar / conocido, retira hoy y transfiere después"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

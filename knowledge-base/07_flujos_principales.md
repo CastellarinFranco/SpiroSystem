@@ -30,17 +30,17 @@ Operador → React UI → POST /api/v1/pedidos → PedidoService → Neon Postgr
 **Actor**: Operador (Franco).
 
 **Pasos**:
-1. El operador abre el producto pendiente y consulta el panel de **Bitácora del modelo** (si el producto está vinculado a un modelo), revisando impresiones previas (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`), links de MakerWorld/Drive y notas técnicas.
+1. El operador abre el producto pendiente y consulta el panel de **Bitácora del modelo** (si el producto está vinculado a un modelo), revisando impresiones previas (`BIEN`, `CON_DETALLES`), links de MakerWorld/Drive y notas técnicas.
 2. Inicia un trabajo (`POST /api/v1/trabajos-impresion`), pasando `pedido_producto_id` y opcionalmente `tipo_filamento`, `cantidad_filamento_g` y `horas_impresion`. El producto pasa a `IMPRIMIENDO`.
 3. Al finalizar:
    - **Éxito**: marca trabajo `IMPRESO` (`resultado_bitacora: BIEN | CON_DETALLES`, notas opcionales). El producto pasa a `REALIZADO`; si todos los productos activos del pedido están en `REALIZADO`, el pedido pasa a `REALIZADO`.
-   - **Problema al imprimir**: vuelve el trabajo a `PENDIENTE` (y el producto a `PENDIENTE_IMPRESION`) para reintentar, guardando opcionalmente `resultado_bitacora: PROBLEMA_DETECTADO` y `notas_tecnicas` en la bitácora del modelo (sin crear estado `FALLIDO`).
+   - **Reimpresión**: vuelve el trabajo a `PENDIENTE` (y el producto a `PENDIENTE_IMPRESION`) para reintentar (sin estado `FALLIDO` ni registro de fallos).
 
 **Diagrama de secuencia**:
 ```
 Operador → React UI → GET /api/v1/modelos/{id}/bitacora → Neon (consulta historial)
-Operador → React UI → PATCH /api/v1/trabajos-impresion/{id} (PENDIENTE + nota) → Neon
-                           (Guarda nota técnica opcional y deja producto PENDIENTE_IMPRESION)
+Operador → React UI → PATCH /api/v1/trabajos-impresion/{id} (PENDIENTE) → Neon
+                           (Vuelve el trabajo a PENDIENTE para reimprimir)
 ```
 
 **Casos de error**:

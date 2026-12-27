@@ -86,9 +86,26 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             SELECT p FROM Pedido p
             JOIN FETCH p.cliente c
             WHERE p.activo = true
+              AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+              AND c.activo = true
+              AND (:fechaDesde IS NULL OR p.fechaSolicitado >= :fechaDesde)
+              AND (:fechaHasta IS NULL OR p.fechaSolicitado <= :fechaHasta)
             ORDER BY p.fechaSolicitado DESC, p.numeroPedido DESC
             """)
-    List<Pedido> findAllActivosWithClienteOrderByFechaAndNumero();
+    List<Pedido> findActivosParaClientesFrecuentes(
+            @Param("fechaDesde") LocalDate fechaDesde,
+            @Param("fechaHasta") LocalDate fechaHasta
+    );
+
+    @Query("""
+            SELECT p FROM Pedido p
+            JOIN FETCH p.cliente c
+            WHERE p.activo = true
+              AND p.estado <> com.spirosystem.enums.EstadoPedido.CANCELADO
+              AND (p.montoTotal IS NULL OR COALESCE(p.montoPagado, 0) < p.montoTotal)
+            ORDER BY p.fechaEstimada ASC NULLS LAST, p.numeroPedido ASC
+            """)
+    List<Pedido> findSaldosPendientes();
 
     @Query(
             value = """

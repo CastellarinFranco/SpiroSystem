@@ -62,7 +62,7 @@ public class TrabajoImpresionService {
                         "Producto de pedido activo no encontrado con id: " + request.pedidoProductoId()
                 ));
 
-        Pedido pedido = producto.getPedido();
+        Pedido pedido = lockActivePedido(producto.getPedido().getId());
         validateItemAndOrderEditable(producto, pedido);
 
         EstadoTrabajo targetEstado = request.estado() != null ? request.estado() : EstadoTrabajo.PENDIENTE;
@@ -142,6 +142,15 @@ public class TrabajoImpresionService {
         }
 
         EstadoTrabajo targetEstado = request.estado();
+        pedido = lockActivePedido(pedido.getId());
+        if (producto.getEstadoProducto() == EstadoProducto.CANCELADO || pedido.getEstado() == EstadoPedido.CANCELADO) {
+            throw new BadRequestException("No se puede operar un trabajo en un pedido o producto cancelado");
+        }
+        if (pedido.getEstado() == EstadoPedido.SOLICITADO) {
+            throw new BadRequestException(
+                    "No se puede cambiar el estado de un trabajo en un pedido en estado SOLICITADO; primero debe pasar a produccion"
+            );
+        }
         if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
             if (targetEstado != trabajo.getEstado()) {
                 throw new BadRequestException("No se puede cambiar el estado de un trabajo de un pedido ya entregado");
@@ -187,12 +196,15 @@ public class TrabajoImpresionService {
     public void eliminar(Long id) {
         TrabajoImpresion trabajo = findActiveTrabajo(id);
         PedidoProducto producto = trabajo.getPedidoProducto();
-        Pedido pedido = producto.getPedido();
+        Pedido pedido = lockActivePedido(producto.getPedido().getId());
 
         trabajo.markDeleted();
         trabajoImpresionRepository.save(trabajo);
 
-        if (pedido.getEstado() == EstadoPedido.ENTREGADO || pedido.getEstado() == EstadoPedido.CANCELADO) {
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO
+                || pedido.getEstado() == EstadoPedido.CANCELADO
+                || pedido.getEstado() == EstadoPedido.SOLICITADO
+                || producto.getEstadoProducto() == EstadoProducto.CANCELADO) {
             return;
         }
 
@@ -213,6 +225,11 @@ public class TrabajoImpresionService {
     private TrabajoImpresion findActiveTrabajo(Long id) {
         return trabajoImpresionRepository.findByIdActivaConContexto(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trabajo de impresion no encontrado con id: " + id));
+    }
+
+    private Pedido lockActivePedido(Long pedidoId) {
+        return pedidoRepository.findByIdAndActivoTrueForUpdate(pedidoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido activo no encontrado con id: " + pedidoId));
     }
 
     private void validateItemAndOrderEditable(PedidoProducto producto, Pedido pedido) {
@@ -339,14 +356,21 @@ public class TrabajoImpresionService {
             effective.add(currentTrabajo);
         }
 
-        if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRESO)) {
-            producto.setEstadoProducto(EstadoProducto.REALIZADO);
-            maybePromoteOrderToRealizado(pedido);
-        } else if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRIMIENDO)) {
+        if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRIMIENDO)) {
             producto.setEstadoProducto(EstadoProducto.IMPRIMIENDO);
             if (pedido.getEstado() == EstadoPedido.REALIZADO) {
                 pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
             }
+        } else if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.PENDIENTE)) {
+            if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
+                producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);
+            }
+            if (pedido.getEstado() == EstadoPedido.REALIZADO) {
+                pedido.setEstado(EstadoPedido.PENDIENTE_IMPRESION);
+            }
+        } else if (effective.stream().anyMatch(t -> t.getEstado() == EstadoTrabajo.IMPRESO)) {
+            producto.setEstadoProducto(EstadoProducto.REALIZADO);
+            maybePromoteOrderToRealizado(pedido);
         } else {
             if (producto.getEstadoProducto() != EstadoProducto.CANCELADO) {
                 producto.setEstadoProducto(EstadoProducto.PENDIENTE_IMPRESION);

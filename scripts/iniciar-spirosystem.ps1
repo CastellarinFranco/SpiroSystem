@@ -58,10 +58,16 @@ function Test-FrontendReady {
 }
 
 function Stop-StartedProcesses {
-  foreach ($proc in $startedProcs) {
-    if ($null -ne $proc -and -not $proc.HasExited) {
-      & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    foreach ($proc in $startedProcs) {
+      if ($null -ne $proc -and -not $proc.HasExited) {
+        & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
+      }
     }
+  } finally {
+    $ErrorActionPreference = $prevEap
   }
 }
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
@@ -116,5 +116,64 @@ describe('Shared UI components', () => {
     await user.keyboard('{Escape}');
     await user.click(dialog.parentElement as HTMLElement);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('traps Tab focus inside dialog and cancels pending close timer when disableClose turns true', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const { rerender } = render(
+        <ModalDialog open title="Trap Test" onClose={onClose}>
+          <button type="button">Primero</button>
+          <button type="button">Ultimo</button>
+        </ModalDialog>,
+      );
+
+      const closeBtn = screen.getByRole('button', { name: 'Cerrar' });
+      const firstBtn = screen.getByRole('button', { name: 'Primero' });
+      const lastBtn = screen.getByRole('button', { name: 'Ultimo' });
+      expect(closeBtn).toHaveFocus();
+
+      await user.tab({ shift: true });
+      expect(lastBtn).toHaveFocus();
+
+      await user.tab();
+      expect(closeBtn).toHaveFocus();
+
+      await user.tab();
+      expect(firstBtn).toHaveFocus();
+
+      // Trigger animated close (160ms timer), then immediately set disableClose=true
+      vi.useFakeTimers();
+      act(() => {
+        closeBtn.click();
+      });
+      rerender(
+        <ModalDialog open disableClose title="Trap Test" onClose={onClose}>
+          <button type="button">Primero</button>
+          <button type="button">Ultimo</button>
+        </ModalDialog>,
+      );
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

@@ -1130,4 +1130,149 @@ class PedidoServiceTest {
         assertThatThrownBy(() -> pedidoService.actualizar(202L, moveBaseReq))
                 .isInstanceOf(BusinessRuleException.class);
     }
+
+    @Test
+    void actualizarToPendienteImpresionSyncsItemsFromSolicitadoAndRealizado() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Sofia").build();
+        Pedido solicitado = Pedido.builder()
+                .id(210L).numeroPedido(510).cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 10))
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.SOLICITADO)
+                .build();
+        PedidoProducto prodSol = PedidoProducto.builder()
+                .id(2101L).descripcionProducto("Item A").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO).build();
+        solicitado.agregarProducto(prodSol);
+
+        when(clienteRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(cliente));
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(210L)).thenReturn(Optional.of(solicitado));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(210L)).thenReturn(List.of());
+
+        PedidoResponse toPend = pedidoService.actualizar(210L, new PedidoRequest(
+                510, 1L, LocalDate.of(2026, 12, 10), null, LocalDate.of(2026, 12, 24),
+                null, null, new BigDecimal("10000.00"), null, EstadoPedido.PENDIENTE_IMPRESION,
+                false, false, false, null, null,
+                List.of(new PedidoProductoRequest(2101L, null, "Item A", 1, new BigDecimal("10000.00"), null, EstadoProducto.SOLICITADO))
+        ));
+        assertThat(toPend.estado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+        assertThat(toPend.productos().get(0).estadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+
+        // REALIZADO -> PENDIENTE_IMPRESION when payload keeps items as REALIZADO demotes items and stays PENDIENTE_IMPRESION
+        Pedido realizado = Pedido.builder()
+                .id(211L).numeroPedido(511).cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 10))
+                .fechaEstimada(LocalDate.of(2026, 12, 24))
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("10000.00"))
+                .estado(EstadoPedido.REALIZADO)
+                .build();
+        PedidoProducto prodReal = PedidoProducto.builder()
+                .id(2111L).descripcionProducto("Item B").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.REALIZADO).build();
+        realizado.agregarProducto(prodReal);
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(211L)).thenReturn(Optional.of(realizado));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(211L)).thenReturn(List.of());
+
+        PedidoResponse demoted = pedidoService.actualizar(211L, new PedidoRequest(
+                511, 1L, LocalDate.of(2026, 12, 10), null, LocalDate.of(2026, 12, 24),
+                null, null, new BigDecimal("10000.00"), null, EstadoPedido.PENDIENTE_IMPRESION,
+                false, false, false, null, null,
+                List.of(new PedidoProductoRequest(2111L, null, "Item B", 1, new BigDecimal("10000.00"), null, EstadoProducto.REALIZADO))
+        ));
+        assertThat(demoted.estado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+        assertThat(demoted.productos().get(0).estadoProducto()).isEqualTo(EstadoProducto.PENDIENTE_IMPRESION);
+    }
+
+    @Test
+    void actualizarEstadoProductoRecalculatesBeforeDepositCheckDemotesOnCancelAndSetsDefaultFechaEstimada() {
+        Cliente cliente = Cliente.builder().id(1L).apodo("Elena").build();
+
+        // 1. Reactivating CANCELED item on PENDIENTE_IMPRESION order revalidates RN-PE-03 against new higher total
+        Pedido conCancelado = Pedido.builder()
+                .id(220L).numeroPedido(520).cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 10))
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto activo = PedidoProducto.builder()
+                .id(2201L).descripcionProducto("A").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION).build();
+        PedidoProducto cancelado = PedidoProducto.builder()
+                .id(2202L).descripcionProducto("B").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.CANCELADO).build();
+        conCancelado.agregarProducto(activo);
+        conCancelado.agregarProducto(cancelado);
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(220L)).thenReturn(Optional.of(conCancelado));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(2202L, 220L)).thenReturn(Optional.of(cancelado));
+
+        assertThatThrownBy(() -> pedidoService.actualizarEstadoProducto(
+                220L, 2202L, new ActualizarEstadoProductoRequest(EstadoProducto.PENDIENTE_IMPRESION)
+        )).isInstanceOf(BusinessRuleException.class);
+
+        // 2. Canceling last in-production item when sibling is SOLICITADO reverts order to SOLICITADO
+        Pedido mixto = Pedido.builder()
+                .id(221L).numeroPedido(521).cliente(cliente)
+                .fechaSolicitado(LocalDate.of(2026, 12, 10))
+                .montoTotal(new BigDecimal("20000.00"))
+                .montoPagado(BigDecimal.ZERO)
+                .excepcionSena(true)
+                .estado(EstadoPedido.PENDIENTE_IMPRESION)
+                .build();
+        PedidoProducto enProd = PedidoProducto.builder()
+                .id(2211L).descripcionProducto("Prod").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.PENDIENTE_IMPRESION).build();
+        PedidoProducto sol = PedidoProducto.builder()
+                .id(2212L).descripcionProducto("Sol").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO).build();
+        mixto.agregarProducto(enProd);
+        mixto.agregarProducto(sol);
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(221L)).thenReturn(Optional.of(mixto));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(2211L, 221L)).thenReturn(Optional.of(enProd));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(221L)).thenReturn(List.of());
+
+        PedidoResponse reverted = pedidoService.actualizarEstadoProducto(
+                221L, 2211L, new ActualizarEstadoProductoRequest(EstadoProducto.CANCELADO)
+        );
+        assertThat(reverted.estado()).isEqualTo(EstadoPedido.SOLICITADO);
+
+        // 3. Promoting SOLICITADO order with null fechaEstimada via item sets fechaBase + 14 days
+        LocalDate fechaSol = LocalDate.of(2026, 12, 10);
+        Pedido sinFecha = Pedido.builder()
+                .id(222L).numeroPedido(522).cliente(cliente)
+                .fechaSolicitado(fechaSol)
+                .fechaEstimada(null)
+                .montoTotal(new BigDecimal("10000.00"))
+                .montoPagado(new BigDecimal("5000.00"))
+                .estado(EstadoPedido.SOLICITADO)
+                .build();
+        PedidoProducto itemSinFecha = PedidoProducto.builder()
+                .id(2221L).descripcionProducto("Unico").cantidad(1)
+                .precioUnitario(new BigDecimal("10000.00"))
+                .estadoProducto(EstadoProducto.SOLICITADO).build();
+        sinFecha.agregarProducto(itemSinFecha);
+
+        when(pedidoRepository.findByIdAndActivoTrueForUpdate(222L)).thenReturn(Optional.of(sinFecha));
+        when(pedidoProductoRepository.findByIdAndPedidoIdAndActivoTrue(2221L, 222L)).thenReturn(Optional.of(itemSinFecha));
+        when(trabajoImpresionRepository.findAllByPedidoProductoPedidoIdAndActivoTrue(222L)).thenReturn(List.of());
+
+        PedidoResponse promoted = pedidoService.actualizarEstadoProducto(
+                222L, 2221L, new ActualizarEstadoProductoRequest(EstadoProducto.PENDIENTE_IMPRESION)
+        );
+        assertThat(promoted.estado()).isEqualTo(EstadoPedido.PENDIENTE_IMPRESION);
+        assertThat(promoted.fechaEstimada()).isEqualTo(fechaSol.plusDays(14));
+    }
 }

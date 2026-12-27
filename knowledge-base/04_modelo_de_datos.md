@@ -121,17 +121,17 @@ Todas las tablas comparten columnas de auditoría y baja lógica: `activo BOOLEA
   - `tipo_filamento` (`VARCHAR(80)`, nullable)
   - `cantidad_filamento_g` (`NUMERIC(10,2)`, nullable)
   - `horas_impresion` (`NUMERIC(6,2)`, nullable)
-  - `resultado_bitacora` (`VARCHAR(24)`, nullable — `'BIEN'`, `'CON_DETALLES'`, `'PROBLEMA_DETECTADO'`)
+  - `resultado_bitacora` (`VARCHAR(24)`, nullable — `'BIEN'`, `'CON_DETALLES'`)
   - `notas_tecnicas` (`TEXT`, nullable — qué funcionó o qué ajustar en futuras impresiones)
   - `url_foto_resultado` (`VARCHAR(500)`, nullable — link externo opcional)
   - `fecha_inicio` (`TIMESTAMP`, nullable)
   - `fecha_fin` (`TIMESTAMP`, nullable)
   - Auditoría y baja lógica (`activo`, `created_at`, `updated_at`, `deleted_at`)
 - **Relaciones**: `N:1` con `pedido_productos` (`ON DELETE RESTRICT`).
-- **Constraints**: `cantidad_filamento_g IS NULL OR cantidad_filamento_g > 0`, `horas_impresion IS NULL OR horas_impresion > 0`, `estado IN ('PENDIENTE', 'IMPRIMIENDO', 'IMPRESO')`, `resultado_bitacora IS NULL OR resultado_bitacora IN ('BIEN', 'CON_DETALLES', 'PROBLEMA_DETECTADO')`.
+- **Constraints**: `cantidad_filamento_g IS NULL OR cantidad_filamento_g > 0`, `horas_impresion IS NULL OR horas_impresion > 0`, `estado IN ('PENDIENTE', 'IMPRIMIENDO', 'IMPRESO')`, `resultado_bitacora IS NULL OR resultado_bitacora IN ('BIEN', 'CON_DETALLES')`.
 - **Índices relevantes**: `IDX_TRABAJOS_PROD_FK (pedido_producto_id)`, `IDX_TRABAJOS_ESTADO (estado) WHERE activo = TRUE`.
 
 ## Seed data inicial
 
-- **Entorno real / Neon**: las migraciones Flyway crean únicamente la estructura de tablas, restricciones e índices (sin datos ficticios). La carga inicial real proviene de la migración CSV de los ~70 pedidos históricos de Google Sheets.
+- **Entorno real / Neon**: las migraciones Flyway crean únicamente la estructura de tablas, restricciones e índices (sin datos ficticios). La carga inicial real provino de la migración histórica única ejecutada directamente en Neon (`C-10`) a partir de la planilla operativa.
 - **Entorno de pruebas (`test` / `dev` opcional)**: fixtures o datasets de prueba aislados para JUnit y desarrollo local sin contaminar la base real.

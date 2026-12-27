@@ -62,15 +62,15 @@ Organizadas por **épica** y **historia de usuario** para el alcance v1.0.
 
 **Reglas relacionadas**: RN-MO-01, RN-MO-03, RN-GL-01, RN-GL-03
 
-### US-005 — Consultar la bitácora de impresiones buenas y malas del modelo
+### US-005 — Consultar la bitácora técnica del modelo
 **Como** operador
-**Quiero** ver dentro de la ficha de cada modelo todas las impresiones anteriores (`BIEN`, `CON_DETALLES`, `PROBLEMA_DETECTADO`), sus parámetros y observaciones
+**Quiero** ver dentro de la ficha de cada modelo todas las impresiones anteriores (`BIEN`, `CON_DETALLES`), sus parámetros y observaciones
 **Para** repetir configuraciones exitosas y evitar errores pasados antes de laminar
 
 **Criterios de aceptación**:
-- [ ] CA-1: Lista cronológica inversa de los trabajos vinculados a ese modelo (a través de `pedido_productos`).
+- [ ] CA-1: Lista cronológica inversa de los trabajos vinculados a ese modelo (a través de `pedido_productos`), excluyendo placeholders `PENDIENTE` sin datos técnicos.
 - [ ] CA-2: Muestra filamento, gramos, horas, resultado y notas técnicas aunque falte alguno de los campos opcionales.
-- [ ] CA-3: Permite filtrar rápidamente por intentos exitosos vs. con detalles o problemas detectados (`BIEN` / `CON_DETALLES` / `PROBLEMA_DETECTADO`).
+- [ ] CA-3: Permite filtrar rápidamente por `BIEN` / `CON_DETALLES`.
 
 **Reglas relacionadas**: RN-MO-02, RN-TI-03
 
@@ -131,13 +131,13 @@ Organizadas por **épica** y **historia de usuario** para el alcance v1.0.
 
 ### US-010 — Gestionar cola de trabajos de impresión y registrar notas en bitácora
 **Como** operador
-**Quiero** crear y actualizar trabajos de impresión sobre productos pendientes, registrando opcionalmente filamento, horas y resultado/notas (`BIEN` / `CON_DETALLES` / `PROBLEMA_DETECTADO`)
+**Quiero** crear y actualizar trabajos de impresión sobre productos pendientes, registrando opcionalmente filamento, horas y resultado/notas (`BIEN` / `CON_DETALLES`)
 **Para** saber qué falta imprimir y nutrir automáticamente la bitácora del modelo
 
 **Criterios de aceptación**:
 - [ ] CA-1: Muestra listado de `pedido_productos` pendientes de impresión con su fecha estimada y link al modelo.
 - [ ] CA-2: Permite iniciar un trabajo (`IMPRIMIENDO`) y completarlo (`IMPRESO`) con campos técnicos opcionales.
-- [ ] CA-3: Si una impresión sale mal, permite guardar una nota técnica opcional en la bitácora manteniendo el trabajo y producto en pendiente para reintentar (sin estado `FALLIDO`).
+- [ ] CA-3: Si se necesita reimprimir una pieza, permite volver el trabajo a `PENDIENTE` manteniendo el producto en producción para reintentar (sin estado `FALLIDO` ni registro de fallos).
 - [ ] CA-4: Cuando todos los productos activos del pedido quedan `REALIZADO`, actualiza o sugiere actualizar el pedido a `REALIZADO`.
 
 **Reglas relacionadas**: RN-TI-01, RN-TI-02, RN-TI-03, RN-MO-02, RN-PE-08
@@ -172,14 +172,14 @@ Organizadas por **épica** y **historia de usuario** para el alcance v1.0.
 
 ## Épica 7: Migración Histórica desde Google Sheets
 
-### US-013 — Importador idempotente de pedidos históricos vía CSV
+### US-013 — Migración histórica única directa en Neon (`C-10`)
 **Como** operador
-**Quiero** importar el archivo CSV exportado desde mi Google Sheets actual con una vista previa de validación
-**Para** arrancar SpiroSystem con mis ~70 pedidos reales sin cargarlos uno por uno ni duplicar clientes
+**Quiero** contar con los pedidos, clientes, modelos, pagos y trabajos históricos ya migrados en Neon
+**Para** operar SpiroSystem con el historial real sin cargar los registros uno por uno ni duplicar clientes
 
 **Criterios de aceptación**:
-- [ ] CA-1: Soporta modo *dry-run* (previsualización de clientes detectados, pedidos, advertencias por precios faltantes `PONER PRECIO` y filas ya existentes) antes de persistir.
-- [ ] CA-2: Es idempotente por `numero_pedido`: re-ejecutar el importador no duplica pedidos ni clientes normalizados por nombre/apodo.
-- [ ] CA-3: Marca automáticamente las banderas de excepción histórica cuando corresponda (ej. pedidos viejos entregados sin seña del 50% registrada).
+- [x] CA-1: Carga única ejecutada directamente en Neon a partir de la planilla operativa y la carpeta de modelos 3D, sin UI ni endpoint de importación CSV adicional.
+- [x] CA-2: Deduplicación y normalización de clientes/modelos verificada durante la migración.
+- [x] CA-3: Banderas de excepción histórica aplicadas cuando correspondió.
 
 **Reglas relacionadas**: RN-CL-01, RN-PE-01, RN-PE-03, RN-PE-05

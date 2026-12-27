@@ -249,8 +249,8 @@ export function PedidoFormView({
       return null;
     }
     const val = Number(trimmed);
-    if (Number.isNaN(val) || val <= 0) {
-      return 'Ingresá una seña mayor a cero.';
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed) || Number.isNaN(val) || roundMoney(val) <= 0) {
+      return 'Ingresá una seña mayor a cero con hasta 2 decimales.';
     }
     if (computedTotal !== null && roundMoney(val) > computedTotal) {
       return `La seña no puede superar el total del pedido (${formatMoney(computedTotal)}).`;
@@ -365,8 +365,13 @@ export function PedidoFormView({
     if (!isEdit && abonoSena) {
       const trimmedSena = senaRaw.trim();
       const parsedSena = Number(trimmedSena);
-      if (!trimmedSena || Number.isNaN(parsedSena) || parsedSena <= 0) {
-        setError('Ingresá un monto de seña mayor a cero o desmarcá "Abonó seña".');
+      if (
+        !trimmedSena ||
+        !/^\d+(\.\d{1,2})?$/.test(trimmedSena) ||
+        Number.isNaN(parsedSena) ||
+        roundMoney(parsedSena) <= 0
+      ) {
+        setError('Ingresá una seña mayor a cero con hasta 2 decimales o desmarcá "Abonó seña".');
         return;
       }
       if (senaError) {
